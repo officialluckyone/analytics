@@ -531,6 +531,84 @@ export function useGetGoogleAuthStatus<
 }
 
 /**
+ * Redirects the browser to Google's OAuth consent screen. Requires an active Clerk session cookie. This is a browser-redirect endpoint — not an API JSON endpoint — and should be navigated to directly (e.g. window.location.href = '/api/auth/google'), not called via fetch.
+
+ * @summary Initiate Google OAuth flow (browser redirect)
+ */
+export const getInitiateGoogleAuthUrl = () => {
+  return `/api/auth/google`;
+};
+
+export const initiateGoogleAuth = async (
+  options?: RequestInit,
+): Promise<unknown> => {
+  return customFetch<unknown>(getInitiateGoogleAuthUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getInitiateGoogleAuthQueryKey = () => {
+  return [`/api/auth/google`] as const;
+};
+
+export const getInitiateGoogleAuthQueryOptions = <
+  TData = Awaited<ReturnType<typeof initiateGoogleAuth>>,
+  TError = ErrorType<void | UnauthorizedResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof initiateGoogleAuth>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getInitiateGoogleAuthQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof initiateGoogleAuth>>
+  > = ({ signal }) => initiateGoogleAuth({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof initiateGoogleAuth>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type InitiateGoogleAuthQueryResult = NonNullable<
+  Awaited<ReturnType<typeof initiateGoogleAuth>>
+>;
+export type InitiateGoogleAuthQueryError =
+  ErrorType<void | UnauthorizedResponse>;
+
+/**
+ * @summary Initiate Google OAuth flow (browser redirect)
+ */
+
+export function useInitiateGoogleAuth<
+  TData = Awaited<ReturnType<typeof initiateGoogleAuth>>,
+  TError = ErrorType<void | UnauthorizedResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof initiateGoogleAuth>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getInitiateGoogleAuthQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
  * @summary Disconnect Google OAuth for current user
  */
 export const getDisconnectGoogleUrl = () => {

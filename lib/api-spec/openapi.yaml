@@ -145,6 +145,22 @@ paths:
           $ref: "#/components/responses/Unauthorized"
 
   /auth/google:
+    get:
+      operationId: initiateGoogleAuth
+      tags: [auth]
+      summary: Initiate Google OAuth flow (browser redirect)
+      description: >
+        Redirects the browser to Google's OAuth consent screen.
+        Requires an active Clerk session cookie. This is a browser-redirect
+        endpoint — not an API JSON endpoint — and should be navigated to directly
+        (e.g. window.location.href = '/api/auth/google'), not called via fetch.
+      security:
+        - clerkAuth: []
+      responses:
+        "302":
+          description: Redirect to Google OAuth consent screen
+        "401":
+          $ref: "#/components/responses/Unauthorized"
     delete:
       operationId: disconnectGoogle
       tags: [auth]

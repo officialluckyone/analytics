@@ -1,5 +1,7 @@
 import { getAuth } from "@clerk/express";
 import type { Request, Response, NextFunction } from "express";
+import { db } from "@workspace/db";
+import { usersTable } from "@workspace/db";
 
 export interface AuthenticatedRequest extends Request {
   userId: string;
@@ -17,5 +19,15 @@ export const requireAuth = (
     return;
   }
   (req as AuthenticatedRequest).userId = userId as string;
+
+  // Upsert user record on every authenticated request (no-op if already exists).
+  // Fire-and-forget — we never block the request on this.
+  db.insert(usersTable)
+    .values({ id: userId as string })
+    .onConflictDoNothing()
+    .catch(() => {
+      // Non-critical — do not surface DB errors to client
+    });
+
   next();
 };
