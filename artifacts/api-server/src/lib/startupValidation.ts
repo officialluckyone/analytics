@@ -20,6 +20,16 @@ const REQUIRED_FOR_GOOGLE_OAUTH: SecretSpec[] = [
   { key: "GOOGLE_CLIENT_SECRET", description: "Google Cloud OAuth 2.0 Client Secret" },
 ];
 
+// Optional but required for Google Ads API access
+const REQUIRED_FOR_GOOGLE_ADS: SecretSpec[] = [
+  {
+    key: "GOOGLE_ADS_DEVELOPER_TOKEN",
+    description:
+      "Google Ads API developer token. Request at: " +
+      "https://developers.google.com/google-ads/api/docs/get-started/dev-token",
+  },
+];
+
 export function validateStartupSecrets(): void {
   const missing: string[] = [];
 
@@ -42,6 +52,15 @@ export function validateStartupSecrets(): void {
     console.warn(
       "[startup] WARNING: Google OAuth will not work — missing secrets:\n" +
         missingGoogle.map(({ key, description }) => `  - ${key}: ${description}`).join("\n"),
+    );
+  }
+
+  // Warn for Google Ads developer token — app starts fine, Ads endpoint returns 502
+  const missingAds = REQUIRED_FOR_GOOGLE_ADS.filter(({ key }) => !process.env[key]);
+  if (missingAds.length > 0) {
+    console.warn(
+      "[startup] WARNING: Google Ads API will not work — missing secrets:\n" +
+        missingAds.map(({ key, description }) => `  - ${key}: ${description}`).join("\n"),
     );
   }
 

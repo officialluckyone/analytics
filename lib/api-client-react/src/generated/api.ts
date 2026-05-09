@@ -22,9 +22,21 @@ import type {
   ClientWithCredentials,
   CreateClientInput,
   DisconnectGoogle200,
+  GA4Data,
+  GetClientAnalyticsParams,
+  GetClientGoogleAdsParams,
+  GetClientMetaAdsParams,
+  GetClientSummaryParams,
+  GetClientWebformsParams,
+  GoogleAdsData,
   GoogleAuthStatus,
   HealthStatus,
+  MetaAdsData,
   NotFoundResponse,
+  PlatformErrorResponse,
+  PlatformNotConfiguredResponse,
+  SheetsData,
+  SummaryData,
   UnauthorizedResponse,
   UpdateClientInput,
 } from "./api.schemas";
@@ -454,6 +466,625 @@ export const useUpdateClient = <
 > => {
   return useMutation(getUpdateClientMutationOptions(options));
 };
+
+/**
+ * @summary GA4 traffic and conversion data for a client
+ */
+export const getGetClientAnalyticsUrl = (
+  id: number,
+  params?: GetClientAnalyticsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/clients/${id}/analytics?${stringifiedParams}`
+    : `/api/clients/${id}/analytics`;
+};
+
+export const getClientAnalytics = async (
+  id: number,
+  params?: GetClientAnalyticsParams,
+  options?: RequestInit,
+): Promise<GA4Data> => {
+  return customFetch<GA4Data>(getGetClientAnalyticsUrl(id, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetClientAnalyticsQueryKey = (
+  id: number,
+  params?: GetClientAnalyticsParams,
+) => {
+  return [`/api/clients/${id}/analytics`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetClientAnalyticsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getClientAnalytics>>,
+  TError = ErrorType<
+    | UnauthorizedResponse
+    | NotFoundResponse
+    | PlatformNotConfiguredResponse
+    | PlatformErrorResponse
+  >,
+>(
+  id: number,
+  params?: GetClientAnalyticsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getClientAnalytics>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetClientAnalyticsQueryKey(id, params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getClientAnalytics>>
+  > = ({ signal }) =>
+    getClientAnalytics(id, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getClientAnalytics>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetClientAnalyticsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getClientAnalytics>>
+>;
+export type GetClientAnalyticsQueryError = ErrorType<
+  | UnauthorizedResponse
+  | NotFoundResponse
+  | PlatformNotConfiguredResponse
+  | PlatformErrorResponse
+>;
+
+/**
+ * @summary GA4 traffic and conversion data for a client
+ */
+
+export function useGetClientAnalytics<
+  TData = Awaited<ReturnType<typeof getClientAnalytics>>,
+  TError = ErrorType<
+    | UnauthorizedResponse
+    | NotFoundResponse
+    | PlatformNotConfiguredResponse
+    | PlatformErrorResponse
+  >,
+>(
+  id: number,
+  params?: GetClientAnalyticsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getClientAnalytics>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetClientAnalyticsQueryOptions(id, params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Google Ads campaign metrics for a client
+ */
+export const getGetClientGoogleAdsUrl = (
+  id: number,
+  params?: GetClientGoogleAdsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/clients/${id}/google-ads?${stringifiedParams}`
+    : `/api/clients/${id}/google-ads`;
+};
+
+export const getClientGoogleAds = async (
+  id: number,
+  params?: GetClientGoogleAdsParams,
+  options?: RequestInit,
+): Promise<GoogleAdsData> => {
+  return customFetch<GoogleAdsData>(getGetClientGoogleAdsUrl(id, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetClientGoogleAdsQueryKey = (
+  id: number,
+  params?: GetClientGoogleAdsParams,
+) => {
+  return [
+    `/api/clients/${id}/google-ads`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetClientGoogleAdsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getClientGoogleAds>>,
+  TError = ErrorType<
+    | UnauthorizedResponse
+    | NotFoundResponse
+    | PlatformNotConfiguredResponse
+    | PlatformErrorResponse
+  >,
+>(
+  id: number,
+  params?: GetClientGoogleAdsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getClientGoogleAds>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetClientGoogleAdsQueryKey(id, params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getClientGoogleAds>>
+  > = ({ signal }) =>
+    getClientGoogleAds(id, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getClientGoogleAds>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetClientGoogleAdsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getClientGoogleAds>>
+>;
+export type GetClientGoogleAdsQueryError = ErrorType<
+  | UnauthorizedResponse
+  | NotFoundResponse
+  | PlatformNotConfiguredResponse
+  | PlatformErrorResponse
+>;
+
+/**
+ * @summary Google Ads campaign metrics for a client
+ */
+
+export function useGetClientGoogleAds<
+  TData = Awaited<ReturnType<typeof getClientGoogleAds>>,
+  TError = ErrorType<
+    | UnauthorizedResponse
+    | NotFoundResponse
+    | PlatformNotConfiguredResponse
+    | PlatformErrorResponse
+  >,
+>(
+  id: number,
+  params?: GetClientGoogleAdsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getClientGoogleAds>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetClientGoogleAdsQueryOptions(id, params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Uses a long-lived System User token stored in client_credentials.metaAccessToken. To generate a token, see the integration setup docs in the metaAds.ts source file.
+
+ * @summary Meta Ads account metrics for a client
+ */
+export const getGetClientMetaAdsUrl = (
+  id: number,
+  params?: GetClientMetaAdsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/clients/${id}/meta-ads?${stringifiedParams}`
+    : `/api/clients/${id}/meta-ads`;
+};
+
+export const getClientMetaAds = async (
+  id: number,
+  params?: GetClientMetaAdsParams,
+  options?: RequestInit,
+): Promise<MetaAdsData> => {
+  return customFetch<MetaAdsData>(getGetClientMetaAdsUrl(id, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetClientMetaAdsQueryKey = (
+  id: number,
+  params?: GetClientMetaAdsParams,
+) => {
+  return [`/api/clients/${id}/meta-ads`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetClientMetaAdsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getClientMetaAds>>,
+  TError = ErrorType<
+    | UnauthorizedResponse
+    | NotFoundResponse
+    | PlatformNotConfiguredResponse
+    | PlatformErrorResponse
+  >,
+>(
+  id: number,
+  params?: GetClientMetaAdsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getClientMetaAds>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetClientMetaAdsQueryKey(id, params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getClientMetaAds>>
+  > = ({ signal }) =>
+    getClientMetaAds(id, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getClientMetaAds>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetClientMetaAdsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getClientMetaAds>>
+>;
+export type GetClientMetaAdsQueryError = ErrorType<
+  | UnauthorizedResponse
+  | NotFoundResponse
+  | PlatformNotConfiguredResponse
+  | PlatformErrorResponse
+>;
+
+/**
+ * @summary Meta Ads account metrics for a client
+ */
+
+export function useGetClientMetaAds<
+  TData = Awaited<ReturnType<typeof getClientMetaAds>>,
+  TError = ErrorType<
+    | UnauthorizedResponse
+    | NotFoundResponse
+    | PlatformNotConfiguredResponse
+    | PlatformErrorResponse
+  >,
+>(
+  id: number,
+  params?: GetClientMetaAdsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getClientMetaAds>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetClientMetaAdsQueryOptions(id, params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Webform submissions from the client's linked Google Sheet
+ */
+export const getGetClientWebformsUrl = (
+  id: number,
+  params?: GetClientWebformsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/clients/${id}/webforms?${stringifiedParams}`
+    : `/api/clients/${id}/webforms`;
+};
+
+export const getClientWebforms = async (
+  id: number,
+  params?: GetClientWebformsParams,
+  options?: RequestInit,
+): Promise<SheetsData> => {
+  return customFetch<SheetsData>(getGetClientWebformsUrl(id, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetClientWebformsQueryKey = (
+  id: number,
+  params?: GetClientWebformsParams,
+) => {
+  return [`/api/clients/${id}/webforms`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetClientWebformsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getClientWebforms>>,
+  TError = ErrorType<
+    | UnauthorizedResponse
+    | NotFoundResponse
+    | PlatformNotConfiguredResponse
+    | PlatformErrorResponse
+  >,
+>(
+  id: number,
+  params?: GetClientWebformsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getClientWebforms>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetClientWebformsQueryKey(id, params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getClientWebforms>>
+  > = ({ signal }) =>
+    getClientWebforms(id, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getClientWebforms>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetClientWebformsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getClientWebforms>>
+>;
+export type GetClientWebformsQueryError = ErrorType<
+  | UnauthorizedResponse
+  | NotFoundResponse
+  | PlatformNotConfiguredResponse
+  | PlatformErrorResponse
+>;
+
+/**
+ * @summary Webform submissions from the client's linked Google Sheet
+ */
+
+export function useGetClientWebforms<
+  TData = Awaited<ReturnType<typeof getClientWebforms>>,
+  TError = ErrorType<
+    | UnauthorizedResponse
+    | NotFoundResponse
+    | PlatformNotConfiguredResponse
+    | PlatformErrorResponse
+  >,
+>(
+  id: number,
+  params?: GetClientWebformsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getClientWebforms>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetClientWebformsQueryOptions(id, params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Fetches all four data sources (GA4, Google Ads, Meta Ads, Sheets) in parallel and returns key metrics: traffic, conversions, conversion rate, total ad spend, and cost per lead. Individual platform failures are included inline rather than crashing the whole response.
+
+ * @summary Aggregated cross-platform summary for a client
+ */
+export const getGetClientSummaryUrl = (
+  id: number,
+  params?: GetClientSummaryParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/clients/${id}/summary?${stringifiedParams}`
+    : `/api/clients/${id}/summary`;
+};
+
+export const getClientSummary = async (
+  id: number,
+  params?: GetClientSummaryParams,
+  options?: RequestInit,
+): Promise<SummaryData> => {
+  return customFetch<SummaryData>(getGetClientSummaryUrl(id, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetClientSummaryQueryKey = (
+  id: number,
+  params?: GetClientSummaryParams,
+) => {
+  return [`/api/clients/${id}/summary`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetClientSummaryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getClientSummary>>,
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+>(
+  id: number,
+  params?: GetClientSummaryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getClientSummary>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetClientSummaryQueryKey(id, params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getClientSummary>>
+  > = ({ signal }) =>
+    getClientSummary(id, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getClientSummary>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetClientSummaryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getClientSummary>>
+>;
+export type GetClientSummaryQueryError = ErrorType<
+  UnauthorizedResponse | NotFoundResponse
+>;
+
+/**
+ * @summary Aggregated cross-platform summary for a client
+ */
+
+export function useGetClientSummary<
+  TData = Awaited<ReturnType<typeof getClientSummary>>,
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+>(
+  id: number,
+  params?: GetClientSummaryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getClientSummary>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetClientSummaryQueryOptions(id, params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Get Google OAuth connection status for current user

@@ -14,6 +14,8 @@ tags:
     description: Client management
   - name: auth
     description: Authentication
+  - name: analytics
+    description: Platform analytics data
 paths:
   /healthz:
     get:
@@ -127,6 +129,155 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /clients/{id}/analytics:
+    get:
+      operationId: getClientAnalytics
+      tags: [analytics]
+      summary: GA4 traffic and conversion data for a client
+      security:
+        - clerkAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ClientId"
+        - $ref: "#/components/parameters/Period"
+        - $ref: "#/components/parameters/DateParam"
+        - $ref: "#/components/parameters/MonthParam"
+        - $ref: "#/components/parameters/Refresh"
+      responses:
+        "200":
+          description: GA4 analytics data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GA4Data"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/PlatformNotConfigured"
+        "502":
+          $ref: "#/components/responses/PlatformError"
+
+  /clients/{id}/google-ads:
+    get:
+      operationId: getClientGoogleAds
+      tags: [analytics]
+      summary: Google Ads campaign metrics for a client
+      security:
+        - clerkAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ClientId"
+        - $ref: "#/components/parameters/Period"
+        - $ref: "#/components/parameters/DateParam"
+        - $ref: "#/components/parameters/MonthParam"
+        - $ref: "#/components/parameters/Refresh"
+      responses:
+        "200":
+          description: Google Ads metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoogleAdsData"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/PlatformNotConfigured"
+        "502":
+          $ref: "#/components/responses/PlatformError"
+
+  /clients/{id}/meta-ads:
+    get:
+      operationId: getClientMetaAds
+      tags: [analytics]
+      summary: Meta Ads account metrics for a client
+      description: >
+        Uses a long-lived System User token stored in client_credentials.metaAccessToken.
+        To generate a token, see the integration setup docs in the metaAds.ts source file.
+      security:
+        - clerkAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ClientId"
+        - $ref: "#/components/parameters/Period"
+        - $ref: "#/components/parameters/DateParam"
+        - $ref: "#/components/parameters/MonthParam"
+        - $ref: "#/components/parameters/Refresh"
+      responses:
+        "200":
+          description: Meta Ads metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetaAdsData"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/PlatformNotConfigured"
+        "502":
+          $ref: "#/components/responses/PlatformError"
+
+  /clients/{id}/webforms:
+    get:
+      operationId: getClientWebforms
+      tags: [analytics]
+      summary: Webform submissions from the client's linked Google Sheet
+      security:
+        - clerkAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ClientId"
+        - $ref: "#/components/parameters/Period"
+        - $ref: "#/components/parameters/DateParam"
+        - $ref: "#/components/parameters/MonthParam"
+        - $ref: "#/components/parameters/Refresh"
+      responses:
+        "200":
+          description: Webform submission list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SheetsData"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/PlatformNotConfigured"
+        "502":
+          $ref: "#/components/responses/PlatformError"
+
+  /clients/{id}/summary:
+    get:
+      operationId: getClientSummary
+      tags: [analytics]
+      summary: Aggregated cross-platform summary for a client
+      description: >
+        Fetches all four data sources (GA4, Google Ads, Meta Ads, Sheets) in parallel
+        and returns key metrics: traffic, conversions, conversion rate, total ad spend,
+        and cost per lead. Individual platform failures are included inline rather than
+        crashing the whole response.
+      security:
+        - clerkAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ClientId"
+        - $ref: "#/components/parameters/Period"
+        - $ref: "#/components/parameters/DateParam"
+        - $ref: "#/components/parameters/MonthParam"
+        - $ref: "#/components/parameters/Refresh"
+      responses:
+        "200":
+          description: Aggregated summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SummaryData"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /auth/google/status:
     get:
       operationId: getGoogleAuthStatus
@@ -181,10 +332,53 @@ paths:
           $ref: "#/components/responses/Unauthorized"
 
 components:
+  parameters:
+    ClientId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: Client ID
+    Period:
+      name: period
+      in: query
+      required: false
+      schema:
+        type: string
+        enum: [weekly, monthly]
+        default: weekly
+      description: "Time granularity: weekly (Mon–Sun) or monthly"
+    DateParam:
+      name: date
+      in: query
+      required: false
+      schema:
+        type: string
+        format: date
+      description: "Any date within the desired week (YYYY-MM-DD). Used when period=weekly."
+    MonthParam:
+      name: month
+      in: query
+      required: false
+      schema:
+        type: string
+        pattern: "^\\d{4}-\\d{2}$"
+      description: "Month in YYYY-MM format. Used when period=monthly."
+    Refresh:
+      name: refresh
+      in: query
+      required: false
+      schema:
+        type: string
+        enum: ["true"]
+      description: "Pass refresh=true to bypass the 15-minute in-memory cache."
+
   securitySchemes:
     clerkAuth:
       type: http
       scheme: bearer
+
   schemas:
     HealthStatus:
       type: object
@@ -325,6 +519,231 @@ components:
       required:
         - connected
 
+    DateRange:
+      type: object
+      properties:
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        label:
+          type: string
+      required:
+        - startDate
+        - endDate
+        - label
+
+    GA4Data:
+      type: object
+      properties:
+        sessions:
+          type: integer
+        activeUsers:
+          type: integer
+        conversions:
+          type: integer
+        conversionRate:
+          type: number
+          description: Conversion rate as percentage (0–100)
+        period:
+          $ref: "#/components/schemas/DateRange"
+        cached:
+          type: boolean
+      required:
+        - sessions
+        - activeUsers
+        - conversions
+        - conversionRate
+        - period
+
+    GoogleAdsData:
+      type: object
+      properties:
+        clicks:
+          type: integer
+        impressions:
+          type: integer
+        spendUsd:
+          type: number
+        cpc:
+          type: number
+          description: Cost per click in USD
+        cpm:
+          type: number
+          description: Cost per 1000 impressions in USD
+        ctr:
+          type: number
+          description: Click-through rate as percentage (0–100)
+        campaigns:
+          type: integer
+          description: Number of campaigns with data in the period
+        period:
+          $ref: "#/components/schemas/DateRange"
+        cached:
+          type: boolean
+      required:
+        - clicks
+        - impressions
+        - spendUsd
+        - cpc
+        - cpm
+        - ctr
+        - campaigns
+        - period
+
+    MetaAdsData:
+      type: object
+      properties:
+        impressions:
+          type: integer
+        reach:
+          type: integer
+        clicks:
+          type: integer
+        spendUsd:
+          type: number
+        cpc:
+          type: number
+          description: Cost per click in USD
+        cpm:
+          type: number
+          description: Cost per 1000 impressions in USD
+        ctr:
+          type: number
+          description: Click-through rate as percentage (0–100)
+        period:
+          $ref: "#/components/schemas/DateRange"
+        cached:
+          type: boolean
+      required:
+        - impressions
+        - reach
+        - clicks
+        - spendUsd
+        - cpc
+        - cpm
+        - ctr
+        - period
+
+    WebformSubmission:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        formName:
+          type: string
+        contactName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        notes:
+          type: string
+      required:
+        - date
+        - formName
+        - contactName
+        - email
+        - phone
+        - notes
+
+    SheetsData:
+      type: object
+      properties:
+        submissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebformSubmission"
+        total:
+          type: integer
+        period:
+          $ref: "#/components/schemas/DateRange"
+        cached:
+          type: boolean
+      required:
+        - submissions
+        - total
+        - period
+
+    PlatformError:
+      type: object
+      properties:
+        error:
+          type: boolean
+        platform:
+          type: string
+        message:
+          type: string
+      required:
+        - error
+        - platform
+        - message
+
+    SummaryData:
+      type: object
+      properties:
+        period:
+          $ref: "#/components/schemas/DateRange"
+        client:
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+          required:
+            - id
+            - name
+        totalTraffic:
+          type: integer
+          description: GA4 sessions for the period
+        totalConversions:
+          type: integer
+          description: GA4 key events + webform submissions
+        conversionRate:
+          type: number
+          description: totalConversions / totalTraffic * 100
+        totalAdSpend:
+          type: number
+          description: Google Ads + Meta Ads combined spend in USD
+        costPerLead:
+          type: number
+          description: totalAdSpend / totalConversions in USD
+        ga4:
+          oneOf:
+            - $ref: "#/components/schemas/GA4Data"
+            - $ref: "#/components/schemas/PlatformError"
+        googleAds:
+          oneOf:
+            - $ref: "#/components/schemas/GoogleAdsData"
+            - $ref: "#/components/schemas/PlatformError"
+        metaAds:
+          oneOf:
+            - $ref: "#/components/schemas/MetaAdsData"
+            - $ref: "#/components/schemas/PlatformError"
+        webforms:
+          oneOf:
+            - $ref: "#/components/schemas/SheetsData"
+            - $ref: "#/components/schemas/PlatformError"
+        cached:
+          type: boolean
+      required:
+        - period
+        - client
+        - totalTraffic
+        - totalConversions
+        - conversionRate
+        - totalAdSpend
+        - costPerLead
+        - ga4
+        - googleAds
+        - metaAds
+        - webforms
+
     ErrorResponse:
       type: object
       properties:
@@ -352,3 +771,15 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
+    PlatformNotConfigured:
+      description: Platform credentials not configured for this client
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/PlatformError"
+    PlatformError:
+      description: Platform API returned an error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/PlatformError"

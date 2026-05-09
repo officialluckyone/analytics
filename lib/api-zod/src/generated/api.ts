@@ -129,6 +129,356 @@ export const UpdateClientResponse = zod
   );
 
 /**
+ * @summary GA4 traffic and conversion data for a client
+ */
+export const GetClientAnalyticsParams = zod.object({
+  id: zod.coerce.number().describe("Client ID"),
+});
+
+export const getClientAnalyticsQueryPeriodDefault = `weekly`;
+export const getClientAnalyticsQueryMonthRegExp = new RegExp("^\\d{4}-\\d{2}$");
+
+export const GetClientAnalyticsQueryParams = zod.object({
+  period: zod
+    .enum(["weekly", "monthly"])
+    .default(getClientAnalyticsQueryPeriodDefault)
+    .describe("Time granularity: weekly (Mon–Sun) or monthly"),
+  date: zod
+    .date()
+    .optional()
+    .describe(
+      "Any date within the desired week (YYYY-MM-DD). Used when period=weekly.",
+    ),
+  month: zod.coerce
+    .string()
+    .regex(getClientAnalyticsQueryMonthRegExp)
+    .optional()
+    .describe("Month in YYYY-MM format. Used when period=monthly."),
+  refresh: zod
+    .enum(["true"])
+    .optional()
+    .describe("Pass refresh=true to bypass the 15-minute in-memory cache."),
+});
+
+export const GetClientAnalyticsResponse = zod.object({
+  sessions: zod.number(),
+  activeUsers: zod.number(),
+  conversions: zod.number(),
+  conversionRate: zod
+    .number()
+    .describe("Conversion rate as percentage (0–100)"),
+  period: zod.object({
+    startDate: zod.coerce.date(),
+    endDate: zod.coerce.date(),
+    label: zod.string(),
+  }),
+  cached: zod.boolean().optional(),
+});
+
+/**
+ * @summary Google Ads campaign metrics for a client
+ */
+export const GetClientGoogleAdsParams = zod.object({
+  id: zod.coerce.number().describe("Client ID"),
+});
+
+export const getClientGoogleAdsQueryPeriodDefault = `weekly`;
+export const getClientGoogleAdsQueryMonthRegExp = new RegExp("^\\d{4}-\\d{2}$");
+
+export const GetClientGoogleAdsQueryParams = zod.object({
+  period: zod
+    .enum(["weekly", "monthly"])
+    .default(getClientGoogleAdsQueryPeriodDefault)
+    .describe("Time granularity: weekly (Mon–Sun) or monthly"),
+  date: zod
+    .date()
+    .optional()
+    .describe(
+      "Any date within the desired week (YYYY-MM-DD). Used when period=weekly.",
+    ),
+  month: zod.coerce
+    .string()
+    .regex(getClientGoogleAdsQueryMonthRegExp)
+    .optional()
+    .describe("Month in YYYY-MM format. Used when period=monthly."),
+  refresh: zod
+    .enum(["true"])
+    .optional()
+    .describe("Pass refresh=true to bypass the 15-minute in-memory cache."),
+});
+
+export const GetClientGoogleAdsResponse = zod.object({
+  clicks: zod.number(),
+  impressions: zod.number(),
+  spendUsd: zod.number(),
+  cpc: zod.number().describe("Cost per click in USD"),
+  cpm: zod.number().describe("Cost per 1000 impressions in USD"),
+  ctr: zod.number().describe("Click-through rate as percentage (0–100)"),
+  campaigns: zod
+    .number()
+    .describe("Number of campaigns with data in the period"),
+  period: zod.object({
+    startDate: zod.coerce.date(),
+    endDate: zod.coerce.date(),
+    label: zod.string(),
+  }),
+  cached: zod.boolean().optional(),
+});
+
+/**
+ * Uses a long-lived System User token stored in client_credentials.metaAccessToken. To generate a token, see the integration setup docs in the metaAds.ts source file.
+
+ * @summary Meta Ads account metrics for a client
+ */
+export const GetClientMetaAdsParams = zod.object({
+  id: zod.coerce.number().describe("Client ID"),
+});
+
+export const getClientMetaAdsQueryPeriodDefault = `weekly`;
+export const getClientMetaAdsQueryMonthRegExp = new RegExp("^\\d{4}-\\d{2}$");
+
+export const GetClientMetaAdsQueryParams = zod.object({
+  period: zod
+    .enum(["weekly", "monthly"])
+    .default(getClientMetaAdsQueryPeriodDefault)
+    .describe("Time granularity: weekly (Mon–Sun) or monthly"),
+  date: zod
+    .date()
+    .optional()
+    .describe(
+      "Any date within the desired week (YYYY-MM-DD). Used when period=weekly.",
+    ),
+  month: zod.coerce
+    .string()
+    .regex(getClientMetaAdsQueryMonthRegExp)
+    .optional()
+    .describe("Month in YYYY-MM format. Used when period=monthly."),
+  refresh: zod
+    .enum(["true"])
+    .optional()
+    .describe("Pass refresh=true to bypass the 15-minute in-memory cache."),
+});
+
+export const GetClientMetaAdsResponse = zod.object({
+  impressions: zod.number(),
+  reach: zod.number(),
+  clicks: zod.number(),
+  spendUsd: zod.number(),
+  cpc: zod.number().describe("Cost per click in USD"),
+  cpm: zod.number().describe("Cost per 1000 impressions in USD"),
+  ctr: zod.number().describe("Click-through rate as percentage (0–100)"),
+  period: zod.object({
+    startDate: zod.coerce.date(),
+    endDate: zod.coerce.date(),
+    label: zod.string(),
+  }),
+  cached: zod.boolean().optional(),
+});
+
+/**
+ * @summary Webform submissions from the client's linked Google Sheet
+ */
+export const GetClientWebformsParams = zod.object({
+  id: zod.coerce.number().describe("Client ID"),
+});
+
+export const getClientWebformsQueryPeriodDefault = `weekly`;
+export const getClientWebformsQueryMonthRegExp = new RegExp("^\\d{4}-\\d{2}$");
+
+export const GetClientWebformsQueryParams = zod.object({
+  period: zod
+    .enum(["weekly", "monthly"])
+    .default(getClientWebformsQueryPeriodDefault)
+    .describe("Time granularity: weekly (Mon–Sun) or monthly"),
+  date: zod
+    .date()
+    .optional()
+    .describe(
+      "Any date within the desired week (YYYY-MM-DD). Used when period=weekly.",
+    ),
+  month: zod.coerce
+    .string()
+    .regex(getClientWebformsQueryMonthRegExp)
+    .optional()
+    .describe("Month in YYYY-MM format. Used when period=monthly."),
+  refresh: zod
+    .enum(["true"])
+    .optional()
+    .describe("Pass refresh=true to bypass the 15-minute in-memory cache."),
+});
+
+export const GetClientWebformsResponse = zod.object({
+  submissions: zod.array(
+    zod.object({
+      date: zod.coerce.date(),
+      formName: zod.string(),
+      contactName: zod.string(),
+      email: zod.string(),
+      phone: zod.string(),
+      notes: zod.string(),
+    }),
+  ),
+  total: zod.number(),
+  period: zod.object({
+    startDate: zod.coerce.date(),
+    endDate: zod.coerce.date(),
+    label: zod.string(),
+  }),
+  cached: zod.boolean().optional(),
+});
+
+/**
+ * Fetches all four data sources (GA4, Google Ads, Meta Ads, Sheets) in parallel and returns key metrics: traffic, conversions, conversion rate, total ad spend, and cost per lead. Individual platform failures are included inline rather than crashing the whole response.
+
+ * @summary Aggregated cross-platform summary for a client
+ */
+export const GetClientSummaryParams = zod.object({
+  id: zod.coerce.number().describe("Client ID"),
+});
+
+export const getClientSummaryQueryPeriodDefault = `weekly`;
+export const getClientSummaryQueryMonthRegExp = new RegExp("^\\d{4}-\\d{2}$");
+
+export const GetClientSummaryQueryParams = zod.object({
+  period: zod
+    .enum(["weekly", "monthly"])
+    .default(getClientSummaryQueryPeriodDefault)
+    .describe("Time granularity: weekly (Mon–Sun) or monthly"),
+  date: zod
+    .date()
+    .optional()
+    .describe(
+      "Any date within the desired week (YYYY-MM-DD). Used when period=weekly.",
+    ),
+  month: zod.coerce
+    .string()
+    .regex(getClientSummaryQueryMonthRegExp)
+    .optional()
+    .describe("Month in YYYY-MM format. Used when period=monthly."),
+  refresh: zod
+    .enum(["true"])
+    .optional()
+    .describe("Pass refresh=true to bypass the 15-minute in-memory cache."),
+});
+
+export const GetClientSummaryResponse = zod.object({
+  period: zod.object({
+    startDate: zod.coerce.date(),
+    endDate: zod.coerce.date(),
+    label: zod.string(),
+  }),
+  client: zod.object({
+    id: zod.number(),
+    name: zod.string(),
+  }),
+  totalTraffic: zod.number().describe("GA4 sessions for the period"),
+  totalConversions: zod
+    .number()
+    .describe("GA4 key events + webform submissions"),
+  conversionRate: zod
+    .number()
+    .describe("totalConversions \/ totalTraffic \* 100"),
+  totalAdSpend: zod
+    .number()
+    .describe("Google Ads + Meta Ads combined spend in USD"),
+  costPerLead: zod.number().describe("totalAdSpend \/ totalConversions in USD"),
+  ga4: zod.union([
+    zod.object({
+      sessions: zod.number(),
+      activeUsers: zod.number(),
+      conversions: zod.number(),
+      conversionRate: zod
+        .number()
+        .describe("Conversion rate as percentage (0–100)"),
+      period: zod.object({
+        startDate: zod.coerce.date(),
+        endDate: zod.coerce.date(),
+        label: zod.string(),
+      }),
+      cached: zod.boolean().optional(),
+    }),
+    zod.object({
+      error: zod.boolean(),
+      platform: zod.string(),
+      message: zod.string(),
+    }),
+  ]),
+  googleAds: zod.union([
+    zod.object({
+      clicks: zod.number(),
+      impressions: zod.number(),
+      spendUsd: zod.number(),
+      cpc: zod.number().describe("Cost per click in USD"),
+      cpm: zod.number().describe("Cost per 1000 impressions in USD"),
+      ctr: zod.number().describe("Click-through rate as percentage (0–100)"),
+      campaigns: zod
+        .number()
+        .describe("Number of campaigns with data in the period"),
+      period: zod.object({
+        startDate: zod.coerce.date(),
+        endDate: zod.coerce.date(),
+        label: zod.string(),
+      }),
+      cached: zod.boolean().optional(),
+    }),
+    zod.object({
+      error: zod.boolean(),
+      platform: zod.string(),
+      message: zod.string(),
+    }),
+  ]),
+  metaAds: zod.union([
+    zod.object({
+      impressions: zod.number(),
+      reach: zod.number(),
+      clicks: zod.number(),
+      spendUsd: zod.number(),
+      cpc: zod.number().describe("Cost per click in USD"),
+      cpm: zod.number().describe("Cost per 1000 impressions in USD"),
+      ctr: zod.number().describe("Click-through rate as percentage (0–100)"),
+      period: zod.object({
+        startDate: zod.coerce.date(),
+        endDate: zod.coerce.date(),
+        label: zod.string(),
+      }),
+      cached: zod.boolean().optional(),
+    }),
+    zod.object({
+      error: zod.boolean(),
+      platform: zod.string(),
+      message: zod.string(),
+    }),
+  ]),
+  webforms: zod.union([
+    zod.object({
+      submissions: zod.array(
+        zod.object({
+          date: zod.coerce.date(),
+          formName: zod.string(),
+          contactName: zod.string(),
+          email: zod.string(),
+          phone: zod.string(),
+          notes: zod.string(),
+        }),
+      ),
+      total: zod.number(),
+      period: zod.object({
+        startDate: zod.coerce.date(),
+        endDate: zod.coerce.date(),
+        label: zod.string(),
+      }),
+      cached: zod.boolean().optional(),
+    }),
+    zod.object({
+      error: zod.boolean(),
+      platform: zod.string(),
+      message: zod.string(),
+    }),
+  ]),
+  cached: zod.boolean().optional(),
+});
+
+/**
  * @summary Get Google OAuth connection status for current user
  */
 export const GetGoogleAuthStatusResponse = zod.object({

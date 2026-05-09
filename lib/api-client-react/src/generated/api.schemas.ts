@@ -63,6 +63,100 @@ export interface GoogleAuthStatus {
   updatedAt?: string | null;
 }
 
+export interface DateRange {
+  startDate: string;
+  endDate: string;
+  label: string;
+}
+
+export interface GA4Data {
+  sessions: number;
+  activeUsers: number;
+  conversions: number;
+  /** Conversion rate as percentage (0–100) */
+  conversionRate: number;
+  period: DateRange;
+  cached?: boolean;
+}
+
+export interface GoogleAdsData {
+  clicks: number;
+  impressions: number;
+  spendUsd: number;
+  /** Cost per click in USD */
+  cpc: number;
+  /** Cost per 1000 impressions in USD */
+  cpm: number;
+  /** Click-through rate as percentage (0–100) */
+  ctr: number;
+  /** Number of campaigns with data in the period */
+  campaigns: number;
+  period: DateRange;
+  cached?: boolean;
+}
+
+export interface MetaAdsData {
+  impressions: number;
+  reach: number;
+  clicks: number;
+  spendUsd: number;
+  /** Cost per click in USD */
+  cpc: number;
+  /** Cost per 1000 impressions in USD */
+  cpm: number;
+  /** Click-through rate as percentage (0–100) */
+  ctr: number;
+  period: DateRange;
+  cached?: boolean;
+}
+
+export interface WebformSubmission {
+  date: string;
+  formName: string;
+  contactName: string;
+  email: string;
+  phone: string;
+  notes: string;
+}
+
+export interface SheetsData {
+  submissions: WebformSubmission[];
+  total: number;
+  period: DateRange;
+  cached?: boolean;
+}
+
+export interface PlatformError {
+  error: boolean;
+  platform: string;
+  message: string;
+}
+
+export type SummaryDataClient = {
+  id: number;
+  name: string;
+};
+
+export interface SummaryData {
+  period: DateRange;
+  client: SummaryDataClient;
+  /** GA4 sessions for the period */
+  totalTraffic: number;
+  /** GA4 key events + webform submissions */
+  totalConversions: number;
+  /** totalConversions / totalTraffic * 100 */
+  conversionRate: number;
+  /** Google Ads + Meta Ads combined spend in USD */
+  totalAdSpend: number;
+  /** totalAdSpend / totalConversions in USD */
+  costPerLead: number;
+  ga4: GA4Data | PlatformError;
+  googleAds: GoogleAdsData | PlatformError;
+  metaAds: MetaAdsData | PlatformError;
+  webforms: SheetsData | PlatformError;
+  cached?: boolean;
+}
+
 export interface ErrorResponse {
   error: string;
 }
@@ -81,6 +175,141 @@ export type NotFoundResponse = ErrorResponse;
  * Bad request
  */
 export type BadRequestResponse = ErrorResponse;
+
+/**
+ * Platform credentials not configured for this client
+ */
+export type PlatformNotConfiguredResponse = PlatformError;
+
+/**
+ * Platform API returned an error
+ */
+export type PlatformErrorResponse = PlatformError;
+
+export type PeriodParameter =
+  (typeof PeriodParameter)[keyof typeof PeriodParameter];
+
+export const PeriodParameter = {
+  weekly: "weekly",
+  monthly: "monthly",
+} as const;
+
+/**
+ * Any date within the desired week (YYYY-MM-DD). Used when period=weekly.
+ */
+export type DateParamParameter = string;
+
+/**
+ * Month in YYYY-MM format. Used when period=monthly.
+ */
+export type MonthParamParameter = string;
+
+export type RefreshParameter =
+  (typeof RefreshParameter)[keyof typeof RefreshParameter];
+
+export const RefreshParameter = {
+  true: "true",
+} as const;
+
+export type GetClientAnalyticsParams = {
+  /**
+   * Time granularity: weekly (Mon–Sun) or monthly
+   */
+  period?: PeriodParameter;
+  /**
+   * Any date within the desired week (YYYY-MM-DD). Used when period=weekly.
+   */
+  date?: DateParamParameter;
+  /**
+   * Month in YYYY-MM format. Used when period=monthly.
+   * @pattern ^\d{4}-\d{2}$
+   */
+  month?: MonthParamParameter;
+  /**
+   * Pass refresh=true to bypass the 15-minute in-memory cache.
+   */
+  refresh?: RefreshParameter;
+};
+
+export type GetClientGoogleAdsParams = {
+  /**
+   * Time granularity: weekly (Mon–Sun) or monthly
+   */
+  period?: PeriodParameter;
+  /**
+   * Any date within the desired week (YYYY-MM-DD). Used when period=weekly.
+   */
+  date?: DateParamParameter;
+  /**
+   * Month in YYYY-MM format. Used when period=monthly.
+   * @pattern ^\d{4}-\d{2}$
+   */
+  month?: MonthParamParameter;
+  /**
+   * Pass refresh=true to bypass the 15-minute in-memory cache.
+   */
+  refresh?: RefreshParameter;
+};
+
+export type GetClientMetaAdsParams = {
+  /**
+   * Time granularity: weekly (Mon–Sun) or monthly
+   */
+  period?: PeriodParameter;
+  /**
+   * Any date within the desired week (YYYY-MM-DD). Used when period=weekly.
+   */
+  date?: DateParamParameter;
+  /**
+   * Month in YYYY-MM format. Used when period=monthly.
+   * @pattern ^\d{4}-\d{2}$
+   */
+  month?: MonthParamParameter;
+  /**
+   * Pass refresh=true to bypass the 15-minute in-memory cache.
+   */
+  refresh?: RefreshParameter;
+};
+
+export type GetClientWebformsParams = {
+  /**
+   * Time granularity: weekly (Mon–Sun) or monthly
+   */
+  period?: PeriodParameter;
+  /**
+   * Any date within the desired week (YYYY-MM-DD). Used when period=weekly.
+   */
+  date?: DateParamParameter;
+  /**
+   * Month in YYYY-MM format. Used when period=monthly.
+   * @pattern ^\d{4}-\d{2}$
+   */
+  month?: MonthParamParameter;
+  /**
+   * Pass refresh=true to bypass the 15-minute in-memory cache.
+   */
+  refresh?: RefreshParameter;
+};
+
+export type GetClientSummaryParams = {
+  /**
+   * Time granularity: weekly (Mon–Sun) or monthly
+   */
+  period?: PeriodParameter;
+  /**
+   * Any date within the desired week (YYYY-MM-DD). Used when period=weekly.
+   */
+  date?: DateParamParameter;
+  /**
+   * Month in YYYY-MM format. Used when period=monthly.
+   * @pattern ^\d{4}-\d{2}$
+   */
+  month?: MonthParamParameter;
+  /**
+   * Pass refresh=true to bypass the 15-minute in-memory cache.
+   */
+  refresh?: RefreshParameter;
+};
 
 export type DisconnectGoogle200 = {
   disconnected?: boolean;
