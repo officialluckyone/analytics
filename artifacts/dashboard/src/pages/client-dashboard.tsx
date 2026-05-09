@@ -137,10 +137,14 @@ function PlatformErrorCard({
 function SummaryStrip({
   summary,
   loading,
+  error,
+  onRetry,
   clientId,
 }: {
   summary?: SummaryData;
   loading: boolean;
+  error?: Error | null;
+  onRetry?: () => void;
   clientId: number;
 }) {
   const webformCount =
@@ -167,6 +171,26 @@ function SummaryStrip({
           )
           .reduce((acc, e) => acc + e.count, 0)
       : 0;
+
+  if (error && !loading) {
+    return (
+      <div className="bg-muted border border-border rounded-lg p-4 flex items-start gap-3 mb-6" data-testid="summary-error">
+        <AlertTriangle className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium text-foreground">Summary unavailable</p>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Could not load the summary metrics. Check that all platform credentials are configured.
+          </p>
+        </div>
+        {onRetry && (
+          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs shrink-0" onClick={onRetry} data-testid="summary-retry">
+            <RefreshCw className="w-3 h-3 mr-1" />
+            Retry
+          </Button>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3 mb-6">
@@ -805,7 +829,7 @@ export default function ClientDashboard() {
     query: { enabled: !!clientId, queryKey: getGetClientQueryKey(clientId) },
   });
 
-  const { data: summary, isLoading: summaryLoading } = useGetClientSummary(clientId, params, {
+  const { data: summary, isLoading: summaryLoading, error: summaryError } = useGetClientSummary(clientId, params, {
     query: { enabled: !!clientId, queryKey: getGetClientSummaryQueryKey(clientId, params) },
   });
 
@@ -871,6 +895,8 @@ export default function ClientDashboard() {
         <SummaryStrip
           summary={summary as SummaryData | undefined}
           loading={summaryLoading}
+          error={summaryError}
+          onRetry={handleRefresh}
           clientId={clientId}
         />
 
