@@ -52,15 +52,15 @@ const clerkAppearance = {
     logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
   },
   variables: {
-    colorPrimary: "hsl(230, 60%, 40%)",
+    colorPrimary: "#3B82F6",
     colorForeground: "hsl(222, 47%, 11%)",
     colorMutedForeground: "hsl(215, 16%, 47%)",
-    colorDanger: "hsl(0, 84%, 60%)",
-    colorBackground: "hsl(210, 20%, 98%)",
+    colorDanger: "#DC2626",
+    colorBackground: "#F8FAFC",
     colorInput: "hsl(214, 32%, 91%)",
     colorInputForeground: "hsl(222, 47%, 11%)",
     colorNeutral: "hsl(214, 32%, 91%)",
-    fontFamily: "'Plus Jakarta Sans', sans-serif",
+    fontFamily: "'Inter', sans-serif",
     borderRadius: "0.25rem",
   },
   elements: {
@@ -211,12 +211,12 @@ function ClerkProviderWithRoutes() {
         signIn: {
           start: {
             title: "Welcome back",
-            subtitle: "Sign in to Agency Hub",
+            subtitle: "Clear Data, Clear Decisions.",
           },
         },
         signUp: {
           start: {
-            title: "Join Agency Hub",
+            title: "Join DataLens",
             subtitle: "Create your team account",
           },
         },

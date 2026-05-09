@@ -147,10 +147,10 @@ export function buildPdfExportFilename(clientName: string, periodLabel: string):
   return `${safeName}_${safePeriod}.pdf`;
 }
 
-const BRAND_DARK = [30, 41, 59] as [number, number, number];
-const BRAND_MID = [71, 85, 105] as [number, number, number];
-const BRAND_ACCENT = [37, 99, 235] as [number, number, number];
-const BRAND_LIGHT = [241, 245, 249] as [number, number, number];
+const BRAND_DARK = [23, 32, 51] as [number, number, number];
+const BRAND_MID = [100, 116, 139] as [number, number, number];
+const BRAND_ACCENT = [59, 130, 246] as [number, number, number];
+const BRAND_LIGHT = [248, 250, 252] as [number, number, number];
 const WHITE = [255, 255, 255] as [number, number, number];
 
 function fmtAUD(n: number) {
@@ -312,6 +312,7 @@ export function buildPdfExport(summary: SummaryData, clientName: string, periodL
       doc.setFont("helvetica", "normal");
       doc.setTextColor(...BRAND_MID);
       doc.text(`${clientName}  ·  ${periodLabel}`, marginL, pageH - 7);
+      doc.text("DataLens", pageW / 2, pageH - 7, { align: "center" });
       doc.text(`Page ${p} of ${pageCount}`, pageW - marginR, pageH - 7, { align: "right" });
     }
   }

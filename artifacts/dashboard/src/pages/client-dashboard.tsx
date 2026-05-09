@@ -72,7 +72,7 @@ function fmtNum(n: number) {
   return n.toLocaleString("en-AU");
 }
 
-const CHART_COLORS = ["hsl(230,60%,40%)", "hsl(199,89%,48%)", "hsl(160,84%,39%)", "hsl(31,90%,56%)", "hsl(286,65%,52%)"];
+const CHART_COLORS = ["hsl(217,91%,60%)", "hsl(199,89%,48%)", "hsl(142,71%,45%)", "hsl(38,92%,50%)", "hsl(286,65%,52%)"];
 
 function MetricCard({
   label,

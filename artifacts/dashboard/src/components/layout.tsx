@@ -29,7 +29,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           <div className="w-7 h-7 bg-primary rounded flex items-center justify-center">
             <BarChart2 className="w-4 h-4 text-primary-foreground" />
           </div>
-          <span className="font-semibold text-sidebar-foreground tracking-tight">Agency Hub</span>
+          <span className="font-semibold text-sidebar-foreground tracking-tight">DataLens</span>
         </div>
 
         <nav className="flex-1 overflow-y-auto py-3 px-2">
@@ -57,7 +57,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
         <div className="px-3 py-3 border-t border-sidebar-border">
           <div className="flex items-center gap-2.5 px-2 py-1.5 mb-1">
-            <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-xs font-semibold text-primary shrink-0">
+            <div className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-xs font-semibold text-white shrink-0">
               {user?.firstName?.[0] ?? user?.emailAddresses?.[0]?.emailAddress?.[0]?.toUpperCase() ?? "U"}
             </div>
             <div className="flex-1 min-w-0">
@@ -69,7 +69,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           <Button
             variant="ghost"
             size="sm"
-            className="w-full justify-start gap-2 text-muted-foreground hover:text-destructive h-8 px-2"
+            className="w-full justify-start gap-2 text-sidebar-foreground/60 hover:text-white/90 h-8 px-2"
             onClick={() => signOut()}
             data-testid="button-sign-out"
           >
@@ -101,7 +101,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             <div className="w-6 h-6 bg-primary rounded flex items-center justify-center">
               <BarChart2 className="w-3.5 h-3.5 text-primary-foreground" />
             </div>
-            <span className="font-semibold text-sm">Agency Hub</span>
+            <span className="font-semibold text-sm">DataLens</span>
           </div>
         </header>
 

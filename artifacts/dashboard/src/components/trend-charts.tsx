@@ -101,12 +101,12 @@ export function GA4TrendChart({ clientId, mode, anchor }: TrendProps) {
         <AreaChart data={chartData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
           <defs>
             <linearGradient id="ga4GradSessions" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="hsl(230,60%,40%)" stopOpacity={0.2} />
-              <stop offset="95%" stopColor="hsl(230,60%,40%)" stopOpacity={0} />
+              <stop offset="5%" stopColor="hsl(217,91%,60%)" stopOpacity={0.2} />
+              <stop offset="95%" stopColor="hsl(217,91%,60%)" stopOpacity={0} />
             </linearGradient>
             <linearGradient id="ga4GradConversions" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="hsl(160,84%,39%)" stopOpacity={0.2} />
-              <stop offset="95%" stopColor="hsl(160,84%,39%)" stopOpacity={0} />
+              <stop offset="5%" stopColor="hsl(142,71%,45%)" stopOpacity={0.2} />
+              <stop offset="95%" stopColor="hsl(142,71%,45%)" stopOpacity={0} />
             </linearGradient>
           </defs>
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
@@ -114,8 +114,8 @@ export function GA4TrendChart({ clientId, mode, anchor }: TrendProps) {
           <YAxis tick={{ fontSize: 10 }} />
           <Tooltip />
           <Legend wrapperStyle={{ fontSize: 11 }} />
-          <Area type="monotone" dataKey="sessions" name="Sessions" stroke="hsl(230,60%,40%)" strokeWidth={2} fill="url(#ga4GradSessions)" connectNulls />
-          <Area type="monotone" dataKey="conversions" name="Conversions" stroke="hsl(160,84%,39%)" strokeWidth={2} fill="url(#ga4GradConversions)" connectNulls />
+          <Area type="monotone" dataKey="sessions" name="Sessions" stroke="hsl(217,91%,60%)" strokeWidth={2} fill="url(#ga4GradSessions)" connectNulls />
+          <Area type="monotone" dataKey="conversions" name="Conversions" stroke="hsl(142,71%,45%)" strokeWidth={2} fill="url(#ga4GradConversions)" connectNulls />
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -168,15 +168,15 @@ export function GoogleAdsTrendChart({ clientId, mode, anchor }: TrendProps) {
           <AreaChart data={chartData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
             <defs>
               <linearGradient id="gadsGradSpend" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="hsl(230,60%,40%)" stopOpacity={0.2} />
-                <stop offset="95%" stopColor="hsl(230,60%,40%)" stopOpacity={0} />
+                <stop offset="5%" stopColor="hsl(217,91%,60%)" stopOpacity={0.2} />
+                <stop offset="95%" stopColor="hsl(217,91%,60%)" stopOpacity={0} />
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
             <XAxis dataKey="label" tick={{ fontSize: 10 }} />
             <YAxis tick={{ fontSize: 10 }} />
             <Tooltip formatter={(v: number) => `$${v.toFixed(2)}`} />
-            <Area type="monotone" dataKey="spend" name="Spend" stroke="hsl(230,60%,40%)" strokeWidth={2} fill="url(#gadsGradSpend)" connectNulls />
+            <Area type="monotone" dataKey="spend" name="Spend" stroke="hsl(217,91%,60%)" strokeWidth={2} fill="url(#gadsGradSpend)" connectNulls />
           </AreaChart>
         </ResponsiveContainer>
       </div>
@@ -188,15 +188,15 @@ export function GoogleAdsTrendChart({ clientId, mode, anchor }: TrendProps) {
           <AreaChart data={chartData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
             <defs>
               <linearGradient id="gadsGradClicks" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="hsl(31,90%,56%)" stopOpacity={0.2} />
-                <stop offset="95%" stopColor="hsl(31,90%,56%)" stopOpacity={0} />
+                <stop offset="5%" stopColor="hsl(38,92%,50%)" stopOpacity={0.2} />
+                <stop offset="95%" stopColor="hsl(38,92%,50%)" stopOpacity={0} />
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
             <XAxis dataKey="label" tick={{ fontSize: 10 }} />
             <YAxis tick={{ fontSize: 10 }} />
             <Tooltip />
-            <Area type="monotone" dataKey="clicks" name="Clicks" stroke="hsl(31,90%,56%)" strokeWidth={2} fill="url(#gadsGradClicks)" connectNulls />
+            <Area type="monotone" dataKey="clicks" name="Clicks" stroke="hsl(38,92%,50%)" strokeWidth={2} fill="url(#gadsGradClicks)" connectNulls />
           </AreaChart>
         </ResponsiveContainer>
       </div>
@@ -211,9 +211,9 @@ export function GoogleAdsTrendChart({ clientId, mode, anchor }: TrendProps) {
 // it can be browsed independently of the per-period summary view.
 
 const COMBINED_COLORS = {
-  sessions: "hsl(230,60%,40%)",
-  conversions: "hsl(160,84%,39%)",
-  adSpend: "hsl(31,90%,56%)",
+  sessions: "hsl(217,91%,60%)",
+  conversions: "hsl(142,71%,45%)",
+  adSpend: "hsl(38,92%,50%)",
 };
 
 export function CombinedTrendsSection({ clientId, anchor }: { clientId: number; anchor: string }) {
