@@ -204,6 +204,22 @@ export class ObjectStorageService {
       requestedPermission: requestedPermission ?? ObjectPermission.READ,
     });
   }
+
+  async deleteObjectEntity(storedPath: string): Promise<void> {
+    let objectPath = storedPath;
+    if (objectPath.startsWith("/api/storage")) {
+      objectPath = objectPath.slice("/api/storage".length);
+    }
+
+    const UPLOAD_PATH_RE =
+      /^\/objects\/uploads\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!UPLOAD_PATH_RE.test(objectPath)) {
+      return;
+    }
+
+    const objectFile = await this.getObjectEntityFile(objectPath);
+    await objectFile.delete();
+  }
 }
 
 function parseObjectPath(path: string): {

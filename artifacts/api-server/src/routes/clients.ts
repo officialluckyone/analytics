@@ -9,6 +9,8 @@ import {
 import { eq } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import type { AuthenticatedRequest } from "../middlewares/requireAuth";
+import { ObjectStorageService } from "../lib/objectStorage";
+import { logger } from "../lib/logger";
 
 const router = Router();
 
@@ -111,11 +113,30 @@ router.put("/:id", requireAuth, async (req, res): Promise<void> => {
       return;
     }
 
+    const [existing] = await db
+      .select({ logoUrl: clientsTable.logoUrl })
+      .from(clientsTable)
+      .where(eq(clientsTable.id, id))
+      .limit(1);
+
     const [updated] = await db
       .update(clientsTable)
       .set({ ...clientParsed.data, updatedAt: new Date() })
       .where(eq(clientsTable.id, id))
       .returning();
+
+    if (
+      existing?.logoUrl &&
+      "logoUrl" in clientParsed.data &&
+      existing.logoUrl !== clientParsed.data.logoUrl
+    ) {
+      const objectStorage = new ObjectStorageService();
+      try {
+        await objectStorage.deleteObjectEntity(existing.logoUrl);
+      } catch (err) {
+        logger.error({ err, clientId: id, logoUrl: existing.logoUrl }, "Failed to delete old logo object from storage");
+      }
+    }
 
     if (!updated) {
       res.status(404).json({ error: "Client not found" });
