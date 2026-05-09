@@ -1,22 +1,14 @@
 import { Link } from "wouter";
 import { Plus, Globe, ArrowRight, Clock, CheckCircle, AlertCircle } from "lucide-react";
 import { useListClients } from "@workspace/api-client-react";
-import type { ClientWithCredentials } from "@workspace/api-client-react";
 
 import { AppLayout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDistanceToNow, parseISO } from "date-fns";
 
-function hasCredentials(client: ClientWithCredentials): boolean {
-  const creds = client.credentials;
-  if (!creds) return false;
-  return !!(
-    creds.ga4PropertyId ||
-    creds.googleAdsCustomerId ||
-    creds.metaAdsAccountId ||
-    creds.googleSheetId
-  );
+function isConfigured(credentialsConfigured: boolean): boolean {
+  return credentialsConfigured;
 }
 
 export default function Clients() {
@@ -80,7 +72,7 @@ export default function Clients() {
         {clients && clients.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {clients.map((client) => {
-              const configured = hasCredentials(client);
+              const configured = isConfigured(client.credentialsConfigured);
               return (
                 <div
                   key={client.id}

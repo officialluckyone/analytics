@@ -33,6 +33,11 @@ export type ClientWithCredentials = Client & {
   credentials?: ClientCredentials | null;
 };
 
+/** Lightweight list-view type returned by GET /api/clients — no sensitive fields */
+export type ClientListItem = Client & {
+  credentialsConfigured: boolean;
+};
+
 export interface CreateClientInput {
   name: string;
   domain: string;

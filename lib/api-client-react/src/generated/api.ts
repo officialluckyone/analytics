@@ -19,6 +19,7 @@ import type {
 import type {
   BadRequestResponse,
   Client,
+  ClientListItem,
   ClientWithCredentials,
   CreateClientInput,
   DisconnectGoogle200,
@@ -133,8 +134,8 @@ export const getListClientsUrl = () => {
   return `/api/clients`;
 };
 
-export const listClients = async (options?: RequestInit): Promise<ClientWithCredentials[]> => {
-  return customFetch<ClientWithCredentials[]>(getListClientsUrl(), {
+export const listClients = async (options?: RequestInit): Promise<ClientListItem[]> => {
+  return customFetch<ClientListItem[]>(getListClientsUrl(), {
     ...options,
     method: "GET",
   });
