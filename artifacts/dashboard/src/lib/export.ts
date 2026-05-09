@@ -197,7 +197,14 @@ export function buildPdfExport(summary: SummaryData, clientName: string, periodL
     doc.setFont("helvetica", "normal");
     doc.setTextColor(203, 213, 225);
     doc.text(`Performance Report  ·  ${periodLabel}`, marginL, 16.5);
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...BRAND_ACCENT);
+    doc.text("DataLens", pageW - marginR, 10, { align: "right" });
     const genDate = new Date().toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" });
+    doc.setFontSize(7);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(203, 213, 225);
     doc.text(`Generated ${genDate}`, pageW - marginR, 16.5, { align: "right" });
     y = 30;
   }

@@ -211,7 +211,7 @@ function ClerkProviderWithRoutes() {
         signIn: {
           start: {
             title: "Welcome back",
-            subtitle: "Clear Data, Clear Decisions.",
+            subtitle: "DataLens — Clear Data, Clear Decisions.",
           },
         },
         signUp: {
