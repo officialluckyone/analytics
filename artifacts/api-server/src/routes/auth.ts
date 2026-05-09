@@ -41,6 +41,11 @@ router.get("/google", requireAuth, (req, res) => {
     prompt: "consent",
     state,
   });
+  const redirectUri = process.env.GOOGLE_REDIRECT_URI ||
+    `${process.env.APP_URL || ""}/api/auth/google/callback`;
+  console.log(`[google-oauth] redirect_uri sent to Google: ${redirectUri}`);
+  console.log(`[google-oauth] auth URL: ${url}`);
+
   if (req.headers.accept?.includes("application/json")) {
     res.json({ url });
   } else {
