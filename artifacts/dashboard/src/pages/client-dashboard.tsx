@@ -27,7 +27,8 @@ import { PeriodSelector } from "@/components/period-selector";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Settings, AlertTriangle, RefreshCw, ExternalLink, ChevronLeft, ChevronRight } from "lucide-react";
+import { Settings, AlertTriangle, RefreshCw, ExternalLink, ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { buildCsvExport, downloadCsv, buildExportFilename } from "@/lib/export";
 import {
   BarChart,
   Bar,
@@ -45,7 +46,7 @@ import {
   Pie,
   Legend,
 } from "recharts";
-import { getDefaultPeriod, getPeriodParams, type PeriodState } from "@/lib/period";
+import { getDefaultPeriod, getPeriodParams, getPeriodLabel, type PeriodState } from "@/lib/period";
 import { GA4TrendChart, GoogleAdsTrendChart, MetaAdsTrendChart } from "@/components/trend-charts";
 import { queryClient as qc } from "@/lib/queryClient";
 
@@ -844,6 +845,14 @@ export default function ClientDashboard() {
     ]).finally(() => setRefreshing(false));
   }
 
+  function handleExportCsv() {
+    if (!summary || !client) return;
+    const periodLabel = getPeriodLabel(period);
+    const csv = buildCsvExport(summary as SummaryData);
+    const filename = buildExportFilename(client.name, periodLabel);
+    downloadCsv(csv, filename);
+  }
+
   return (
     <AppLayout>
       <div className="p-6 max-w-5xl mx-auto">
@@ -879,6 +888,18 @@ export default function ClientDashboard() {
               isRefreshing={refreshing}
               onRefresh={handleRefresh}
             />
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs gap-1.5"
+              onClick={handleExportCsv}
+              disabled={summaryLoading || !summary || !client}
+              data-testid="button-export-csv"
+              title="Export visible data as CSV"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Export CSV
+            </Button>
             <Link href={`/clients/${clientId}/settings`}>
               <Button
                 variant="outline"
