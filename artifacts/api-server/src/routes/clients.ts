@@ -8,6 +8,7 @@ import {
 } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
+import type { AuthenticatedRequest } from "../middlewares/requireAuth";
 
 const router = Router();
 
@@ -26,31 +27,35 @@ router.get("/", requireAuth, async (_req, res) => {
       .from(clientsTable)
       .orderBy(clientsTable.name);
     res.json(clients);
-  } catch (err) {
+  } catch (_err) {
     res.status(500).json({ error: "Failed to fetch clients" });
   }
 });
 
-router.post("/", requireAuth, async (req, res) => {
+router.post("/", requireAuth, async (req, res): Promise<void> => {
   try {
     const parsed = insertClientSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: "Invalid input", details: parsed.error.issues });
+      res.status(400).json({ error: "Invalid input", details: parsed.error.issues });
+      return;
     }
     const [client] = await db
       .insert(clientsTable)
       .values(parsed.data)
       .returning();
     res.status(201).json(client);
-  } catch (err) {
+  } catch (_err) {
     res.status(500).json({ error: "Failed to create client" });
   }
 });
 
-router.get("/:id", requireAuth, async (req, res) => {
+router.get("/:id", requireAuth, async (req, res): Promise<void> => {
   try {
-    const id = parseInt(req.params.id, 10);
-    if (isNaN(id)) return res.status(400).json({ error: "Invalid client ID" });
+    const id = parseInt(req.params.id as string, 10);
+    if (isNaN(id)) {
+      res.status(400).json({ error: "Invalid client ID" });
+      return;
+    }
 
     const [client] = await db
       .select()
@@ -58,7 +63,10 @@ router.get("/:id", requireAuth, async (req, res) => {
       .where(eq(clientsTable.id, id))
       .limit(1);
 
-    if (!client) return res.status(404).json({ error: "Client not found" });
+    if (!client) {
+      res.status(404).json({ error: "Client not found" });
+      return;
+    }
 
     const [credentials] = await db
       .select()
@@ -67,21 +75,25 @@ router.get("/:id", requireAuth, async (req, res) => {
       .limit(1);
 
     res.json({ ...client, credentials: credentials ?? null });
-  } catch (err) {
+  } catch (_err) {
     res.status(500).json({ error: "Failed to fetch client" });
   }
 });
 
-router.put("/:id", requireAuth, async (req, res) => {
+router.put("/:id", requireAuth, async (req, res): Promise<void> => {
   try {
-    const id = parseInt(req.params.id, 10);
-    if (isNaN(id)) return res.status(400).json({ error: "Invalid client ID" });
+    const id = parseInt(req.params.id as string, 10);
+    if (isNaN(id)) {
+      res.status(400).json({ error: "Invalid client ID" });
+      return;
+    }
 
     const { credentials: credData, ...clientData } = req.body;
 
     const clientParsed = insertClientSchema.partial().safeParse(clientData);
     if (!clientParsed.success) {
-      return res.status(400).json({ error: "Invalid input", details: clientParsed.error.issues });
+      res.status(400).json({ error: "Invalid input", details: clientParsed.error.issues });
+      return;
     }
 
     const [updated] = await db
@@ -90,10 +102,16 @@ router.put("/:id", requireAuth, async (req, res) => {
       .where(eq(clientsTable.id, id))
       .returning();
 
-    if (!updated) return res.status(404).json({ error: "Client not found" });
+    if (!updated) {
+      res.status(404).json({ error: "Client not found" });
+      return;
+    }
 
     if (credData) {
-      const credParsed = insertClientCredentialsSchema.partial().omit({ clientId: true }).safeParse(credData);
+      const credParsed = insertClientCredentialsSchema
+        .partial()
+        .omit({ clientId: true })
+        .safeParse(credData);
       if (credParsed.success) {
         const existing = await db
           .select()
@@ -106,7 +124,9 @@ router.put("/:id", requireAuth, async (req, res) => {
             .set({ ...credParsed.data, updatedAt: new Date() })
             .where(eq(clientCredentialsTable.clientId, id));
         } else {
-          await db.insert(clientCredentialsTable).values({ clientId: id, ...credParsed.data });
+          await db
+            .insert(clientCredentialsTable)
+            .values({ clientId: id, ...credParsed.data });
         }
       }
     }
@@ -118,7 +138,7 @@ router.put("/:id", requireAuth, async (req, res) => {
       .limit(1);
 
     res.json({ ...updated, credentials: credentials ?? null });
-  } catch (err) {
+  } catch (_err) {
     res.status(500).json({ error: "Failed to update client" });
   }
 });
