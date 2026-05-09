@@ -67,13 +67,6 @@ export async function fetchMetaAdsData(
   const url = `${META_API_BASE}/${accountId}/insights?${params.toString()}`;
   const response = await fetch(url);
 
-  if (!response.ok) {
-    const errorBody = await response.text();
-    throw new Error(
-      `Meta Ads API error ${response.status}: ${errorBody.slice(0, 500)}`,
-    );
-  }
-
   const json = (await response.json()) as {
     data?: Array<{
       impressions?: string;
@@ -84,11 +77,19 @@ export async function fetchMetaAdsData(
       cpm?: string;
       ctr?: string;
     }>;
-    error?: { message?: string };
+    error?: { message?: string; code?: number; type?: string };
   };
 
-  if (json.error) {
-    throw new Error(`Meta Ads API error: ${json.error.message ?? "Unknown error"}`);
+  if (!response.ok || json.error) {
+    const msg = json.error?.message ?? `HTTP ${response.status}`;
+    const code = json.error?.code;
+    if (code === 190 || (msg.toLowerCase().includes("token") && msg.toLowerCase().includes("invalid"))) {
+      throw new Error(
+        `Invalid Meta access token (code ${code ?? response.status}): ${msg}. ` +
+        `Go to Client Settings and update the Meta System User Access Token.`,
+      );
+    }
+    throw new Error(`Meta Ads API error: ${msg}`);
   }
 
   const row = json.data?.[0] ?? {};

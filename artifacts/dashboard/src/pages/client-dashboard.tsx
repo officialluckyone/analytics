@@ -107,25 +107,30 @@ function PlatformErrorCard({
   onRetry?: () => void;
   clientId: number;
 }) {
+  const msgLower = data.message.toLowerCase();
   const isNotConfigured =
-    data.message.toLowerCase().includes("not configured") ||
-    data.message.toLowerCase().includes("no credentials") ||
-    data.message.toLowerCase().includes("missing");
+    msgLower.includes("not configured") ||
+    msgLower.includes("no credentials") ||
+    msgLower.includes("missing");
+  const isTokenError =
+    msgLower.includes("invalid") && msgLower.includes("token");
+  const showSettingsLink = isNotConfigured || isTokenError;
+  const settingsLabel = isTokenError ? "Update credentials \u2192" : "Configure credentials \u2192";
   return (
     <div className="bg-muted border border-border rounded-lg p-4 flex items-start gap-3">
       <AlertTriangle className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-foreground">{data.platform}</p>
         <p className="text-xs text-muted-foreground mt-0.5">{data.message}</p>
-        {isNotConfigured && (
+        {showSettingsLink && (
           <Link href={`/clients/${clientId}/settings`}>
             <Button variant="link" size="sm" className="h-auto p-0 mt-1 text-xs text-primary">
-              Configure credentials &rarr;
+              {settingsLabel}
             </Button>
           </Link>
         )}
       </div>
-      {onRetry && !isNotConfigured && (
+      {onRetry && !showSettingsLink && (
         <Button
           variant="ghost"
           size="sm"
