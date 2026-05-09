@@ -41,6 +41,7 @@ export default function ClientSettings() {
   const { toast } = useToast();
 
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: client, isLoading } = useGetClient(clientId, {
@@ -132,12 +133,28 @@ export default function ClientSettings() {
   async function handleLogoFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    await uploadFile(file);
     if (fileInputRef.current) fileInputRef.current.value = "";
+    if (logoUrl) {
+      setPendingFile(file);
+      return;
+    }
+    await uploadFile(file);
+  }
+
+  async function confirmReplacement() {
+    if (!pendingFile) return;
+    const file = pendingFile;
+    setPendingFile(null);
+    await uploadFile(file);
+  }
+
+  function cancelReplacement() {
+    setPendingFile(null);
   }
 
   function handleRemoveLogo() {
     setLogoUrl(null);
+    setPendingFile(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
@@ -198,26 +215,67 @@ export default function ClientSettings() {
                 <Label>Company Logo</Label>
                 <p className="text-xs text-muted-foreground">Uploaded logo will appear in PDF report headers.</p>
                 {logoUrl ? (
-                  <div className="flex items-center gap-3 p-3 border border-border rounded-md bg-muted/30">
-                    <img
-                      src={logoUrl}
-                      alt="Company logo preview"
-                      className="h-10 max-w-[120px] object-contain rounded"
-                      data-testid="logo-preview"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs text-muted-foreground truncate">Logo uploaded</p>
+                  <>
+                    <div className="flex items-center gap-3 p-3 border border-border rounded-md bg-muted/30">
+                      <img
+                        src={logoUrl}
+                        alt="Company logo preview"
+                        className="h-10 max-w-[120px] object-contain rounded"
+                        data-testid="logo-preview"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs text-muted-foreground truncate">Logo uploaded</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="shrink-0 text-xs text-muted-foreground hover:text-foreground transition-colors underline underline-offset-2"
+                        data-testid="button-replace-logo"
+                        disabled={isUploading}
+                      >
+                        Replace
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleRemoveLogo}
+                        className="shrink-0 text-muted-foreground hover:text-destructive transition-colors"
+                        data-testid="button-remove-logo"
+                        aria-label="Remove logo"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={handleRemoveLogo}
-                      className="shrink-0 text-muted-foreground hover:text-destructive transition-colors"
-                      data-testid="button-remove-logo"
-                      aria-label="Remove logo"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
+                    {pendingFile && (
+                      <div className="flex items-center gap-3 p-3 border border-amber-200 rounded-md bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40" data-testid="logo-replace-warning">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-medium text-amber-800 dark:text-amber-300">Replace current logo?</p>
+                          <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5 truncate">
+                            "{pendingFile.name}" will replace your existing logo.
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={cancelReplacement}
+                            className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+                            data-testid="button-cancel-replace-logo"
+                          >
+                            Cancel
+                          </button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={confirmReplacement}
+                            disabled={isUploading}
+                            data-testid="button-confirm-replace-logo"
+                            className="text-xs h-7 px-3"
+                          >
+                            {isUploading ? "Uploading…" : "Replace"}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </>
                 ) : (
                   <div
                     className="flex items-center justify-center border-2 border-dashed border-border rounded-md p-5 cursor-pointer hover:border-primary/50 transition-colors"
