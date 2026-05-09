@@ -137,9 +137,9 @@ function ClerkQueryClientCacheInvalidator() {
 
 /**
  * `/` is the primary hub route:
- *   - Loading    → blank background (Clerk init, < 300 ms)
+ *   - Loading    → blank background (Clerk init)
  *   - Signed-in  → Clients list
- *   - Signed-out → Sign-in form inline (no redirect)
+ *   - Signed-out → redirect to /sign-in
  */
 function HomeRoute() {
   const { isLoaded, isSignedIn } = useAuth();
@@ -152,7 +152,7 @@ function HomeRoute() {
     return <Clients />;
   }
 
-  return <SignInPage />;
+  return <Redirect to="/sign-in" />;
 }
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
