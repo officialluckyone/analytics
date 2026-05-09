@@ -8,6 +8,7 @@ import { queryClient } from "@/lib/queryClient";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
+import { setAuthTokenGetter } from "@workspace/api-client-react";
 
 const Clients = lazy(() => import("@/pages/clients"));
 const NewClient = lazy(() => import("@/pages/new-client"));
@@ -136,6 +137,21 @@ function ClerkQueryClientCacheInvalidator() {
 }
 
 /**
+ * Wires Clerk's getToken() into every customFetch API call as a Bearer token.
+ * Required in dev mode where Clerk uses localStorage (not cookies) for sessions.
+ */
+function ClerkAuthTokenBridge() {
+  const { getToken } = useAuth();
+
+  useEffect(() => {
+    setAuthTokenGetter(() => getToken());
+    return () => setAuthTokenGetter(null);
+  }, [getToken]);
+
+  return null;
+}
+
+/**
  * `/` is the primary hub route:
  *   - Loading    → blank background (Clerk init)
  *   - Signed-in  → Clients list
@@ -226,6 +242,7 @@ function ClerkProviderWithRoutes() {
     >
       <QueryClientProvider client={queryClient}>
         <ClerkQueryClientCacheInvalidator />
+        <ClerkAuthTokenBridge />
         <TooltipProvider>
           <Suspense fallback={<PageSkeleton />}>
             <Router />
