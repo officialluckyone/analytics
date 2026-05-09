@@ -46,6 +46,7 @@ function Field({
   placeholder,
   testId,
   required,
+  type,
   register,
   error,
 }: {
@@ -54,6 +55,7 @@ function Field({
   placeholder: string;
   testId: string;
   required?: boolean;
+  type?: string;
   register: ReturnType<typeof useForm<FormValues>>["register"];
   error?: string;
 }) {
@@ -65,6 +67,7 @@ function Field({
       </Label>
       <Input
         id={id}
+        type={type}
         placeholder={placeholder}
         data-testid={testId}
         {...register(id as keyof FormValues)}
@@ -191,7 +194,7 @@ export default function NewClient() {
 
           <FieldGroup title="Meta Ads">
             <Field id="metaAdsAccountId" label="Meta Ads Account ID" placeholder="act_1234567890" testId="input-meta-ads-account-id" register={form.register} />
-            <Field id="metaAccessToken" label="Meta Access Token" placeholder="EAAxxxx..." testId="input-meta-access-token" register={form.register} />
+            <Field id="metaAccessToken" label="Meta Access Token" placeholder="EAAxxxx..." testId="input-meta-access-token" type="password" register={form.register} />
           </FieldGroup>
 
           <FieldGroup title="Google Sheets">
