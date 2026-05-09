@@ -217,7 +217,7 @@ function ClerkProviderWithRoutes() {
         signUp: {
           start: {
             title: "Join DataLens",
-            subtitle: "Create your team account",
+            subtitle: "Sign up for DataLens",
           },
         },
       }}
