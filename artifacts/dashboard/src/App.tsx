@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, lazy, Suspense } from "react";
 import { ClerkProvider, SignIn, SignUp, Show, useClerk, useAuth } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
@@ -7,12 +7,28 @@ import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import Clients from "@/pages/clients";
-import NewClient from "@/pages/new-client";
-import ClientSettings from "@/pages/client-settings";
-import ClientDashboard from "@/pages/client-dashboard";
-import TeamSettings from "@/pages/team-settings";
-import NotFound from "@/pages/not-found";
+import { Skeleton } from "@/components/ui/skeleton";
+
+const Clients = lazy(() => import("@/pages/clients"));
+const NewClient = lazy(() => import("@/pages/new-client"));
+const ClientSettings = lazy(() => import("@/pages/client-settings"));
+const ClientDashboard = lazy(() => import("@/pages/client-dashboard"));
+const TeamSettings = lazy(() => import("@/pages/team-settings"));
+const NotFound = lazy(() => import("@/pages/not-found"));
+
+function PageSkeleton() {
+  return (
+    <div className="p-6 space-y-4 max-w-5xl mx-auto">
+      <Skeleton className="h-8 w-48" />
+      <Skeleton className="h-4 w-72" />
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mt-6">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <Skeleton key={i} className="h-24 rounded-lg" />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 const clerkPubKey = publishableKeyFromHost(
@@ -211,7 +227,9 @@ function ClerkProviderWithRoutes() {
       <QueryClientProvider client={queryClient}>
         <ClerkQueryClientCacheInvalidator />
         <TooltipProvider>
-          <Router />
+          <Suspense fallback={<PageSkeleton />}>
+            <Router />
+          </Suspense>
           <Toaster />
         </TooltipProvider>
       </QueryClientProvider>
