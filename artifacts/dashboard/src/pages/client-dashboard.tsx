@@ -46,7 +46,7 @@ import {
   Legend,
 } from "recharts";
 import { getDefaultPeriod, getPeriodParams, type PeriodState } from "@/lib/period";
-import { GA4TrendChart, AdsTrendChart } from "@/components/trend-charts";
+import { GA4TrendChart, GoogleAdsTrendChart, MetaAdsTrendChart } from "@/components/trend-charts";
 import { queryClient as qc } from "@/lib/queryClient";
 
 function isPlatformError(d: unknown): d is PlatformError {
@@ -389,9 +389,11 @@ function GA4Section({
 function GoogleAdsSection({
   clientId,
   params,
+  period,
 }: {
   clientId: number;
   params: ReturnType<typeof getPeriodParams>;
+  period: PeriodState;
 }) {
   const { data, isLoading, refetch } = useGetClientGoogleAds(clientId, params, {
     query: { enabled: !!clientId, queryKey: getGetClientGoogleAdsQueryKey(clientId, params) },
@@ -509,6 +511,8 @@ function GoogleAdsSection({
                   </ResponsiveContainer>
                 </div>
               </div>
+
+              <GoogleAdsTrendChart clientId={clientId} mode={period.mode} anchor={period.anchor} />
             </>
           );
         })()}
@@ -519,9 +523,11 @@ function GoogleAdsSection({
 function MetaAdsSection({
   clientId,
   params,
+  period,
 }: {
   clientId: number;
   params: ReturnType<typeof getPeriodParams>;
+  period: PeriodState;
 }) {
   const { data, isLoading, refetch } = useGetClientMetaAds(clientId, params, {
     query: { enabled: !!clientId, queryKey: getGetClientMetaAdsQueryKey(clientId, params) },
@@ -640,6 +646,8 @@ function MetaAdsSection({
                   </ResponsiveContainer>
                 </div>
               </div>
+
+              <MetaAdsTrendChart clientId={clientId} mode={period.mode} anchor={period.anchor} />
             </>
           );
         })()}
@@ -869,15 +877,9 @@ export default function ClientDashboard() {
         <div className="space-y-4">
           <GA4Section clientId={clientId} params={params} period={period} />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <GoogleAdsSection clientId={clientId} params={params} />
-            <MetaAdsSection clientId={clientId} params={params} />
+            <GoogleAdsSection clientId={clientId} params={params} period={period} />
+            <MetaAdsSection clientId={clientId} params={params} period={period} />
           </div>
-
-          {/* Ad spend & clicks trend across periods */}
-          <section className="bg-card border border-border rounded-lg p-5">
-            <h2 className="text-sm font-semibold text-foreground mb-4">Ad Performance Trends</h2>
-            <AdsTrendChart clientId={clientId} mode={period.mode} anchor={period.anchor} />
-          </section>
 
           <WebformsSection clientId={clientId} params={params} />
         </div>

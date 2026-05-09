@@ -2,6 +2,7 @@ import { Link } from "wouter";
 import { Plus, Globe, ArrowRight, Clock, CheckCircle, AlertCircle } from "lucide-react";
 import { useListClients } from "@workspace/api-client-react";
 import type { ClientWithCredentials } from "@workspace/api-client-react";
+
 import { AppLayout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -78,7 +79,7 @@ export default function Clients() {
 
         {clients && clients.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {(clients as ClientWithCredentials[]).map((client) => {
+            {clients.map((client) => {
               const configured = hasCredentials(client);
               return (
                 <div

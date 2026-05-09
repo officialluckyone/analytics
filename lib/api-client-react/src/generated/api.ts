@@ -133,8 +133,8 @@ export const getListClientsUrl = () => {
   return `/api/clients`;
 };
 
-export const listClients = async (options?: RequestInit): Promise<Client[]> => {
-  return customFetch<Client[]>(getListClientsUrl(), {
+export const listClients = async (options?: RequestInit): Promise<ClientWithCredentials[]> => {
+  return customFetch<ClientWithCredentials[]>(getListClientsUrl(), {
     ...options,
     method: "GET",
   });

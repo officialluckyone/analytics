@@ -26,7 +26,22 @@ router.get("/", requireAuth, async (_req, res) => {
       })
       .from(clientsTable)
       .orderBy(clientsTable.name);
-    res.json(clients);
+
+    // Attach credentials to each client for health-indicator display in the hub
+    const credsByClientId = new Map(
+      (
+        await db
+          .select()
+          .from(clientCredentialsTable)
+      ).map((c) => [c.clientId, c]),
+    );
+
+    const clientsWithCredentials = clients.map((c) => ({
+      ...c,
+      credentials: credsByClientId.get(c.id) ?? null,
+    }));
+
+    res.json(clientsWithCredentials);
   } catch (_err) {
     res.status(500).json({ error: "Failed to fetch clients" });
   }

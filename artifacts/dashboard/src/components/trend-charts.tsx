@@ -19,20 +19,14 @@ import {
   Legend,
 } from "recharts";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  addWeeks,
-  addMonths,
-  startOfWeek,
-  format,
-  parseISO,
-} from "date-fns";
+import { addWeeks, addMonths, startOfWeek, format, parseISO } from "date-fns";
 import type { PeriodMode } from "@/lib/period";
 
 function isPlatformError(d: unknown): d is PlatformError {
   return typeof d === "object" && d !== null && "error" in d && (d as PlatformError).error === true;
 }
 
-/** Generate the last N period param sets ending at anchorDate */
+/** Generate the last N period parameter sets ending at (and including) the anchor period. */
 function buildPeriodSlots(mode: PeriodMode, anchor: string, count: number) {
   const anchorDate = parseISO(anchor);
   return Array.from({ length: count }, (_, i) => {
@@ -51,14 +45,19 @@ function buildPeriodSlots(mode: PeriodMode, anchor: string, count: number) {
   });
 }
 
-interface TrendChartsProps {
+interface TrendProps {
   clientId: number;
   mode: PeriodMode;
   anchor: string;
 }
 
-export function GA4TrendChart({ clientId, mode, anchor }: TrendChartsProps) {
-  const count = mode === "weekly" ? 8 : 6;
+const SERIES_COUNT = 8; // weeks, or 6 for months
+const MONTHS_COUNT = 6;
+
+// ─── GA4 Trend ────────────────────────────────────────────────────────────────
+
+export function GA4TrendChart({ clientId, mode, anchor }: TrendProps) {
+  const count = mode === "weekly" ? SERIES_COUNT : MONTHS_COUNT;
   const slots = buildPeriodSlots(mode, anchor, count);
 
   const results = useQueries({
@@ -71,26 +70,22 @@ export function GA4TrendChart({ clientId, mode, anchor }: TrendChartsProps) {
   });
 
   const allDone = results.every((r) => !r.isLoading);
+
   const chartData = slots.map(({ label }, i) => {
-    const r = results[i];
-    const d = r.data;
-    if (!d || isPlatformError(d)) {
-      return { label, sessions: null, conversions: null };
-    }
+    const d = results[i].data;
+    if (!d || isPlatformError(d)) return { label, sessions: null, conversions: null };
     const ga4 = d as GA4Data;
     return { label, sessions: ga4.sessions, conversions: ga4.conversions };
   });
 
   const hasData = chartData.some((d) => d.sessions !== null);
 
-  if (!allDone) {
-    return <Skeleton className="h-48 w-full rounded-md" />;
-  }
+  if (!allDone) return <Skeleton className="h-48 w-full rounded-md" />;
 
   if (!hasData) {
     return (
-      <div className="h-48 flex items-center justify-center text-sm text-muted-foreground border border-dashed border-border rounded-md">
-        No trend data available for this period range.
+      <div className="h-32 flex items-center justify-center text-xs text-muted-foreground border border-dashed border-border rounded-md">
+        No trend data available.
       </div>
     );
   }
@@ -98,16 +93,16 @@ export function GA4TrendChart({ clientId, mode, anchor }: TrendChartsProps) {
   return (
     <div>
       <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
-        Sessions &amp; conversions over time ({mode === "weekly" ? "last 8 weeks" : "last 6 months"})
+        Sessions &amp; conversions — last {count} {mode === "weekly" ? "weeks" : "months"}
       </p>
       <ResponsiveContainer width="100%" height={200}>
         <AreaChart data={chartData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
           <defs>
-            <linearGradient id="gradSessions" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id="ga4GradSessions" x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor="hsl(230,60%,40%)" stopOpacity={0.2} />
               <stop offset="95%" stopColor="hsl(230,60%,40%)" stopOpacity={0} />
             </linearGradient>
-            <linearGradient id="gradConversions" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id="ga4GradConversions" x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor="hsl(160,84%,39%)" stopOpacity={0.2} />
               <stop offset="95%" stopColor="hsl(160,84%,39%)" stopOpacity={0} />
             </linearGradient>
@@ -117,35 +112,21 @@ export function GA4TrendChart({ clientId, mode, anchor }: TrendChartsProps) {
           <YAxis tick={{ fontSize: 10 }} />
           <Tooltip />
           <Legend wrapperStyle={{ fontSize: 11 }} />
-          <Area
-            type="monotone"
-            dataKey="sessions"
-            name="Sessions"
-            stroke="hsl(230,60%,40%)"
-            strokeWidth={2}
-            fill="url(#gradSessions)"
-            connectNulls
-          />
-          <Area
-            type="monotone"
-            dataKey="conversions"
-            name="Conversions"
-            stroke="hsl(160,84%,39%)"
-            strokeWidth={2}
-            fill="url(#gradConversions)"
-            connectNulls
-          />
+          <Area type="monotone" dataKey="sessions" name="Sessions" stroke="hsl(230,60%,40%)" strokeWidth={2} fill="url(#ga4GradSessions)" connectNulls />
+          <Area type="monotone" dataKey="conversions" name="Conversions" stroke="hsl(160,84%,39%)" strokeWidth={2} fill="url(#ga4GradConversions)" connectNulls />
         </AreaChart>
       </ResponsiveContainer>
     </div>
   );
 }
 
-export function AdsTrendChart({ clientId, mode, anchor }: TrendChartsProps) {
-  const count = mode === "weekly" ? 8 : 6;
+// ─── Google Ads Trend ─────────────────────────────────────────────────────────
+
+export function GoogleAdsTrendChart({ clientId, mode, anchor }: TrendProps) {
+  const count = mode === "weekly" ? SERIES_COUNT : MONTHS_COUNT;
   const slots = buildPeriodSlots(mode, anchor, count);
 
-  const googleResults = useQueries({
+  const results = useQueries({
     queries: slots.map(({ params }) => ({
       queryKey: getGetClientGoogleAdsQueryKey(clientId, params),
       queryFn: () => getClientGoogleAds(clientId, params),
@@ -154,7 +135,80 @@ export function AdsTrendChart({ clientId, mode, anchor }: TrendChartsProps) {
     })),
   });
 
-  const metaResults = useQueries({
+  const allDone = results.every((r) => !r.isLoading);
+
+  const chartData = slots.map(({ label }, i) => {
+    const d = results[i].data;
+    if (!d || isPlatformError(d)) return { label, spend: null, clicks: null };
+    const ads = d as GoogleAdsData;
+    return { label, spend: ads.spendUsd, clicks: ads.clicks };
+  });
+
+  const hasData = chartData.some((d) => d.spend !== null);
+
+  if (!allDone) return <Skeleton className="h-40 w-full rounded-md" />;
+
+  if (!hasData) {
+    return (
+      <div className="h-28 flex items-center justify-center text-xs text-muted-foreground border border-dashed border-border rounded-md">
+        No trend data available.
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5 pt-5 border-t border-border">
+      <div>
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
+          Spend over time ($) — last {count} {mode === "weekly" ? "weeks" : "months"}
+        </p>
+        <ResponsiveContainer width="100%" height={160}>
+          <AreaChart data={chartData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
+            <defs>
+              <linearGradient id="gadsGradSpend" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="hsl(230,60%,40%)" stopOpacity={0.2} />
+                <stop offset="95%" stopColor="hsl(230,60%,40%)" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+            <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+            <YAxis tick={{ fontSize: 10 }} />
+            <Tooltip formatter={(v: number) => `$${v.toFixed(2)}`} />
+            <Area type="monotone" dataKey="spend" name="Spend" stroke="hsl(230,60%,40%)" strokeWidth={2} fill="url(#gadsGradSpend)" connectNulls />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+      <div>
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
+          Clicks over time — last {count} {mode === "weekly" ? "weeks" : "months"}
+        </p>
+        <ResponsiveContainer width="100%" height={160}>
+          <AreaChart data={chartData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
+            <defs>
+              <linearGradient id="gadsGradClicks" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="hsl(31,90%,56%)" stopOpacity={0.2} />
+                <stop offset="95%" stopColor="hsl(31,90%,56%)" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+            <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+            <YAxis tick={{ fontSize: 10 }} />
+            <Tooltip />
+            <Area type="monotone" dataKey="clicks" name="Clicks" stroke="hsl(31,90%,56%)" strokeWidth={2} fill="url(#gadsGradClicks)" connectNulls />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+// ─── Meta Ads Trend ───────────────────────────────────────────────────────────
+
+export function MetaAdsTrendChart({ clientId, mode, anchor }: TrendProps) {
+  const count = mode === "weekly" ? SERIES_COUNT : MONTHS_COUNT;
+  const slots = buildPeriodSlots(mode, anchor, count);
+
+  const results = useQueries({
     queries: slots.map(({ params }) => ({
       queryKey: getGetClientMetaAdsQueryKey(clientId, params),
       queryFn: () => getClientMetaAds(clientId, params),
@@ -163,71 +217,37 @@ export function AdsTrendChart({ clientId, mode, anchor }: TrendChartsProps) {
     })),
   });
 
-  const allDone =
-    googleResults.every((r) => !r.isLoading) &&
-    metaResults.every((r) => !r.isLoading);
+  const allDone = results.every((r) => !r.isLoading);
 
   const chartData = slots.map(({ label }, i) => {
-    const gd = googleResults[i].data;
-    const md = metaResults[i].data;
-
-    const googleSpend =
-      gd && !isPlatformError(gd) ? (gd as GoogleAdsData).spendUsd : null;
-    const metaSpend =
-      md && !isPlatformError(md) ? (md as MetaAdsData).spendUsd : null;
-    const googleClicks =
-      gd && !isPlatformError(gd) ? (gd as GoogleAdsData).clicks : null;
-    const metaClicks =
-      md && !isPlatformError(md) ? (md as MetaAdsData).clicks : null;
-
-    return {
-      label,
-      googleSpend,
-      metaSpend,
-      googleClicks,
-      metaClicks,
-    };
+    const d = results[i].data;
+    if (!d || isPlatformError(d)) return { label, spend: null, clicks: null };
+    const meta = d as MetaAdsData;
+    return { label, spend: meta.spendUsd, clicks: meta.clicks };
   });
 
-  const hasData = chartData.some(
-    (d) =>
-      d.googleSpend !== null ||
-      d.metaSpend !== null ||
-      d.googleClicks !== null ||
-      d.metaClicks !== null,
-  );
+  const hasData = chartData.some((d) => d.spend !== null);
 
-  if (!allDone) {
-    return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Skeleton className="h-48 w-full rounded-md" />
-        <Skeleton className="h-48 w-full rounded-md" />
-      </div>
-    );
-  }
+  if (!allDone) return <Skeleton className="h-40 w-full rounded-md" />;
 
   if (!hasData) {
     return (
-      <div className="h-48 flex items-center justify-center text-sm text-muted-foreground border border-dashed border-border rounded-md">
-        No ad spend trend data available.
+      <div className="h-28 flex items-center justify-center text-xs text-muted-foreground border border-dashed border-border rounded-md">
+        No trend data available.
       </div>
     );
   }
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5 pt-5 border-t border-border">
       <div>
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
-          Ad spend over time ($)
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
+          Spend over time ($) — last {count} {mode === "weekly" ? "weeks" : "months"}
         </p>
-        <ResponsiveContainer width="100%" height={180}>
+        <ResponsiveContainer width="100%" height={160}>
           <AreaChart data={chartData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
             <defs>
-              <linearGradient id="gradGoogleSpend" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="hsl(230,60%,40%)" stopOpacity={0.2} />
-                <stop offset="95%" stopColor="hsl(230,60%,40%)" stopOpacity={0} />
-              </linearGradient>
-              <linearGradient id="gradMetaSpend" x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id="metaGradSpend" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="hsl(199,89%,48%)" stopOpacity={0.2} />
                 <stop offset="95%" stopColor="hsl(199,89%,48%)" stopOpacity={0} />
               </linearGradient>
@@ -236,41 +256,18 @@ export function AdsTrendChart({ clientId, mode, anchor }: TrendChartsProps) {
             <XAxis dataKey="label" tick={{ fontSize: 10 }} />
             <YAxis tick={{ fontSize: 10 }} />
             <Tooltip formatter={(v: number) => `$${v.toFixed(2)}`} />
-            <Legend wrapperStyle={{ fontSize: 11 }} />
-            <Area
-              type="monotone"
-              dataKey="googleSpend"
-              name="Google Ads"
-              stroke="hsl(230,60%,40%)"
-              strokeWidth={2}
-              fill="url(#gradGoogleSpend)"
-              connectNulls
-            />
-            <Area
-              type="monotone"
-              dataKey="metaSpend"
-              name="Meta Ads"
-              stroke="hsl(199,89%,48%)"
-              strokeWidth={2}
-              fill="url(#gradMetaSpend)"
-              connectNulls
-            />
+            <Area type="monotone" dataKey="spend" name="Spend" stroke="hsl(199,89%,48%)" strokeWidth={2} fill="url(#metaGradSpend)" connectNulls />
           </AreaChart>
         </ResponsiveContainer>
       </div>
-
       <div>
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
-          Ad clicks over time
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
+          Clicks over time — last {count} {mode === "weekly" ? "weeks" : "months"}
         </p>
-        <ResponsiveContainer width="100%" height={180}>
+        <ResponsiveContainer width="100%" height={160}>
           <AreaChart data={chartData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
             <defs>
-              <linearGradient id="gradGoogleClicks" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="hsl(31,90%,56%)" stopOpacity={0.2} />
-                <stop offset="95%" stopColor="hsl(31,90%,56%)" stopOpacity={0} />
-              </linearGradient>
-              <linearGradient id="gradMetaClicks" x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id="metaGradClicks" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="hsl(286,65%,52%)" stopOpacity={0.2} />
                 <stop offset="95%" stopColor="hsl(286,65%,52%)" stopOpacity={0} />
               </linearGradient>
@@ -279,25 +276,7 @@ export function AdsTrendChart({ clientId, mode, anchor }: TrendChartsProps) {
             <XAxis dataKey="label" tick={{ fontSize: 10 }} />
             <YAxis tick={{ fontSize: 10 }} />
             <Tooltip />
-            <Legend wrapperStyle={{ fontSize: 11 }} />
-            <Area
-              type="monotone"
-              dataKey="googleClicks"
-              name="Google Ads"
-              stroke="hsl(31,90%,56%)"
-              strokeWidth={2}
-              fill="url(#gradGoogleClicks)"
-              connectNulls
-            />
-            <Area
-              type="monotone"
-              dataKey="metaClicks"
-              name="Meta Ads"
-              stroke="hsl(286,65%,52%)"
-              strokeWidth={2}
-              fill="url(#gradMetaClicks)"
-              connectNulls
-            />
+            <Area type="monotone" dataKey="clicks" name="Clicks" stroke="hsl(286,65%,52%)" strokeWidth={2} fill="url(#metaGradClicks)" connectNulls />
           </AreaChart>
         </ResponsiveContainer>
       </div>
