@@ -161,6 +161,9 @@ function Router() {
       <Route path="/sign-in/*?" component={SignInPage} />
       <Route path="/sign-up/*?" component={SignUpPage} />
       {/* Protected product routes */}
+      <Route path="/clients">
+        <ProtectedRoute><Clients /></ProtectedRoute>
+      </Route>
       <Route path="/clients/new">
         <ProtectedRoute><NewClient /></ProtectedRoute>
       </Route>
