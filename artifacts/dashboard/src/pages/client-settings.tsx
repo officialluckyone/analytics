@@ -2,7 +2,7 @@ import { useParams, useLocation, Link } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   useGetClient,
   useUpdateClient,
@@ -15,8 +15,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Upload, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useUpload } from "@workspace/object-storage-web";
 
 const schema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -39,11 +40,25 @@ export default function ClientSettings() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
 
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const { data: client, isLoading } = useGetClient(clientId, {
     query: { enabled: !!clientId, queryKey: getGetClientQueryKey(clientId) },
   });
 
   const updateClient = useUpdateClient();
+
+  const { uploadFile, isUploading } = useUpload({
+    basePath: "/api/storage",
+    onSuccess: (response) => {
+      const servedUrl = `/api/storage${response.objectPath}`;
+      setLogoUrl(servedUrl);
+    },
+    onError: () => {
+      toast({ title: "Upload failed", description: "Could not upload logo. Please try again.", variant: "destructive" });
+    },
+  });
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -75,6 +90,7 @@ export default function ClientSettings() {
         metaAccessToken: "",
         googleSheetId: client.credentials?.googleSheetId ?? "",
       });
+      setLogoUrl(client.logoUrl ?? null);
     }
   }, [client, form]);
 
@@ -88,6 +104,7 @@ export default function ClientSettings() {
           domain: values.domain,
           gtmId: values.gtmId || null,
           metaPixelId: values.metaPixelId || null,
+          logoUrl: logoUrl || null,
           credentials: {
             ga4PropertyId: values.ga4PropertyId || null,
             ga4MeasurementId: values.ga4MeasurementId || null,
@@ -110,6 +127,18 @@ export default function ClientSettings() {
         },
       }
     );
+  }
+
+  async function handleLogoFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await uploadFile(file);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
+  function handleRemoveLogo() {
+    setLogoUrl(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
   return (
@@ -163,6 +192,61 @@ export default function ClientSettings() {
               <div className="space-y-1.5">
                 <Label htmlFor="metaPixelId">Meta Pixel ID</Label>
                 <Input id="metaPixelId" placeholder="1234567890" data-testid="input-meta-pixel-id" {...form.register("metaPixelId")} />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Company Logo</Label>
+                <p className="text-xs text-muted-foreground">Uploaded logo will appear in PDF report headers.</p>
+                {logoUrl ? (
+                  <div className="flex items-center gap-3 p-3 border border-border rounded-md bg-muted/30">
+                    <img
+                      src={logoUrl}
+                      alt="Company logo preview"
+                      className="h-10 max-w-[120px] object-contain rounded"
+                      data-testid="logo-preview"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs text-muted-foreground truncate">Logo uploaded</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleRemoveLogo}
+                      className="shrink-0 text-muted-foreground hover:text-destructive transition-colors"
+                      data-testid="button-remove-logo"
+                      aria-label="Remove logo"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <div
+                    className="flex items-center justify-center border-2 border-dashed border-border rounded-md p-5 cursor-pointer hover:border-primary/50 transition-colors"
+                    onClick={() => fileInputRef.current?.click()}
+                    data-testid="logo-upload-area"
+                  >
+                    {isUploading ? (
+                      <div className="flex flex-col items-center gap-1.5 text-muted-foreground">
+                        <div className="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                        <span className="text-xs">Uploading…</span>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center gap-1.5 text-muted-foreground">
+                        <Upload className="w-5 h-5" />
+                        <span className="text-xs">Click to upload logo</span>
+                        <span className="text-xs opacity-60">PNG, JPG or SVG · max 5 MB</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/jpg,image/svg+xml,image/webp"
+                  className="hidden"
+                  data-testid="input-logo-file"
+                  onChange={handleLogoFileChange}
+                  disabled={isUploading}
+                />
               </div>
             </div>
 
@@ -222,7 +306,7 @@ export default function ClientSettings() {
             </div>
 
             <div className="flex gap-3">
-              <Button type="submit" disabled={updateClient.isPending} data-testid="button-save">
+              <Button type="submit" disabled={updateClient.isPending || isUploading} data-testid="button-save">
                 {updateClient.isPending ? "Saving..." : "Save changes"}
               </Button>
               <Link href={`/clients/${clientId}`}>

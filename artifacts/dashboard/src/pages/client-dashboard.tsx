@@ -859,10 +859,10 @@ export default function ClientDashboard() {
     downloadCsv(csv, filename);
   }
 
-  function handleExportPdf() {
+  async function handleExportPdf() {
     if (!summary || !client) return;
     const periodLabel = getPeriodLabel(period);
-    const doc = buildPdfExport(summary as SummaryData, client.name, periodLabel);
+    const doc = await buildPdfExport(summary as SummaryData, client.name, periodLabel, client.logoUrl ?? null);
     const filename = buildPdfExportFilename(client.name, periodLabel);
     downloadPdf(doc, filename);
   }

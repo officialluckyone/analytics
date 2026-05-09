@@ -169,7 +169,7 @@ function fmtPct(n: number) {
   return n.toFixed(2) + "%";
 }
 
-export function buildPdfExport(summary: SummaryData, clientName: string, periodLabel: string): jsPDF {
+export async function buildPdfExport(summary: SummaryData, clientName: string, periodLabel: string, clientLogoUrl?: string | null): Promise<jsPDF> {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
 
   const pageW = doc.internal.pageSize.getWidth();
@@ -178,6 +178,31 @@ export function buildPdfExport(summary: SummaryData, clientName: string, periodL
   const marginR = 14;
   const contentW = pageW - marginL - marginR;
   let y = 0;
+
+  let logoDataUrl: string | null = null;
+  let logoFormat: string = "PNG";
+  if (clientLogoUrl) {
+    try {
+      const resp = await fetch(clientLogoUrl);
+      if (resp.ok) {
+        const blob = await resp.blob();
+        const contentType = blob.type || "image/png";
+        if (contentType.includes("svg")) {
+          logoDataUrl = null;
+        } else {
+          logoFormat = contentType.includes("jpeg") || contentType.includes("jpg") ? "JPEG" : "PNG";
+          logoDataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+          });
+        }
+      }
+    } catch {
+      logoDataUrl = null;
+    }
+  }
 
   function checkPageBreak(needed: number) {
     if (y + needed > pageH - 16) {
@@ -189,14 +214,27 @@ export function buildPdfExport(summary: SummaryData, clientName: string, periodL
   function drawHeader() {
     doc.setFillColor(...BRAND_DARK);
     doc.rect(0, 0, pageW, 22, "F");
+
+    const logoAreaW = 28;
+    let textStartX = marginL;
+
+    if (logoDataUrl) {
+      try {
+        doc.addImage(logoDataUrl, logoFormat, marginL, 3, logoAreaW, 16);
+        textStartX = marginL + logoAreaW + 4;
+      } catch {
+        textStartX = marginL;
+      }
+    }
+
     doc.setFontSize(13);
     doc.setTextColor(...WHITE);
     doc.setFont("helvetica", "bold");
-    doc.text(clientName, marginL, 10);
+    doc.text(clientName, textStartX, 10);
     doc.setFontSize(8);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(203, 213, 225);
-    doc.text(`Performance Report  ·  ${periodLabel}`, marginL, 16.5);
+    doc.text(`Performance Report  ·  ${periodLabel}`, textStartX, 16.5);
     doc.setFontSize(9);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...BRAND_ACCENT);

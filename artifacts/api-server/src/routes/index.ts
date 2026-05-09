@@ -3,10 +3,12 @@ import healthRouter from "./health";
 import clientsRouter from "./clients";
 import authRouter from "./auth";
 import analyticsRouter from "./analytics";
+import storageRouter from "./storage";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(storageRouter);
 router.use("/clients", clientsRouter);
 router.use("/auth", authRouter);
 

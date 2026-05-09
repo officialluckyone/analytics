@@ -24,6 +24,8 @@ export const ListClientsResponseItem = zod.object({
   domain: zod.string(),
   gtmId: zod.string().nullish(),
   metaPixelId: zod.string().nullish(),
+  logoUrl: zod.string().nullish(),
+  credentialsConfigured: zod.boolean(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -53,6 +55,8 @@ export const GetClientResponse = zod
     domain: zod.string(),
     gtmId: zod.string().nullish(),
     metaPixelId: zod.string().nullish(),
+    logoUrl: zod.string().nullish(),
+    credentialsConfigured: zod.boolean(),
     createdAt: zod.coerce.date(),
     updatedAt: zod.coerce.date(),
   })
@@ -87,6 +91,7 @@ export const UpdateClientBody = zod.object({
   domain: zod.string().optional(),
   gtmId: zod.string().nullish(),
   metaPixelId: zod.string().nullish(),
+  logoUrl: zod.string().nullish(),
   credentials: zod
     .object({
       ga4MeasurementId: zod.string().nullish(),
@@ -106,6 +111,8 @@ export const UpdateClientResponse = zod
     domain: zod.string(),
     gtmId: zod.string().nullish(),
     metaPixelId: zod.string().nullish(),
+    logoUrl: zod.string().nullish(),
+    credentialsConfigured: zod.boolean(),
     createdAt: zod.coerce.date(),
     updatedAt: zod.coerce.date(),
   })
@@ -504,6 +511,45 @@ export const GetClientSummaryResponse = zod.object({
     }),
   ]),
   cached: zod.boolean().optional(),
+});
+
+/**
+ * Returns a presigned GCS URL for direct upload. The client sends JSON
+metadata here, then uploads the file directly to the returned URL.
+
+ * @summary Request a presigned URL for file upload
+ */
+
+export const RequestUploadUrlBody = zod.object({
+  name: zod.string().min(1),
+  size: zod.number().min(1),
+  contentType: zod.string().min(1),
+});
+
+export const RequestUploadUrlResponse = zod.object({
+  uploadURL: zod.string().url(),
+  objectPath: zod.string(),
+  metadata: zod
+    .object({
+      name: zod.string().min(1),
+      size: zod.number().min(1),
+      contentType: zod.string().min(1),
+    })
+    .optional(),
+});
+
+/**
+ * @summary Serve a public asset from PUBLIC_OBJECT_SEARCH_PATHS
+ */
+export const GetPublicObjectParams = zod.object({
+  filePath: zod.coerce.string(),
+});
+
+/**
+ * @summary Serve an object entity from PRIVATE_OBJECT_DIR
+ */
+export const GetStorageObjectParams = zod.object({
+  objectPath: zod.coerce.string(),
 });
 
 /**

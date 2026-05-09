@@ -15,6 +15,8 @@ export interface Client {
   domain: string;
   gtmId?: string | null;
   metaPixelId?: string | null;
+  logoUrl?: string | null;
+  credentialsConfigured: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -31,11 +33,6 @@ export interface ClientCredentials {
 
 export type ClientWithCredentials = Client & {
   credentials?: ClientCredentials | null;
-};
-
-/** Lightweight list-view type returned by GET /api/clients — no sensitive fields */
-export type ClientListItem = Client & {
-  credentialsConfigured: boolean;
 };
 
 export interface CreateClientInput {
@@ -59,6 +56,7 @@ export interface UpdateClientInput {
   domain?: string;
   gtmId?: string | null;
   metaPixelId?: string | null;
+  logoUrl?: string | null;
   credentials?: UpdateClientInputCredentials;
 }
 
@@ -173,6 +171,25 @@ export interface SummaryData {
 }
 
 export interface ErrorResponse {
+  error: string;
+}
+
+export interface UploadUrlRequest {
+  /** @minLength 1 */
+  name: string;
+  /** @minimum 1 */
+  size: number;
+  /** @minLength 1 */
+  contentType: string;
+}
+
+export interface UploadUrlResponse {
+  uploadURL: string;
+  objectPath: string;
+  metadata?: UploadUrlRequest;
+}
+
+export interface ErrorEnvelope {
   error: string;
 }
 
