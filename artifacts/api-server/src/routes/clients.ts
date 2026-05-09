@@ -112,6 +112,10 @@ router.put("/:id", requireAuth, async (req, res): Promise<void> => {
         .partial()
         .omit({ clientId: true })
         .safeParse(credData);
+      if (!credParsed.success) {
+        res.status(400).json({ error: "Invalid credentials input", details: credParsed.error.issues });
+        return;
+      }
       if (credParsed.success) {
         const existing = await db
           .select()
