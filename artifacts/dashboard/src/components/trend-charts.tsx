@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import {
   getClientAnalytics,
@@ -19,6 +20,7 @@ import {
   Legend,
 } from "recharts";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 import { addWeeks, addMonths, startOfWeek, format, parseISO } from "date-fns";
 import type { PeriodMode } from "@/lib/period";
 
@@ -199,6 +201,210 @@ export function GoogleAdsTrendChart({ clientId, mode, anchor }: TrendProps) {
         </ResponsiveContainer>
       </div>
     </div>
+  );
+}
+
+// ─── Combined Trends Section ──────────────────────────────────────────────────
+//
+// A unified multi-metric area chart covering sessions, conversions, and total
+// ad spend (Google Ads + Meta Ads). Includes its own Weekly/Monthly toggle so
+// it can be browsed independently of the per-period summary view.
+
+const COMBINED_COLORS = {
+  sessions: "hsl(230,60%,40%)",
+  conversions: "hsl(160,84%,39%)",
+  adSpend: "hsl(31,90%,56%)",
+};
+
+export function CombinedTrendsSection({ clientId, anchor }: { clientId: number; anchor: string }) {
+  const [mode, setMode] = useState<PeriodMode>("weekly");
+  const count = mode === "weekly" ? 12 : 6;
+  const slots = buildPeriodSlots(mode, anchor, count);
+
+  // Flat query list: [ga4_0..ga4_n, gads_0..gads_n, meta_0..meta_n]
+  const ga4Results = useQueries({
+    queries: slots.map(({ params }) => ({
+      queryKey: getGetClientAnalyticsQueryKey(clientId, params),
+      queryFn: () => getClientAnalytics(clientId, params),
+      enabled: !!clientId,
+      retry: 0,
+    })),
+  });
+
+  const gadsResults = useQueries({
+    queries: slots.map(({ params }) => ({
+      queryKey: getGetClientGoogleAdsQueryKey(clientId, params),
+      queryFn: () => getClientGoogleAds(clientId, params),
+      enabled: !!clientId,
+      retry: 0,
+    })),
+  });
+
+  const metaResults = useQueries({
+    queries: slots.map(({ params }) => ({
+      queryKey: getGetClientMetaAdsQueryKey(clientId, params),
+      queryFn: () => getClientMetaAds(clientId, params),
+      enabled: !!clientId,
+      retry: 0,
+    })),
+  });
+
+  const allLoading =
+    ga4Results.some((r) => r.isLoading) ||
+    gadsResults.some((r) => r.isLoading) ||
+    metaResults.some((r) => r.isLoading);
+
+  const chartData = slots.map(({ label }, i) => {
+    const ga4Raw = ga4Results[i].data;
+    const gadsRaw = gadsResults[i].data;
+    const metaRaw = metaResults[i].data;
+
+    const ga4 = ga4Raw && !isPlatformError(ga4Raw) ? (ga4Raw as GA4Data) : null;
+    const gads = gadsRaw && !isPlatformError(gadsRaw) ? (gadsRaw as GoogleAdsData) : null;
+    const meta = metaRaw && !isPlatformError(metaRaw) ? (metaRaw as MetaAdsData) : null;
+
+    return {
+      label,
+      sessions: ga4 ? ga4.sessions : null,
+      conversions: ga4 ? ga4.conversions : null,
+      adSpend:
+        gads || meta
+          ? parseFloat(((gads?.spendUsd ?? 0) + (meta?.spendUsd ?? 0)).toFixed(2))
+          : null,
+    };
+  });
+
+  const hasAnyData = chartData.some(
+    (d) => d.sessions !== null || d.conversions !== null || d.adSpend !== null,
+  );
+
+  return (
+    <section
+      className="bg-card border border-border rounded-lg p-5"
+      data-testid="section-trends"
+    >
+      <div className="flex items-center justify-between mb-5">
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">Trends</h2>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Sessions, conversions &amp; ad spend — last {count}{" "}
+            {mode === "weekly" ? "weeks" : "months"}
+          </p>
+        </div>
+        <div className="flex items-center gap-1 bg-muted rounded-md p-0.5">
+          <Button
+            variant={mode === "weekly" ? "default" : "ghost"}
+            size="sm"
+            className="h-6 px-2.5 text-xs"
+            onClick={() => setMode("weekly")}
+            data-testid="trends-toggle-weekly"
+          >
+            Weekly
+          </Button>
+          <Button
+            variant={mode === "monthly" ? "default" : "ghost"}
+            size="sm"
+            className="h-6 px-2.5 text-xs"
+            onClick={() => setMode("monthly")}
+            data-testid="trends-toggle-monthly"
+          >
+            Monthly
+          </Button>
+        </div>
+      </div>
+
+      {allLoading && (
+        <div className="space-y-3">
+          <Skeleton className="h-56 w-full rounded-md" />
+          <Skeleton className="h-40 w-full rounded-md" />
+        </div>
+      )}
+
+      {!allLoading && !hasAnyData && (
+        <div className="h-40 flex items-center justify-center text-xs text-muted-foreground border border-dashed border-border rounded-md">
+          No trend data available. Configure platform credentials to see historical trends.
+        </div>
+      )}
+
+      {!allLoading && hasAnyData && (
+        <div className="space-y-6">
+          {/* Sessions & Conversions chart */}
+          <div>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
+              Traffic &amp; conversions
+            </p>
+            <ResponsiveContainer width="100%" height={220}>
+              <AreaChart data={chartData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="combinedGradSessions" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={COMBINED_COLORS.sessions} stopOpacity={0.18} />
+                    <stop offset="95%" stopColor={COMBINED_COLORS.sessions} stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="combinedGradConversions" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={COMBINED_COLORS.conversions} stopOpacity={0.18} />
+                    <stop offset="95%" stopColor={COMBINED_COLORS.conversions} stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                <YAxis tick={{ fontSize: 10 }} />
+                <Tooltip />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Area
+                  type="monotone"
+                  dataKey="sessions"
+                  name="Sessions"
+                  stroke={COMBINED_COLORS.sessions}
+                  strokeWidth={2}
+                  fill="url(#combinedGradSessions)"
+                  connectNulls
+                />
+                <Area
+                  type="monotone"
+                  dataKey="conversions"
+                  name="Conversions"
+                  stroke={COMBINED_COLORS.conversions}
+                  strokeWidth={2}
+                  fill="url(#combinedGradConversions)"
+                  connectNulls
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+
+          {/* Ad Spend chart */}
+          <div>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
+              Total ad spend (Google + Meta)
+            </p>
+            <ResponsiveContainer width="100%" height={180}>
+              <AreaChart data={chartData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="combinedGradSpend" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={COMBINED_COLORS.adSpend} stopOpacity={0.18} />
+                    <stop offset="95%" stopColor={COMBINED_COLORS.adSpend} stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                <YAxis tick={{ fontSize: 10 }} />
+                <Tooltip formatter={(v: number) => `$${v.toFixed(2)}`} />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Area
+                  type="monotone"
+                  dataKey="adSpend"
+                  name="Ad Spend ($)"
+                  stroke={COMBINED_COLORS.adSpend}
+                  strokeWidth={2}
+                  fill="url(#combinedGradSpend)"
+                  connectNulls
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 

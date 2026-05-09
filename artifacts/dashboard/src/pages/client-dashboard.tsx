@@ -47,7 +47,7 @@ import {
   Legend,
 } from "recharts";
 import { getDefaultPeriod, getPeriodParams, getPeriodLabel, type PeriodState } from "@/lib/period";
-import { GA4TrendChart, GoogleAdsTrendChart, MetaAdsTrendChart } from "@/components/trend-charts";
+import { GA4TrendChart, GoogleAdsTrendChart, MetaAdsTrendChart, CombinedTrendsSection } from "@/components/trend-charts";
 import { queryClient as qc } from "@/lib/queryClient";
 
 function isPlatformError(d: unknown): d is PlatformError {
@@ -922,6 +922,8 @@ export default function ClientDashboard() {
         />
 
         <div className="space-y-4">
+          <CombinedTrendsSection clientId={clientId} anchor={period.anchor} />
+
           <GA4Section clientId={clientId} params={params} period={period} />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <GoogleAdsSection clientId={clientId} params={params} period={period} />
