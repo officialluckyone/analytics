@@ -27,8 +27,14 @@ import { PeriodSelector } from "@/components/period-selector";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Settings, AlertTriangle, RefreshCw, ExternalLink, ChevronLeft, ChevronRight, Download } from "lucide-react";
-import { buildCsvExport, downloadCsv, buildExportFilename } from "@/lib/export";
+import { Settings, AlertTriangle, RefreshCw, ExternalLink, ChevronLeft, ChevronRight, Download, ChevronDown, FileText } from "lucide-react";
+import { buildCsvExport, downloadCsv, buildExportFilename, buildPdfExport, downloadPdf, buildPdfExportFilename } from "@/lib/export";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   BarChart,
   Bar,
@@ -853,6 +859,14 @@ export default function ClientDashboard() {
     downloadCsv(csv, filename);
   }
 
+  function handleExportPdf() {
+    if (!summary || !client) return;
+    const periodLabel = getPeriodLabel(period);
+    const doc = buildPdfExport(summary as SummaryData, client.name, periodLabel);
+    const filename = buildPdfExportFilename(client.name, periodLabel);
+    downloadPdf(doc, filename);
+  }
+
   return (
     <AppLayout>
       <div className="p-6 max-w-5xl mx-auto">
@@ -888,18 +902,39 @@ export default function ClientDashboard() {
               isRefreshing={refreshing}
               onRefresh={handleRefresh}
             />
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 text-xs gap-1.5"
-              onClick={handleExportCsv}
-              disabled={summaryLoading || !summary || !client}
-              data-testid="button-export-csv"
-              title="Export visible data as CSV"
-            >
-              <Download className="w-3.5 h-3.5" />
-              Export CSV
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 text-xs gap-1.5"
+                  disabled={summaryLoading || !summary || !client}
+                  data-testid="button-export-dropdown"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Export
+                  <ChevronDown className="w-3 h-3 ml-0.5 opacity-60" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-40">
+                <DropdownMenuItem
+                  onClick={handleExportCsv}
+                  data-testid="button-export-csv"
+                  className="gap-2 text-xs cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Export CSV
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={handleExportPdf}
+                  data-testid="button-export-pdf"
+                  className="gap-2 text-xs cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Export PDF
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Link href={`/clients/${clientId}/settings`}>
               <Button
                 variant="outline"
