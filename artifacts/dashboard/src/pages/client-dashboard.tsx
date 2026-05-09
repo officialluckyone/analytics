@@ -46,6 +46,7 @@ import {
   Legend,
 } from "recharts";
 import { getDefaultPeriod, getPeriodParams, type PeriodState } from "@/lib/period";
+import { GA4TrendChart, AdsTrendChart } from "@/components/trend-charts";
 import { queryClient as qc } from "@/lib/queryClient";
 
 function isPlatformError(d: unknown): d is PlatformError {
@@ -235,9 +236,11 @@ function SummaryStrip({
 function GA4Section({
   clientId,
   params,
+  period,
 }: {
   clientId: number;
   params: ReturnType<typeof getPeriodParams>;
+  period: PeriodState;
 }) {
   const { data, isLoading, refetch } = useGetClientAnalytics(clientId, params, {
     query: { enabled: !!clientId, queryKey: getGetClientAnalyticsQueryKey(clientId, params) },
@@ -371,6 +374,10 @@ function GA4Section({
                     </ResponsiveContainer>
                   </div>
                 )}
+              </div>
+
+              <div className="mt-5 pt-5 border-t border-border">
+                <GA4TrendChart clientId={clientId} mode={period.mode} anchor={period.anchor} />
               </div>
             </>
           );
@@ -860,11 +867,18 @@ export default function ClientDashboard() {
         />
 
         <div className="space-y-4">
-          <GA4Section clientId={clientId} params={params} />
+          <GA4Section clientId={clientId} params={params} period={period} />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <GoogleAdsSection clientId={clientId} params={params} />
             <MetaAdsSection clientId={clientId} params={params} />
           </div>
+
+          {/* Ad spend & clicks trend across periods */}
+          <section className="bg-card border border-border rounded-lg p-5">
+            <h2 className="text-sm font-semibold text-foreground mb-4">Ad Performance Trends</h2>
+            <AdsTrendChart clientId={clientId} mode={period.mode} anchor={period.anchor} />
+          </section>
+
           <WebformsSection clientId={clientId} params={params} />
         </div>
       </div>

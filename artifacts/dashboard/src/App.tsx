@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { ClerkProvider, SignIn, SignUp, Show, useClerk } from "@clerk/react";
+import { ClerkProvider, SignIn, SignUp, Show, useClerk, useAuth } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
 import { Switch, Route, useLocation, Router as WouterRouter, Redirect } from "wouter";
@@ -7,7 +7,6 @@ import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import Home from "@/pages/home";
 import Clients from "@/pages/clients";
 import NewClient from "@/pages/new-client";
 import ClientSettings from "@/pages/client-settings";
@@ -120,17 +119,24 @@ function ClerkQueryClientCacheInvalidator() {
   return null;
 }
 
-function HomeRedirect() {
-  return (
-    <>
-      <Show when="signed-in">
-        <Redirect to="/clients" />
-      </Show>
-      <Show when="signed-out">
-        <Home />
-      </Show>
-    </>
-  );
+/**
+ * `/` is the primary hub route:
+ *   - Loading    → blank background (Clerk init, < 300 ms)
+ *   - Signed-in  → Clients list
+ *   - Signed-out → Sign-in form inline (no redirect)
+ */
+function HomeRoute() {
+  const { isLoaded, isSignedIn } = useAuth();
+
+  if (!isLoaded) {
+    return <div className="min-h-screen bg-background" />;
+  }
+
+  if (isSignedIn) {
+    return <Clients />;
+  }
+
+  return <SignInPage />;
 }
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -147,12 +153,14 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={HomeRedirect} />
+      {/* / is always the entry point — client list when signed-in, sign-in form when signed-out */}
+      <Route path="/" component={HomeRoute} />
+      {/* /login is an alias for the sign-in page (explicit bookmark-friendly URL) */}
+      <Route path="/login" component={SignInPage} />
+      {/* Clerk OAuth callback routes — MUST use /*? for multi-step and SSO sub-paths */}
       <Route path="/sign-in/*?" component={SignInPage} />
       <Route path="/sign-up/*?" component={SignUpPage} />
-      <Route path="/clients">
-        <ProtectedRoute><Clients /></ProtectedRoute>
-      </Route>
+      {/* Protected product routes */}
       <Route path="/clients/new">
         <ProtectedRoute><NewClient /></ProtectedRoute>
       </Route>
@@ -164,14 +172,6 @@ function Router() {
       </Route>
       <Route path="/settings">
         <ProtectedRoute><TeamSettings /></ProtectedRoute>
-      </Route>
-      <Route path="/login">
-        <Show when="signed-in">
-          <Redirect to="/clients" />
-        </Show>
-        <Show when="signed-out">
-          <SignInPage />
-        </Show>
       </Route>
       <Route component={NotFound} />
     </Switch>
@@ -186,7 +186,7 @@ function ClerkProviderWithRoutes() {
       publishableKey={clerkPubKey!}
       proxyUrl={clerkProxyUrl}
       appearance={clerkAppearance}
-      signInUrl={`${basePath}/sign-in`}
+      signInUrl={`${basePath}/login`}
       signUpUrl={`${basePath}/sign-up`}
       localization={{
         signIn: {
