@@ -879,9 +879,19 @@ export default function ClientDashboard() {
               </>
             ) : (
               <>
-                <h1 className="text-xl font-semibold text-foreground" data-testid="text-client-name">
-                  {client?.name}
-                </h1>
+                <div className="flex items-center gap-3">
+                  {client?.logoUrl && (
+                    <img
+                      src={client.logoUrl}
+                      alt={`${client.name} logo`}
+                      className="h-10 w-auto max-w-[120px] object-contain rounded"
+                      data-testid="img-client-logo"
+                    />
+                  )}
+                  <h1 className="text-xl font-semibold text-foreground" data-testid="text-client-name">
+                    {client?.name}
+                  </h1>
+                </div>
                 <a
                   href={`https://${client?.domain}`}
                   target="_blank"
