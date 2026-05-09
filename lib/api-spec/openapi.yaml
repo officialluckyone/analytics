@@ -10,6 +10,10 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: clients
+    description: Client management
+  - name: auth
+    description: Authentication
 paths:
   /healthz:
     get:
@@ -24,7 +28,147 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /clients:
+    get:
+      operationId: listClients
+      tags: [clients]
+      summary: List all clients
+      security:
+        - clerkAuth: []
+      responses:
+        "200":
+          description: List of clients
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Client"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createClient
+      tags: [clients]
+      summary: Create a new client
+      security:
+        - clerkAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateClientInput"
+      responses:
+        "201":
+          description: Created client
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /clients/{id}:
+    get:
+      operationId: getClient
+      tags: [clients]
+      summary: Get a client by ID
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Client with credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientWithCredentials"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateClient
+      tags: [clients]
+      summary: Update a client
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateClientInput"
+      responses:
+        "200":
+          description: Updated client
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientWithCredentials"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /auth/google/status:
+    get:
+      operationId: getGoogleAuthStatus
+      tags: [auth]
+      summary: Get Google OAuth connection status for current user
+      security:
+        - clerkAuth: []
+      responses:
+        "200":
+          description: Google auth status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoogleAuthStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /auth/google:
+    delete:
+      operationId: disconnectGoogle
+      tags: [auth]
+      summary: Disconnect Google OAuth for current user
+      security:
+        - clerkAuth: []
+      responses:
+        "200":
+          description: Disconnected
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  disconnected:
+                    type: boolean
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
 components:
+  securitySchemes:
+    clerkAuth:
+      type: http
+      scheme: bearer
   schemas:
     HealthStatus:
       type: object
@@ -34,3 +178,161 @@ components:
       required:
         - status
 
+    Client:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        domain:
+          type: string
+        gtmId:
+          type: string
+          nullable: true
+        metaPixelId:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - domain
+        - createdAt
+        - updatedAt
+
+    ClientCredentials:
+      type: object
+      properties:
+        id:
+          type: integer
+        clientId:
+          type: integer
+        ga4MeasurementId:
+          type: string
+          nullable: true
+        ga4PropertyId:
+          type: string
+          nullable: true
+        googleAdsCustomerId:
+          type: string
+          nullable: true
+        googleSheetId:
+          type: string
+          nullable: true
+        metaAdsAccountId:
+          type: string
+          nullable: true
+      required:
+        - id
+        - clientId
+
+    ClientWithCredentials:
+      allOf:
+        - $ref: "#/components/schemas/Client"
+        - type: object
+          properties:
+            credentials:
+              oneOf:
+                - $ref: "#/components/schemas/ClientCredentials"
+                - type: "null"
+
+    CreateClientInput:
+      type: object
+      properties:
+        name:
+          type: string
+        domain:
+          type: string
+        gtmId:
+          type: string
+          nullable: true
+        metaPixelId:
+          type: string
+          nullable: true
+      required:
+        - name
+        - domain
+
+    UpdateClientInput:
+      type: object
+      properties:
+        name:
+          type: string
+        domain:
+          type: string
+        gtmId:
+          type: string
+          nullable: true
+        metaPixelId:
+          type: string
+          nullable: true
+        credentials:
+          type: object
+          properties:
+            ga4MeasurementId:
+              type: string
+              nullable: true
+            ga4PropertyId:
+              type: string
+              nullable: true
+            googleAdsCustomerId:
+              type: string
+              nullable: true
+            googleSheetId:
+              type: string
+              nullable: true
+            metaAdsAccountId:
+              type: string
+              nullable: true
+            metaAccessToken:
+              type: string
+              nullable: true
+
+    GoogleAuthStatus:
+      type: object
+      properties:
+        connected:
+          type: boolean
+        scope:
+          type: string
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - connected
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+  responses:
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"

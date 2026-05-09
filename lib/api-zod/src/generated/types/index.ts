@@ -6,4 +6,16 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./badRequestResponse";
+export * from "./client";
+export * from "./clientCredentials";
+export * from "./clientWithCredentials";
+export * from "./createClientInput";
+export * from "./disconnectGoogle200";
+export * from "./errorResponse";
+export * from "./googleAuthStatus";
 export * from "./healthStatus";
+export * from "./notFoundResponse";
+export * from "./unauthorizedResponse";
+export * from "./updateClientInput";
+export * from "./updateClientInputCredentials";

@@ -8,3 +8,80 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface Client {
+  id: number;
+  name: string;
+  domain: string;
+  gtmId?: string | null;
+  metaPixelId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ClientCredentials {
+  id: number;
+  clientId: number;
+  ga4MeasurementId?: string | null;
+  ga4PropertyId?: string | null;
+  googleAdsCustomerId?: string | null;
+  googleSheetId?: string | null;
+  metaAdsAccountId?: string | null;
+}
+
+export type ClientWithCredentials = Client & {
+  credentials?: ClientCredentials | null;
+};
+
+export interface CreateClientInput {
+  name: string;
+  domain: string;
+  gtmId?: string | null;
+  metaPixelId?: string | null;
+}
+
+export type UpdateClientInputCredentials = {
+  ga4MeasurementId?: string | null;
+  ga4PropertyId?: string | null;
+  googleAdsCustomerId?: string | null;
+  googleSheetId?: string | null;
+  metaAdsAccountId?: string | null;
+  metaAccessToken?: string | null;
+};
+
+export interface UpdateClientInput {
+  name?: string;
+  domain?: string;
+  gtmId?: string | null;
+  metaPixelId?: string | null;
+  credentials?: UpdateClientInputCredentials;
+}
+
+export interface GoogleAuthStatus {
+  connected: boolean;
+  scope?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface ErrorResponse {
+  error: string;
+}
+
+/**
+ * Unauthorized
+ */
+export type UnauthorizedResponse = ErrorResponse;
+
+/**
+ * Not found
+ */
+export type NotFoundResponse = ErrorResponse;
+
+/**
+ * Bad request
+ */
+export type BadRequestResponse = ErrorResponse;
+
+export type DisconnectGoogle200 = {
+  disconnected?: boolean;
+};

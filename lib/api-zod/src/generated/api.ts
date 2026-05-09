@@ -14,3 +14,132 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * @summary List all clients
+ */
+export const ListClientsResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  domain: zod.string(),
+  gtmId: zod.string().nullish(),
+  metaPixelId: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+export const ListClientsResponse = zod.array(ListClientsResponseItem);
+
+/**
+ * @summary Create a new client
+ */
+export const CreateClientBody = zod.object({
+  name: zod.string(),
+  domain: zod.string(),
+  gtmId: zod.string().nullish(),
+  metaPixelId: zod.string().nullish(),
+});
+
+/**
+ * @summary Get a client by ID
+ */
+export const GetClientParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetClientResponse = zod
+  .object({
+    id: zod.number(),
+    name: zod.string(),
+    domain: zod.string(),
+    gtmId: zod.string().nullish(),
+    metaPixelId: zod.string().nullish(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  })
+  .and(
+    zod.object({
+      credentials: zod
+        .union([
+          zod.object({
+            id: zod.number(),
+            clientId: zod.number(),
+            ga4MeasurementId: zod.string().nullish(),
+            ga4PropertyId: zod.string().nullish(),
+            googleAdsCustomerId: zod.string().nullish(),
+            googleSheetId: zod.string().nullish(),
+            metaAdsAccountId: zod.string().nullish(),
+          }),
+          zod.null(),
+        ])
+        .optional(),
+    }),
+  );
+
+/**
+ * @summary Update a client
+ */
+export const UpdateClientParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateClientBody = zod.object({
+  name: zod.string().optional(),
+  domain: zod.string().optional(),
+  gtmId: zod.string().nullish(),
+  metaPixelId: zod.string().nullish(),
+  credentials: zod
+    .object({
+      ga4MeasurementId: zod.string().nullish(),
+      ga4PropertyId: zod.string().nullish(),
+      googleAdsCustomerId: zod.string().nullish(),
+      googleSheetId: zod.string().nullish(),
+      metaAdsAccountId: zod.string().nullish(),
+      metaAccessToken: zod.string().nullish(),
+    })
+    .optional(),
+});
+
+export const UpdateClientResponse = zod
+  .object({
+    id: zod.number(),
+    name: zod.string(),
+    domain: zod.string(),
+    gtmId: zod.string().nullish(),
+    metaPixelId: zod.string().nullish(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  })
+  .and(
+    zod.object({
+      credentials: zod
+        .union([
+          zod.object({
+            id: zod.number(),
+            clientId: zod.number(),
+            ga4MeasurementId: zod.string().nullish(),
+            ga4PropertyId: zod.string().nullish(),
+            googleAdsCustomerId: zod.string().nullish(),
+            googleSheetId: zod.string().nullish(),
+            metaAdsAccountId: zod.string().nullish(),
+          }),
+          zod.null(),
+        ])
+        .optional(),
+    }),
+  );
+
+/**
+ * @summary Get Google OAuth connection status for current user
+ */
+export const GetGoogleAuthStatusResponse = zod.object({
+  connected: zod.boolean(),
+  scope: zod.string().nullish(),
+  updatedAt: zod.coerce.date().nullish(),
+});
+
+/**
+ * @summary Disconnect Google OAuth for current user
+ */
+export const DisconnectGoogleResponse = zod.object({
+  disconnected: zod.boolean().optional(),
+});
