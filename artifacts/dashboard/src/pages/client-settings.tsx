@@ -79,6 +79,7 @@ export default function ClientSettings() {
   }, [client, form]);
 
   function onSubmit(values: FormValues) {
+    const newToken = values.metaAccessToken?.trim();
     updateClient.mutate(
       {
         id: clientId,
@@ -92,7 +93,7 @@ export default function ClientSettings() {
             ga4MeasurementId: values.ga4MeasurementId || null,
             googleAdsCustomerId: values.googleAdsCustomerId || null,
             metaAdsAccountId: values.metaAdsAccountId || null,
-            metaAccessToken: values.metaAccessToken || null,
+            ...(newToken ? { metaAccessToken: newToken } : {}),
             googleSheetId: values.googleSheetId || null,
           },
         },
@@ -202,7 +203,7 @@ export default function ClientSettings() {
                 <Input
                   id="metaAccessToken"
                   type="password"
-                  placeholder={client?.credentials?.metaAdsAccountId ? "Leave blank to keep existing token" : "EAAxxxxxxx"}
+                  placeholder="Leave blank to keep existing token"
                   data-testid="input-meta-access-token"
                   {...form.register("metaAccessToken")}
                 />
