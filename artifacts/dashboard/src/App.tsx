@@ -165,6 +165,14 @@ function Router() {
       <Route path="/settings">
         <ProtectedRoute><TeamSettings /></ProtectedRoute>
       </Route>
+      <Route path="/login">
+        <Show when="signed-in">
+          <Redirect to="/clients" />
+        </Show>
+        <Show when="signed-out">
+          <SignInPage />
+        </Show>
+      </Route>
       <Route component={NotFound} />
     </Switch>
   );

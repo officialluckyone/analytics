@@ -27,17 +27,22 @@ import { PeriodSelector } from "@/components/period-selector";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Settings, AlertTriangle, RefreshCw, ExternalLink } from "lucide-react";
+import { Settings, AlertTriangle, RefreshCw, ExternalLink, ChevronLeft, ChevronRight } from "lucide-react";
 import {
-  AreaChart,
-  Area,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  BarChart,
-  Bar,
+  RadarChart,
+  PolarGrid,
+  PolarAngleAxis,
+  Radar,
+  Cell,
+  PieChart,
+  Pie,
   Legend,
 } from "recharts";
 import { getDefaultPeriod, getPeriodParams, type PeriodState } from "@/lib/period";
@@ -59,9 +64,21 @@ function fmtNum(n: number) {
   return n.toLocaleString("en-AU");
 }
 
-function MetricCard({ label, value, sub, loading }: { label: string; value: string; sub?: string; loading?: boolean }) {
+const CHART_COLORS = ["hsl(230,60%,40%)", "hsl(199,89%,48%)", "hsl(160,84%,39%)", "hsl(31,90%,56%)", "hsl(286,65%,52%)"];
+
+function MetricCard({
+  label,
+  value,
+  sub,
+  loading,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  loading?: boolean;
+}) {
   return (
-    <div className="bg-card border border-border rounded-lg p-4" data-testid={`metric-${label.toLowerCase().replace(/\s+/g, "-")}`}>
+    <div className="bg-card border border-border rounded-lg p-4" data-testid={`metric-${label.toLowerCase().replace(/[\s/]+/g, "-")}`}>
       <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">{label}</p>
       {loading ? (
         <Skeleton className="h-7 w-24 mb-1" />
@@ -73,60 +90,187 @@ function MetricCard({ label, value, sub, loading }: { label: string; value: stri
   );
 }
 
-function PlatformErrorCard({ data, onRetry }: { data: PlatformError; onRetry?: () => void }) {
-  const isNotConfigured = data.message.toLowerCase().includes("not configured") || data.message.toLowerCase().includes("no credentials");
+function PlatformErrorCard({
+  data,
+  onRetry,
+  clientId,
+}: {
+  data: PlatformError;
+  onRetry?: () => void;
+  clientId: number;
+}) {
+  const isNotConfigured =
+    data.message.toLowerCase().includes("not configured") ||
+    data.message.toLowerCase().includes("no credentials") ||
+    data.message.toLowerCase().includes("missing");
   return (
     <div className="bg-muted border border-border rounded-lg p-4 flex items-start gap-3">
       <AlertTriangle className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-foreground">{data.platform}</p>
         <p className="text-xs text-muted-foreground mt-0.5">{data.message}</p>
+        {isNotConfigured && (
+          <Link href={`/clients/${clientId}/settings`}>
+            <Button variant="link" size="sm" className="h-auto p-0 mt-1 text-xs text-primary">
+              Configure credentials &rarr;
+            </Button>
+          </Link>
+        )}
       </div>
       {onRetry && !isNotConfigured && (
-        <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={onRetry} data-testid="button-retry">
-          <RefreshCw className="w-3 h-3 mr-1" />Retry
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2 text-xs shrink-0"
+          onClick={onRetry}
+          data-testid="button-retry"
+        >
+          <RefreshCw className="w-3 h-3 mr-1" />
+          Retry
         </Button>
       )}
     </div>
   );
 }
 
-function SummaryStrip({ summary, loading }: { summary?: SummaryData; loading: boolean }) {
+function SummaryStrip({
+  summary,
+  loading,
+  clientId,
+}: {
+  summary?: SummaryData;
+  loading: boolean;
+  clientId: number;
+}) {
+  const webformCount =
+    summary && !isPlatformError(summary.webforms)
+      ? (summary.webforms as SheetsData).total
+      : 0;
+  const formEventsCount =
+    summary && !isPlatformError(summary.ga4)
+      ? (summary.ga4 as GA4Data).conversionsByEvent
+          .filter((e) =>
+            e.eventName.toLowerCase().includes("form") ||
+            e.eventName.toLowerCase().includes("lead") ||
+            e.eventName.toLowerCase().includes("submit")
+          )
+          .reduce((acc, e) => acc + e.count, 0)
+      : 0;
+  const phoneEventsCount =
+    summary && !isPlatformError(summary.ga4)
+      ? (summary.ga4 as GA4Data).conversionsByEvent
+          .filter((e) =>
+            e.eventName.toLowerCase().includes("phone") ||
+            e.eventName.toLowerCase().includes("call") ||
+            e.eventName.toLowerCase().includes("click_to_call")
+          )
+          .reduce((acc, e) => acc + e.count, 0)
+      : 0;
+
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
-      <MetricCard label="Traffic" value={loading ? "—" : fmtNum(summary?.totalTraffic ?? 0)} sub="GA4 sessions" loading={loading} />
-      <MetricCard label="Conversions" value={loading ? "—" : fmtNum(summary?.totalConversions ?? 0)} loading={loading} />
-      <MetricCard label="Conv. Rate" value={loading ? "—" : fmtPct(summary?.conversionRate ?? 0)} loading={loading} />
-      <MetricCard label="Ad Spend" value={loading ? "—" : fmt$(summary?.totalAdSpend ?? 0)} sub="Google + Meta" loading={loading} />
-      <MetricCard
-        label="Cost / Lead"
-        value={loading ? "—" : summary?.costPerLead ? fmt$(summary.costPerLead) : "—"}
-        loading={loading}
-      />
+    <div className="space-y-3 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <MetricCard
+          label="Traffic"
+          value={loading ? "—" : fmtNum(summary?.totalTraffic ?? 0)}
+          sub="GA4 sessions"
+          loading={loading}
+        />
+        <MetricCard
+          label="Conversions"
+          value={loading ? "—" : fmtNum(summary?.totalConversions ?? 0)}
+          sub="Leads + form fills"
+          loading={loading}
+        />
+        <MetricCard
+          label="Conv. Rate"
+          value={loading ? "—" : fmtPct(summary?.conversionRate ?? 0)}
+          loading={loading}
+        />
+        <MetricCard
+          label="Ad Spend"
+          value={loading ? "—" : fmt$(summary?.totalAdSpend ?? 0)}
+          sub="Google + Meta"
+          loading={loading}
+        />
+        <MetricCard
+          label="Cost / Lead"
+          value={loading ? "—" : summary?.costPerLead ? fmt$(summary.costPerLead) : "—"}
+          loading={loading}
+        />
+      </div>
+
+      {!loading && summary && (webformCount > 0 || formEventsCount > 0 || phoneEventsCount > 0) && (
+        <div className="bg-card border border-border rounded-lg px-4 py-3">
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Conversion sources</p>
+          <div className="flex flex-wrap gap-4">
+            {webformCount > 0 && (
+              <div className="flex items-center gap-2" data-testid="stat-webform-submissions">
+                <span className="w-2 h-2 rounded-full bg-chart-1 shrink-0" />
+                <span className="text-sm text-foreground font-semibold">{fmtNum(webformCount)}</span>
+                <span className="text-xs text-muted-foreground">Webform submissions</span>
+              </div>
+            )}
+            {phoneEventsCount > 0 && (
+              <div className="flex items-center gap-2" data-testid="stat-phone-calls">
+                <span className="w-2 h-2 rounded-full bg-chart-2 shrink-0" />
+                <span className="text-sm text-foreground font-semibold">{fmtNum(phoneEventsCount)}</span>
+                <span className="text-xs text-muted-foreground">Phone call clicks</span>
+              </div>
+            )}
+            {formEventsCount > 0 && (
+              <div className="flex items-center gap-2" data-testid="stat-form-events">
+                <span className="w-2 h-2 rounded-full bg-chart-3 shrink-0" />
+                <span className="text-sm text-foreground font-semibold">{fmtNum(formEventsCount)}</span>
+                <span className="text-xs text-muted-foreground">GA4 form events</span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function GA4Section({ clientId, params, refresh }: { clientId: number; params: ReturnType<typeof getPeriodParams>; refresh: string | undefined }) {
-  const { data, isLoading, refetch } = useGetClientAnalytics(clientId, { ...params, ...(refresh ? { refresh: "true" as const } : {}) }, {
+function GA4Section({
+  clientId,
+  params,
+}: {
+  clientId: number;
+  params: ReturnType<typeof getPeriodParams>;
+}) {
+  const { data, isLoading, refetch } = useGetClientAnalytics(clientId, params, {
     query: { enabled: !!clientId, queryKey: getGetClientAnalyticsQueryKey(clientId, params) },
   });
 
-  const chartData = !data || isPlatformError(data) ? [] : (data as GA4Data).conversionsByEvent.map((e) => ({
-    name: e.label,
-    count: e.count,
-  }));
+  const trafficChartData =
+    !data || isPlatformError(data)
+      ? []
+      : [
+          { name: "Sessions", value: (data as GA4Data).sessions },
+          { name: "Active Users", value: (data as GA4Data).activeUsers },
+          { name: "Conversions", value: (data as GA4Data).conversions },
+        ];
+
+  const conversionChartData =
+    !data || isPlatformError(data) ? [] : (data as GA4Data).conversionsByEvent;
 
   return (
     <section className="bg-card border border-border rounded-lg p-5">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 className="text-sm font-semibold text-foreground">Google Analytics 4</h2>
+          <h2 className="text-sm font-semibold text-foreground">Google Analytics 4 — Traffic &amp; Conversions</h2>
           {data && !isPlatformError(data) && (data as GA4Data).cached && (
             <Badge variant="secondary" className="text-xs mt-1">Cached</Badge>
           )}
         </div>
-        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => refetch()} data-testid="button-refresh-ga4">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7"
+          onClick={() => refetch()}
+          data-testid="button-refresh-ga4"
+        >
           <RefreshCw className="w-3.5 h-3.5" />
         </Button>
       </div>
@@ -134,62 +278,134 @@ function GA4Section({ clientId, params, refresh }: { clientId: number; params: R
       {isLoading && (
         <div className="space-y-3">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[1,2,3,4].map(i => <Skeleton key={i} className="h-14 rounded-md" />)}
+            {[1, 2, 3, 4].map((i) => (
+              <Skeleton key={i} className="h-14 rounded-md" />
+            ))}
           </div>
-          <Skeleton className="h-40 rounded-md" />
+          <Skeleton className="h-48 rounded-md" />
         </div>
       )}
 
-      {data && isPlatformError(data) && <PlatformErrorCard data={data as PlatformError} onRetry={() => refetch()} />}
+      {data && isPlatformError(data) && (
+        <PlatformErrorCard data={data as PlatformError} onRetry={() => refetch()} clientId={clientId} />
+      )}
 
-      {data && !isPlatformError(data) && (() => {
-        const ga4 = data as GA4Data;
-        return (
-          <>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-              <div className="bg-muted rounded-md p-3">
-                <p className="text-xs text-muted-foreground">Sessions</p>
-                <p className="text-lg font-bold text-foreground" data-testid="value-ga4-sessions">{fmtNum(ga4.sessions)}</p>
+      {data && !isPlatformError(data) &&
+        (() => {
+          const ga4 = data as GA4Data;
+          return (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+                <div className="bg-muted rounded-md p-3">
+                  <p className="text-xs text-muted-foreground">Sessions</p>
+                  <p className="text-lg font-bold text-foreground" data-testid="value-ga4-sessions">
+                    {fmtNum(ga4.sessions)}
+                  </p>
+                </div>
+                <div className="bg-muted rounded-md p-3">
+                  <p className="text-xs text-muted-foreground">Active Users</p>
+                  <p className="text-lg font-bold text-foreground" data-testid="value-ga4-users">
+                    {fmtNum(ga4.activeUsers)}
+                  </p>
+                </div>
+                <div className="bg-muted rounded-md p-3">
+                  <p className="text-xs text-muted-foreground">Conversions</p>
+                  <p className="text-lg font-bold text-foreground" data-testid="value-ga4-conversions">
+                    {fmtNum(ga4.conversions)}
+                  </p>
+                </div>
+                <div className="bg-muted rounded-md p-3">
+                  <p className="text-xs text-muted-foreground">Conv. Rate</p>
+                  <p className="text-lg font-bold text-foreground" data-testid="value-ga4-conv-rate">
+                    {fmtPct(ga4.conversionRate)}
+                  </p>
+                </div>
               </div>
-              <div className="bg-muted rounded-md p-3">
-                <p className="text-xs text-muted-foreground">Active Users</p>
-                <p className="text-lg font-bold text-foreground">{fmtNum(ga4.activeUsers)}</p>
-              </div>
-              <div className="bg-muted rounded-md p-3">
-                <p className="text-xs text-muted-foreground">Conversions</p>
-                <p className="text-lg font-bold text-foreground">{fmtNum(ga4.conversions)}</p>
-              </div>
-              <div className="bg-muted rounded-md p-3">
-                <p className="text-xs text-muted-foreground">Conv. Rate</p>
-                <p className="text-lg font-bold text-foreground">{fmtPct(ga4.conversionRate)}</p>
-              </div>
-            </div>
 
-            {chartData.length > 0 && (
-              <div>
-                <p className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wide">Conversions by event</p>
-                <ResponsiveContainer width="100%" height={160}>
-                  <BarChart data={chartData} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                    <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} />
-                    <Tooltip />
-                    <Bar dataKey="count" fill="hsl(230, 60%, 40%)" radius={[3, 3, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
+                    Traffic overview
+                  </p>
+                  <ResponsiveContainer width="100%" height={180}>
+                    <BarChart
+                      data={trafficChartData}
+                      layout="vertical"
+                      margin={{ top: 0, right: 10, left: 10, bottom: 0 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" horizontal={false} />
+                      <XAxis type="number" tick={{ fontSize: 11 }} />
+                      <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={80} />
+                      <Tooltip formatter={(v: number) => fmtNum(v)} />
+                      <Bar dataKey="value" radius={[0, 3, 3, 0]}>
+                        {trafficChartData.map((_, i) => (
+                          <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+
+                {conversionChartData.length > 0 && (
+                  <div>
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
+                      Conversions by event
+                    </p>
+                    <ResponsiveContainer width="100%" height={180}>
+                      <BarChart
+                        data={conversionChartData}
+                        margin={{ top: 0, right: 0, left: -20, bottom: 20 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                        <XAxis
+                          dataKey="label"
+                          tick={{ fontSize: 10 }}
+                          angle={-20}
+                          textAnchor="end"
+                          interval={0}
+                        />
+                        <YAxis tick={{ fontSize: 11 }} />
+                        <Tooltip />
+                        <Bar dataKey="count" fill={CHART_COLORS[0]} radius={[3, 3, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
               </div>
-            )}
-          </>
-        );
-      })()}
+            </>
+          );
+        })()}
     </section>
   );
 }
 
-function GoogleAdsSection({ clientId, params, refresh }: { clientId: number; params: ReturnType<typeof getPeriodParams>; refresh: string | undefined }) {
-  const { data, isLoading, refetch } = useGetClientGoogleAds(clientId, { ...params, ...(refresh ? { refresh: "true" as const } : {}) }, {
+function GoogleAdsSection({
+  clientId,
+  params,
+}: {
+  clientId: number;
+  params: ReturnType<typeof getPeriodParams>;
+}) {
+  const { data, isLoading, refetch } = useGetClientGoogleAds(clientId, params, {
     query: { enabled: !!clientId, queryKey: getGetClientGoogleAdsQueryKey(clientId, params) },
   });
+
+  const chartData =
+    !data || isPlatformError(data)
+      ? []
+      : [
+          { name: "Spend ($)", value: (data as GoogleAdsData).spendUsd },
+          { name: "CPC ($)", value: (data as GoogleAdsData).cpc },
+          { name: "CPM ($)", value: (data as GoogleAdsData).cpm },
+        ];
+
+  const reachData =
+    !data || isPlatformError(data)
+      ? []
+      : [
+          { name: "Clicks", value: (data as GoogleAdsData).clicks },
+          { name: "Impressions (00s)", value: Math.round((data as GoogleAdsData).impressions / 100) },
+        ];
 
   return (
     <section className="bg-card border border-border rounded-lg p-5">
@@ -200,47 +416,127 @@ function GoogleAdsSection({ clientId, params, refresh }: { clientId: number; par
             <Badge variant="secondary" className="text-xs mt-1">Cached</Badge>
           )}
         </div>
-        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => refetch()} data-testid="button-refresh-google-ads">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7"
+          onClick={() => refetch()}
+          data-testid="button-refresh-google-ads"
+        >
           <RefreshCw className="w-3.5 h-3.5" />
         </Button>
       </div>
 
       {isLoading && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {[1,2,3,4,5,6].map(i => <Skeleton key={i} className="h-14 rounded-md" />)}
+        <div className="space-y-3">
+          <div className="grid grid-cols-3 gap-3">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <Skeleton key={i} className="h-14 rounded-md" />
+            ))}
+          </div>
+          <Skeleton className="h-40 rounded-md" />
         </div>
       )}
 
-      {data && isPlatformError(data) && <PlatformErrorCard data={data as PlatformError} onRetry={() => refetch()} />}
+      {data && isPlatformError(data) && (
+        <PlatformErrorCard data={data as PlatformError} onRetry={() => refetch()} clientId={clientId} />
+      )}
 
-      {data && !isPlatformError(data) && (() => {
-        const ads = data as GoogleAdsData;
-        return (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {[
-              { label: "Spend", value: fmt$(ads.spendUsd) },
-              { label: "Clicks", value: fmtNum(ads.clicks) },
-              { label: "Impressions", value: fmtNum(ads.impressions) },
-              { label: "CPC", value: fmt$(ads.cpc) },
-              { label: "CPM", value: fmt$(ads.cpm) },
-              { label: "CTR", value: fmtPct(ads.ctr) },
-            ].map(({ label, value }) => (
-              <div key={label} className="bg-muted rounded-md p-3">
-                <p className="text-xs text-muted-foreground">{label}</p>
-                <p className="text-base font-bold text-foreground" data-testid={`value-gads-${label.toLowerCase()}`}>{value}</p>
+      {data && !isPlatformError(data) &&
+        (() => {
+          const ads = data as GoogleAdsData;
+          return (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
+                {[
+                  { label: "Spend", value: fmt$(ads.spendUsd) },
+                  { label: "Clicks", value: fmtNum(ads.clicks) },
+                  { label: "Impressions", value: fmtNum(ads.impressions) },
+                  { label: "CPC", value: fmt$(ads.cpc) },
+                  { label: "CPM", value: fmt$(ads.cpm) },
+                  { label: "CTR", value: fmtPct(ads.ctr) },
+                ].map(({ label, value }) => (
+                  <div key={label} className="bg-muted rounded-md p-3">
+                    <p className="text-xs text-muted-foreground">{label}</p>
+                    <p
+                      className="text-base font-bold text-foreground"
+                      data-testid={`value-gads-${label.toLowerCase()}`}
+                    >
+                      {value}
+                    </p>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        );
-      })()}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Cost breakdown</p>
+                  <ResponsiveContainer width="100%" height={140}>
+                    <BarChart data={chartData} margin={{ top: 0, right: 0, left: -10, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                      <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+                      <YAxis tick={{ fontSize: 10 }} />
+                      <Tooltip formatter={(v: number) => `$${v.toFixed(2)}`} />
+                      <Bar dataKey="value" radius={[3, 3, 0, 0]}>
+                        {chartData.map((_, i) => (
+                          <Cell key={i} fill={CHART_COLORS[i]} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Traffic volume</p>
+                  <ResponsiveContainer width="100%" height={140}>
+                    <BarChart data={reachData} margin={{ top: 0, right: 0, left: -10, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                      <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+                      <YAxis tick={{ fontSize: 10 }} />
+                      <Tooltip />
+                      <Bar dataKey="value" radius={[3, 3, 0, 0]}>
+                        {reachData.map((_, i) => (
+                          <Cell key={i} fill={CHART_COLORS[i + 1]} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </>
+          );
+        })()}
     </section>
   );
 }
 
-function MetaAdsSection({ clientId, params, refresh }: { clientId: number; params: ReturnType<typeof getPeriodParams>; refresh: string | undefined }) {
-  const { data, isLoading, refetch } = useGetClientMetaAds(clientId, { ...params, ...(refresh ? { refresh: "true" as const } : {}) }, {
+function MetaAdsSection({
+  clientId,
+  params,
+}: {
+  clientId: number;
+  params: ReturnType<typeof getPeriodParams>;
+}) {
+  const { data, isLoading, refetch } = useGetClientMetaAds(clientId, params, {
     query: { enabled: !!clientId, queryKey: getGetClientMetaAdsQueryKey(clientId, params) },
   });
+
+  const costData =
+    !data || isPlatformError(data)
+      ? []
+      : [
+          { name: "Spend ($)", value: (data as MetaAdsData).spendUsd },
+          { name: "CPC ($)", value: (data as MetaAdsData).cpc },
+          { name: "CPM ($)", value: (data as MetaAdsData).cpm },
+        ];
+
+  const reachData =
+    !data || isPlatformError(data)
+      ? []
+      : [
+          { name: "Clicks", value: (data as MetaAdsData).clicks },
+          { name: "Reach (00s)", value: Math.round((data as MetaAdsData).reach / 100) },
+          { name: "Impr. (00s)", value: Math.round((data as MetaAdsData).impressions / 100) },
+        ];
 
   return (
     <section className="bg-card border border-border rounded-lg p-5">
@@ -251,108 +547,234 @@ function MetaAdsSection({ clientId, params, refresh }: { clientId: number; param
             <Badge variant="secondary" className="text-xs mt-1">Cached</Badge>
           )}
         </div>
-        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => refetch()} data-testid="button-refresh-meta-ads">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7"
+          onClick={() => refetch()}
+          data-testid="button-refresh-meta-ads"
+        >
           <RefreshCw className="w-3.5 h-3.5" />
         </Button>
       </div>
 
       {isLoading && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {[1,2,3,4,5,6].map(i => <Skeleton key={i} className="h-14 rounded-md" />)}
+        <div className="space-y-3">
+          <div className="grid grid-cols-3 gap-3">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <Skeleton key={i} className="h-14 rounded-md" />
+            ))}
+          </div>
+          <Skeleton className="h-40 rounded-md" />
         </div>
       )}
 
-      {data && isPlatformError(data) && <PlatformErrorCard data={data as PlatformError} onRetry={() => refetch()} />}
+      {data && isPlatformError(data) && (
+        <PlatformErrorCard data={data as PlatformError} onRetry={() => refetch()} clientId={clientId} />
+      )}
 
-      {data && !isPlatformError(data) && (() => {
-        const meta = data as MetaAdsData;
-        return (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {[
-              { label: "Spend", value: fmt$(meta.spendUsd) },
-              { label: "Clicks", value: fmtNum(meta.clicks) },
-              { label: "Impressions", value: fmtNum(meta.impressions) },
-              { label: "Reach", value: fmtNum(meta.reach) },
-              { label: "CPC", value: fmt$(meta.cpc) },
-              { label: "CTR", value: fmtPct(meta.ctr) },
-            ].map(({ label, value }) => (
-              <div key={label} className="bg-muted rounded-md p-3">
-                <p className="text-xs text-muted-foreground">{label}</p>
-                <p className="text-base font-bold text-foreground" data-testid={`value-meta-${label.toLowerCase()}`}>{value}</p>
+      {data && !isPlatformError(data) &&
+        (() => {
+          const meta = data as MetaAdsData;
+          return (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
+                {[
+                  { label: "Spend", value: fmt$(meta.spendUsd) },
+                  { label: "Clicks", value: fmtNum(meta.clicks) },
+                  { label: "Impressions", value: fmtNum(meta.impressions) },
+                  { label: "Reach", value: fmtNum(meta.reach) },
+                  { label: "CPC", value: fmt$(meta.cpc) },
+                  { label: "CTR", value: fmtPct(meta.ctr) },
+                ].map(({ label, value }) => (
+                  <div key={label} className="bg-muted rounded-md p-3">
+                    <p className="text-xs text-muted-foreground">{label}</p>
+                    <p
+                      className="text-base font-bold text-foreground"
+                      data-testid={`value-meta-${label.toLowerCase()}`}
+                    >
+                      {value}
+                    </p>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        );
-      })()}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Cost breakdown</p>
+                  <ResponsiveContainer width="100%" height={140}>
+                    <BarChart data={costData} margin={{ top: 0, right: 0, left: -10, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                      <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+                      <YAxis tick={{ fontSize: 10 }} />
+                      <Tooltip formatter={(v: number) => `$${v.toFixed(2)}`} />
+                      <Bar dataKey="value" radius={[3, 3, 0, 0]}>
+                        {costData.map((_, i) => (
+                          <Cell key={i} fill={CHART_COLORS[i]} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Audience reach</p>
+                  <ResponsiveContainer width="100%" height={140}>
+                    <BarChart data={reachData} margin={{ top: 0, right: 0, left: -10, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                      <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+                      <YAxis tick={{ fontSize: 10 }} />
+                      <Tooltip />
+                      <Bar dataKey="value" radius={[3, 3, 0, 0]}>
+                        {reachData.map((_, i) => (
+                          <Cell key={i} fill={CHART_COLORS[i + 2]} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </>
+          );
+        })()}
     </section>
   );
 }
 
-function WebformsSection({ clientId, params, refresh }: { clientId: number; params: ReturnType<typeof getPeriodParams>; refresh: string | undefined }) {
-  const { data, isLoading, refetch } = useGetClientWebforms(clientId, { ...params, ...(refresh ? { refresh: "true" as const } : {}) }, {
+const PAGE_SIZE = 10;
+
+function WebformsSection({
+  clientId,
+  params,
+}: {
+  clientId: number;
+  params: ReturnType<typeof getPeriodParams>;
+}) {
+  const [page, setPage] = useState(1);
+  const { data, isLoading, refetch } = useGetClientWebforms(clientId, params, {
     query: { enabled: !!clientId, queryKey: getGetClientWebformsQueryKey(clientId, params) },
   });
+
+  const sheets = !data || isPlatformError(data) ? null : (data as SheetsData);
+  const totalPages = sheets ? Math.ceil(sheets.submissions.length / PAGE_SIZE) : 0;
+  const pageRows = sheets
+    ? sheets.submissions.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+    : [];
 
   return (
     <section className="bg-card border border-border rounded-lg p-5">
       <div className="flex items-center justify-between mb-4">
         <div>
           <h2 className="text-sm font-semibold text-foreground">Webform Submissions</h2>
-          {data && !isPlatformError(data) && (
+          {sheets && (
             <p className="text-xs text-muted-foreground mt-0.5">
-              {(data as SheetsData).total} total
-              {(data as SheetsData).cached && " · Cached"}
+              {fmtNum(sheets.total)} total {sheets.cached && "· Cached"}
             </p>
           )}
         </div>
-        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => refetch()} data-testid="button-refresh-webforms">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7"
+          onClick={() => refetch()}
+          data-testid="button-refresh-webforms"
+        >
           <RefreshCw className="w-3.5 h-3.5" />
         </Button>
       </div>
 
       {isLoading && (
         <div className="space-y-2">
-          {[1,2,3].map(i => <Skeleton key={i} className="h-10 rounded-md" />)}
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-10 rounded-md" />
+          ))}
         </div>
       )}
 
-      {data && isPlatformError(data) && <PlatformErrorCard data={data as PlatformError} onRetry={() => refetch()} />}
+      {data && isPlatformError(data) && (
+        <PlatformErrorCard data={data as PlatformError} onRetry={() => refetch()} clientId={clientId} />
+      )}
 
-      {data && !isPlatformError(data) && (() => {
-        const sheets = data as SheetsData;
-        if (sheets.submissions.length === 0) {
+      {sheets &&
+        (() => {
+          if (sheets.submissions.length === 0) {
+            return (
+              <div className="text-center py-8 text-sm text-muted-foreground">
+                No webform submissions in this period.
+              </div>
+            );
+          }
           return (
-            <div className="text-center py-8 text-sm text-muted-foreground">
-              No webform submissions in this period.
-            </div>
+            <>
+              <div className="overflow-x-auto -mx-5">
+                <table className="w-full text-sm" data-testid="table-webforms">
+                  <thead>
+                    <tr className="border-b border-border bg-muted/40">
+                      {["Date", "Form", "Name", "Email", "Phone", "Notes"].map((h) => (
+                        <th
+                          key={h}
+                          className="text-left px-5 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap"
+                        >
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pageRows.map((row, i) => (
+                      <tr
+                        key={(page - 1) * PAGE_SIZE + i}
+                        className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors"
+                        data-testid={`row-webform-${(page - 1) * PAGE_SIZE + i}`}
+                      >
+                        <td className="px-5 py-2.5 whitespace-nowrap text-xs text-muted-foreground">{row.date}</td>
+                        <td className="px-5 py-2.5 whitespace-nowrap text-xs font-medium">{row.formName}</td>
+                        <td className="px-5 py-2.5 whitespace-nowrap text-xs">{row.contactName}</td>
+                        <td className="px-5 py-2.5 whitespace-nowrap text-xs">{row.email}</td>
+                        <td className="px-5 py-2.5 whitespace-nowrap text-xs">{row.phone}</td>
+                        <td className="px-5 py-2.5 text-xs text-muted-foreground max-w-[200px] truncate">{row.notes}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between px-1 pt-3 mt-1 border-t border-border">
+                  <p className="text-xs text-muted-foreground">
+                    Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, sheets.submissions.length)} of {fmtNum(sheets.submissions.length)}
+                  </p>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
+                      disabled={page === 1}
+                      onClick={() => setPage((p) => p - 1)}
+                      data-testid="webforms-page-prev"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </Button>
+                    <span className="text-xs text-muted-foreground px-1">
+                      {page} / {totalPages}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
+                      disabled={page === totalPages}
+                      onClick={() => {
+                        setPage((p) => p + 1);
+                      }}
+                      data-testid="webforms-page-next"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
           );
-        }
-        return (
-          <div className="overflow-x-auto -mx-5">
-            <table className="w-full text-sm" data-testid="table-webforms">
-              <thead>
-                <tr className="border-b border-border bg-muted/40">
-                  {["Date", "Form", "Name", "Email", "Phone", "Notes"].map(h => (
-                    <th key={h} className="text-left px-5 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {sheets.submissions.map((row, i) => (
-                  <tr key={i} className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors" data-testid={`row-webform-${i}`}>
-                    <td className="px-5 py-2.5 whitespace-nowrap text-xs text-muted-foreground">{row.date}</td>
-                    <td className="px-5 py-2.5 whitespace-nowrap text-xs font-medium">{row.formName}</td>
-                    <td className="px-5 py-2.5 whitespace-nowrap text-xs">{row.contactName}</td>
-                    <td className="px-5 py-2.5 whitespace-nowrap text-xs">{row.email}</td>
-                    <td className="px-5 py-2.5 whitespace-nowrap text-xs">{row.phone}</td>
-                    <td className="px-5 py-2.5 text-xs text-muted-foreground max-w-[200px] truncate">{row.notes}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        );
-      })()}
+        })()}
     </section>
   );
 }
@@ -411,7 +833,7 @@ export default function ClientDashboard() {
               </>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <PeriodSelector
               state={period}
               onChange={setPeriod}
@@ -419,22 +841,31 @@ export default function ClientDashboard() {
               onRefresh={handleRefresh}
             />
             <Link href={`/clients/${clientId}/settings`}>
-              <Button variant="outline" size="icon" className="h-8 w-8" data-testid="link-client-settings">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-8 w-8"
+                data-testid="link-client-settings"
+              >
                 <Settings className="w-3.5 h-3.5" />
               </Button>
             </Link>
           </div>
         </div>
 
-        <SummaryStrip summary={summary as SummaryData | undefined} loading={summaryLoading} />
+        <SummaryStrip
+          summary={summary as SummaryData | undefined}
+          loading={summaryLoading}
+          clientId={clientId}
+        />
 
         <div className="space-y-4">
-          <GA4Section clientId={clientId} params={params} refresh={undefined} />
+          <GA4Section clientId={clientId} params={params} />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <GoogleAdsSection clientId={clientId} params={params} refresh={undefined} />
-            <MetaAdsSection clientId={clientId} params={params} refresh={undefined} />
+            <GoogleAdsSection clientId={clientId} params={params} />
+            <MetaAdsSection clientId={clientId} params={params} />
           </div>
-          <WebformsSection clientId={clientId} params={params} refresh={undefined} />
+          <WebformsSection clientId={clientId} params={params} />
         </div>
       </div>
     </AppLayout>
