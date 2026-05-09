@@ -183,4 +183,40 @@ router.put("/:id", requireAuth, async (req, res): Promise<void> => {
   }
 });
 
+router.delete("/:id", requireAuth, async (req, res): Promise<void> => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+    if (isNaN(id)) {
+      res.status(400).json({ error: "Invalid client ID" });
+      return;
+    }
+
+    const [existing] = await db
+      .select({ logoUrl: clientsTable.logoUrl })
+      .from(clientsTable)
+      .where(eq(clientsTable.id, id))
+      .limit(1);
+
+    if (!existing) {
+      res.status(404).json({ error: "Client not found" });
+      return;
+    }
+
+    await db.delete(clientsTable).where(eq(clientsTable.id, id));
+
+    if (existing.logoUrl) {
+      const objectStorage = new ObjectStorageService();
+      try {
+        await objectStorage.deleteObjectEntity(existing.logoUrl);
+      } catch (err) {
+        logger.error({ err, clientId: id, logoUrl: existing.logoUrl }, "Failed to delete logo object from storage during client deletion");
+      }
+    }
+
+    res.status(204).send();
+  } catch (_err) {
+    res.status(500).json({ error: "Failed to delete client" });
+  }
+});
+
 export default router;
