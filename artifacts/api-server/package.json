@@ -19,11 +19,9 @@
     "cors": "^2",
     "drizzle-orm": "catalog:",
     "express": "^5",
-    "google-ads-api": "^23.0.0",
     "google-auth-library": "^10.6.2",
     "googleapis": "^171.4.0",
     "http-proxy-middleware": "^4.0.0",
-    "node-fetch": "^3.3.2",
     "pino": "^9",
     "pino-http": "^10"
   },

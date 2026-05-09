@@ -79,6 +79,11 @@ function shouldRefresh(query: Record<string, string | string[] | undefined>): bo
   return query.refresh === "true";
 }
 
+/** Wrap a cached payload with cached:true so the schema field is always populated on hits. */
+function withCachedFlag(payload: unknown): Record<string, unknown> {
+  return { ...(payload as Record<string, unknown>), cached: true };
+}
+
 /** Try to get an authenticated OAuth2 client. Returns the client or a structured error. */
 async function tryGetAuth(
   userId: string,
@@ -111,7 +116,7 @@ router.get("/analytics", requireAuth, async (req, res): Promise<void> => {
   const key = cacheKey("analytics", clientId, period.startDate, period.endDate);
   if (!shouldRefresh(req.query as Record<string, string>)) {
     const cached = analyticsCache.get(key);
-    if (cached) { res.json(cached); return; }
+    if (cached) { res.json(withCachedFlag(cached)); return; }
   }
 
   const { client, credentials } = await getClientWithCreds(clientId);
@@ -151,7 +156,7 @@ router.get("/google-ads", requireAuth, async (req, res): Promise<void> => {
   const key = cacheKey("google-ads", clientId, period.startDate, period.endDate);
   if (!shouldRefresh(req.query as Record<string, string>)) {
     const cached = analyticsCache.get(key);
-    if (cached) { res.json(cached); return; }
+    if (cached) { res.json(withCachedFlag(cached)); return; }
   }
 
   const { client, credentials } = await getClientWithCreds(clientId);
@@ -191,7 +196,7 @@ router.get("/meta-ads", requireAuth, async (req, res): Promise<void> => {
   const key = cacheKey("meta-ads", clientId, period.startDate, period.endDate);
   if (!shouldRefresh(req.query as Record<string, string>)) {
     const cached = analyticsCache.get(key);
-    if (cached) { res.json(cached); return; }
+    if (cached) { res.json(withCachedFlag(cached)); return; }
   }
 
   const { client, credentials } = await getClientWithCreds(clientId);
@@ -234,7 +239,7 @@ router.get("/webforms", requireAuth, async (req, res): Promise<void> => {
   const key = cacheKey("webforms", clientId, period.startDate, period.endDate);
   if (!shouldRefresh(req.query as Record<string, string>)) {
     const cached = analyticsCache.get(key);
-    if (cached) { res.json(cached); return; }
+    if (cached) { res.json(withCachedFlag(cached)); return; }
   }
 
   const { client, credentials } = await getClientWithCreds(clientId);
@@ -280,7 +285,7 @@ router.get("/summary", requireAuth, async (req, res): Promise<void> => {
   const key = cacheKey("summary", clientId, period.startDate, period.endDate);
   if (!shouldRefresh(req.query as Record<string, string>)) {
     const cached = analyticsCache.get(key);
-    if (cached) { res.json(cached); return; }
+    if (cached) { res.json(withCachedFlag(cached)); return; }
   }
 
   const { client, credentials } = await getClientWithCreds(clientId);
