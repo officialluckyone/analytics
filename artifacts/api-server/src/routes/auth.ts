@@ -28,6 +28,9 @@ const SCOPES = [
 
 // Initiate Google OAuth — requires authenticated Clerk session.
 // State is a signed HMAC nonce embedding the userId to prevent account-linking attacks.
+// Supports two response modes:
+//   - Accept: application/json  → returns { url } (for fetch-then-redirect flows)
+//   - Otherwise                 → 302 redirect to Google (for direct browser navigation)
 router.get("/google", requireAuth, (req, res) => {
   const userId = (req as AuthenticatedRequest).userId;
   const oauth2Client = getOAuth2Client();
@@ -38,7 +41,11 @@ router.get("/google", requireAuth, (req, res) => {
     prompt: "consent",
     state,
   });
-  res.redirect(url);
+  if (req.headers.accept?.includes("application/json")) {
+    res.json({ url });
+  } else {
+    res.redirect(url);
+  }
 });
 
 // Google OAuth callback — verifies signed state before trusting the userId.

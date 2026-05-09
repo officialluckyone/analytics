@@ -6,6 +6,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CheckCircle, XCircle, ExternalLink, Unlink } from "lucide-react";
 import { formatDistanceToNow, parseISO } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@clerk/react";
+import { useState } from "react";
 
 export default function TeamSettings() {
   const { data: status, isLoading } = useGetGoogleAuthStatus({
@@ -13,9 +15,30 @@ export default function TeamSettings() {
   });
   const disconnect = useDisconnectGoogle();
   const { toast } = useToast();
+  const { getToken } = useAuth();
+  const [isConnecting, setIsConnecting] = useState(false);
 
-  function handleConnect() {
-    window.location.href = "/api/auth/google";
+  async function handleConnect() {
+    setIsConnecting(true);
+    try {
+      const token = await getToken();
+      const res = await fetch("/api/auth/google", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+      });
+      if (!res.ok) {
+        toast({ title: "Error", description: "Could not start Google login. Please try again.", variant: "destructive" });
+        return;
+      }
+      const { url } = await res.json();
+      window.location.href = url;
+    } catch {
+      toast({ title: "Error", description: "Could not start Google login. Please try again.", variant: "destructive" });
+    } finally {
+      setIsConnecting(false);
+    }
   }
 
   function handleDisconnect() {
@@ -124,11 +147,12 @@ export default function TeamSettings() {
               <Button
                 size="sm"
                 onClick={handleConnect}
+                disabled={isConnecting}
                 className="gap-2"
                 data-testid="button-connect-google"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                Connect Google account
+                {isConnecting ? "Opening Google…" : "Connect Google account"}
               </Button>
             )}
           </div>
