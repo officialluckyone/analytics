@@ -69,12 +69,22 @@ export interface DateRange {
   label: string;
 }
 
+export interface ConversionByEvent {
+  /** Raw GA4 event name (e.g. "generate_lead") */
+  eventName: string;
+  /** Human-readable label (e.g. "Lead Generated") */
+  label: string;
+  count: number;
+}
+
 export interface GA4Data {
   sessions: number;
   activeUsers: number;
   conversions: number;
   /** Conversion rate as percentage (0–100) */
   conversionRate: number;
+  /** Breakdown of key events by type, sorted descending by count */
+  conversionsByEvent: ConversionByEvent[];
   period: DateRange;
   cached?: boolean;
 }

@@ -535,6 +535,22 @@ components:
         - endDate
         - label
 
+    ConversionByEvent:
+      type: object
+      properties:
+        eventName:
+          type: string
+          description: Raw GA4 event name (e.g. "generate_lead")
+        label:
+          type: string
+          description: Human-readable label (e.g. "Lead Generated")
+        count:
+          type: integer
+      required:
+        - eventName
+        - label
+        - count
+
     GA4Data:
       type: object
       properties:
@@ -547,6 +563,11 @@ components:
         conversionRate:
           type: number
           description: Conversion rate as percentage (0–100)
+        conversionsByEvent:
+          type: array
+          description: Breakdown of key events by type, sorted descending by count
+          items:
+            $ref: "#/components/schemas/ConversionByEvent"
         period:
           $ref: "#/components/schemas/DateRange"
         cached:
@@ -556,6 +577,7 @@ components:
         - activeUsers
         - conversions
         - conversionRate
+        - conversionsByEvent
         - period
 
     GoogleAdsData:

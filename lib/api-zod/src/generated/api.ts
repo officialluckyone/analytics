@@ -167,6 +167,19 @@ export const GetClientAnalyticsResponse = zod.object({
   conversionRate: zod
     .number()
     .describe("Conversion rate as percentage (0–100)"),
+  conversionsByEvent: zod
+    .array(
+      zod.object({
+        eventName: zod
+          .string()
+          .describe('Raw GA4 event name (e.g. \"generate_lead\")'),
+        label: zod
+          .string()
+          .describe('Human-readable label (e.g. \"Lead Generated\")'),
+        count: zod.number(),
+      }),
+    )
+    .describe("Breakdown of key events by type, sorted descending by count"),
   period: zod.object({
     startDate: zod.coerce.date(),
     endDate: zod.coerce.date(),
@@ -390,6 +403,21 @@ export const GetClientSummaryResponse = zod.object({
       conversionRate: zod
         .number()
         .describe("Conversion rate as percentage (0–100)"),
+      conversionsByEvent: zod
+        .array(
+          zod.object({
+            eventName: zod
+              .string()
+              .describe('Raw GA4 event name (e.g. \"generate_lead\")'),
+            label: zod
+              .string()
+              .describe('Human-readable label (e.g. \"Lead Generated\")'),
+            count: zod.number(),
+          }),
+        )
+        .describe(
+          "Breakdown of key events by type, sorted descending by count",
+        ),
       period: zod.object({
         startDate: zod.coerce.date(),
         endDate: zod.coerce.date(),

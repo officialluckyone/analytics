@@ -3,7 +3,6 @@
  *
  * All endpoints:
  *  - Require Clerk auth (requireAuth middleware)
- *  - Require the requesting user to have connected Google OAuth (for GA4/Ads/Sheets)
  *  - Accept ?period=weekly&date=YYYY-MM-DD  OR  ?period=monthly&month=YYYY-MM
  *  - Accept ?refresh=true to bypass the 15-minute in-memory cache
  *  - Return a structured { error, platform, message } on platform failure
@@ -21,21 +20,28 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { clientsTable, clientCredentialsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import type { OAuth2Client } from "google-auth-library";
 import { requireAuth } from "../middlewares/requireAuth";
 import type { AuthenticatedRequest } from "../middlewares/requireAuth";
 import { getAuthenticatedOAuth2Client } from "./auth";
 import { parsePeriod } from "../lib/dateRange";
 import { analyticsCache, cacheKey } from "../lib/cache";
-import { fetchGA4Data } from "../integrations/ga4";
-import { fetchGoogleAdsData } from "../integrations/googleAds";
-import { fetchMetaAdsData } from "../integrations/metaAds";
-import { fetchSheetsData } from "../integrations/sheets";
+import { fetchGA4Data, type GA4Data } from "../integrations/ga4";
+import { fetchGoogleAdsData, type GoogleAdsData } from "../integrations/googleAds";
+import { fetchMetaAdsData, type MetaAdsData } from "../integrations/metaAds";
+import { fetchSheetsData, type SheetsData } from "../integrations/sheets";
 
 const router = Router({ mergeParams: true });
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
-function platformError(platform: string, err: unknown) {
+interface PlatformErrorPayload {
+  error: true;
+  platform: string;
+  message: string;
+}
+
+function platformError(platform: string, err: unknown): PlatformErrorPayload {
   const message = err instanceof Error ? err.message : String(err);
   return { error: true, platform, message };
 }
@@ -73,6 +79,25 @@ function shouldRefresh(query: Record<string, string | string[] | undefined>): bo
   return query.refresh === "true";
 }
 
+/** Try to get an authenticated OAuth2 client. Returns the client or a structured error. */
+async function tryGetAuth(
+  userId: string,
+): Promise<{ auth: OAuth2Client } | { authError: PlatformErrorPayload }> {
+  try {
+    const auth = await getAuthenticatedOAuth2Client(userId);
+    return { auth };
+  } catch (err) {
+    return {
+      authError: platformError(
+        "google-oauth",
+        err instanceof Error
+          ? `Google account not connected: ${err.message}. Authenticate via /api/auth/google.`
+          : "Google account not connected. Authenticate via /api/auth/google.",
+      ),
+    };
+  }
+}
+
 // ─── GET /analytics ──────────────────────────────────────────────────────────
 
 router.get("/analytics", requireAuth, async (req, res): Promise<void> => {
@@ -86,25 +111,26 @@ router.get("/analytics", requireAuth, async (req, res): Promise<void> => {
   const key = cacheKey("analytics", clientId, period.startDate, period.endDate);
   if (!shouldRefresh(req.query as Record<string, string>)) {
     const cached = analyticsCache.get(key);
-    if (cached) { res.json({ ...cached, cached: true }); return; }
+    if (cached) { res.json(cached); return; }
   }
 
   const { client, credentials } = await getClientWithCreds(clientId);
   if (!client) { res.status(404).json({ error: "Client not found" }); return; }
 
   if (!credentials?.ga4PropertyId) {
-    res.status(422).json({
-      error: true,
-      platform: "ga4",
-      message: "GA4 property ID not configured for this client. Set ga4PropertyId in credentials.",
-    });
+    res.status(422).json(platformError("ga4", "GA4 property ID not configured for this client. Set ga4PropertyId in credentials."));
     return;
   }
 
   const userId = (req as AuthenticatedRequest).userId;
+  const authResult = await tryGetAuth(userId);
+  if ("authError" in authResult) {
+    res.status(502).json(authResult.authError);
+    return;
+  }
+
   try {
-    const auth = await getAuthenticatedOAuth2Client(userId);
-    const data = await fetchGA4Data(auth, credentials.ga4PropertyId, period);
+    const data = await fetchGA4Data(authResult.auth, credentials.ga4PropertyId, period);
     analyticsCache.set(key, data);
     res.json(data);
   } catch (err) {
@@ -125,25 +151,26 @@ router.get("/google-ads", requireAuth, async (req, res): Promise<void> => {
   const key = cacheKey("google-ads", clientId, period.startDate, period.endDate);
   if (!shouldRefresh(req.query as Record<string, string>)) {
     const cached = analyticsCache.get(key);
-    if (cached) { res.json({ ...cached, cached: true }); return; }
+    if (cached) { res.json(cached); return; }
   }
 
   const { client, credentials } = await getClientWithCreds(clientId);
   if (!client) { res.status(404).json({ error: "Client not found" }); return; }
 
   if (!credentials?.googleAdsCustomerId) {
-    res.status(422).json({
-      error: true,
-      platform: "google-ads",
-      message: "Google Ads customer ID not configured for this client.",
-    });
+    res.status(422).json(platformError("google-ads", "Google Ads customer ID not configured for this client."));
     return;
   }
 
   const userId = (req as AuthenticatedRequest).userId;
+  const authResult = await tryGetAuth(userId);
+  if ("authError" in authResult) {
+    res.status(502).json(authResult.authError);
+    return;
+  }
+
   try {
-    const auth = await getAuthenticatedOAuth2Client(userId);
-    const data = await fetchGoogleAdsData(auth, credentials.googleAdsCustomerId, period);
+    const data = await fetchGoogleAdsData(authResult.auth, credentials.googleAdsCustomerId, period);
     analyticsCache.set(key, data);
     res.json(data);
   } catch (err) {
@@ -164,20 +191,20 @@ router.get("/meta-ads", requireAuth, async (req, res): Promise<void> => {
   const key = cacheKey("meta-ads", clientId, period.startDate, period.endDate);
   if (!shouldRefresh(req.query as Record<string, string>)) {
     const cached = analyticsCache.get(key);
-    if (cached) { res.json({ ...cached, cached: true }); return; }
+    if (cached) { res.json(cached); return; }
   }
 
   const { client, credentials } = await getClientWithCreds(clientId);
   if (!client) { res.status(404).json({ error: "Client not found" }); return; }
 
   if (!credentials?.metaAccessToken || !credentials?.metaAdsAccountId) {
-    res.status(422).json({
-      error: true,
-      platform: "meta-ads",
-      message:
+    res.status(422).json(
+      platformError(
+        "meta-ads",
         "Meta Ads access token or account ID not configured. " +
-        "See integration docs: PUT /api/clients/:id credentials.metaAccessToken + credentials.metaAdsAccountId",
-    });
+          "See integration docs: PUT /api/clients/:id credentials.metaAccessToken + credentials.metaAdsAccountId",
+      ),
+    );
     return;
   }
 
@@ -207,25 +234,26 @@ router.get("/webforms", requireAuth, async (req, res): Promise<void> => {
   const key = cacheKey("webforms", clientId, period.startDate, period.endDate);
   if (!shouldRefresh(req.query as Record<string, string>)) {
     const cached = analyticsCache.get(key);
-    if (cached) { res.json({ ...cached, cached: true }); return; }
+    if (cached) { res.json(cached); return; }
   }
 
   const { client, credentials } = await getClientWithCreds(clientId);
   if (!client) { res.status(404).json({ error: "Client not found" }); return; }
 
   if (!credentials?.googleSheetId) {
-    res.status(422).json({
-      error: true,
-      platform: "sheets",
-      message: "Google Sheet ID not configured for this client.",
-    });
+    res.status(422).json(platformError("sheets", "Google Sheet ID not configured for this client."));
     return;
   }
 
   const userId = (req as AuthenticatedRequest).userId;
+  const authResult = await tryGetAuth(userId);
+  if ("authError" in authResult) {
+    res.status(502).json(authResult.authError);
+    return;
+  }
+
   try {
-    const auth = await getAuthenticatedOAuth2Client(userId);
-    const data = await fetchSheetsData(auth, credentials.googleSheetId, period);
+    const data = await fetchSheetsData(authResult.auth, credentials.googleSheetId, period);
     analyticsCache.set(key, data);
     res.json(data);
   } catch (err) {
@@ -234,6 +262,12 @@ router.get("/webforms", requireAuth, async (req, res): Promise<void> => {
 });
 
 // ─── GET /summary ─────────────────────────────────────────────────────────────
+//
+// Calls all four platforms in parallel via Promise.allSettled.
+// Missing Google OAuth is treated as a per-platform structured error for
+// GA4 / Google Ads / Sheets — it NEVER returns a top-level 401 or crashes
+// the whole response. Meta Ads uses its own token, so it is always attempted
+// independently regardless of Google OAuth status.
 
 router.get("/summary", requireAuth, async (req, res): Promise<void> => {
   const clientId = parseClientId(req.params.id as string);
@@ -246,7 +280,7 @@ router.get("/summary", requireAuth, async (req, res): Promise<void> => {
   const key = cacheKey("summary", clientId, period.startDate, period.endDate);
   if (!shouldRefresh(req.query as Record<string, string>)) {
     const cached = analyticsCache.get(key);
-    if (cached) { res.json({ ...cached, cached: true }); return; }
+    if (cached) { res.json(cached); return; }
   }
 
   const { client, credentials } = await getClientWithCreds(clientId);
@@ -254,45 +288,54 @@ router.get("/summary", requireAuth, async (req, res): Promise<void> => {
 
   const userId = (req as AuthenticatedRequest).userId;
 
-  // Fetch all four platforms in parallel — individual failures are captured, not thrown
-  let auth: Awaited<ReturnType<typeof getAuthenticatedOAuth2Client>> | null = null;
-  try {
-    auth = await getAuthenticatedOAuth2Client(userId);
-  } catch (err) {
-    res.status(401).json({
-      error: true,
-      platform: "google-oauth",
-      message: "Google account not connected. Please authenticate via /api/auth/google.",
-    });
-    return;
-  }
+  // Attempt to get Google OAuth. Failure is captured as a typed error payload —
+  // it propagates to the three Google-backed platforms but never blocks the summary.
+  const authResult = await tryGetAuth(userId);
+  const googleOAuthError: PlatformErrorPayload | null =
+    "authError" in authResult ? authResult.authError : null;
+  const auth = "auth" in authResult ? authResult.auth : null;
 
-  const [ga4Result, googleAdsResult, metaAdsResult, sheetsResult] =
-    await Promise.allSettled([
-      credentials?.ga4PropertyId
-        ? fetchGA4Data(auth, credentials.ga4PropertyId, period)
-        : Promise.reject(new Error("GA4 property ID not configured")),
+  // Build per-platform promises. Missing config / missing OAuth → rejected promise.
+  // Actual API calls can also reject with errors. All rejections are caught by
+  // Promise.allSettled and converted to inline PlatformErrorPayload objects below.
+  const ga4Promise: Promise<GA4Data> = googleOAuthError
+    ? Promise.reject(new Error(googleOAuthError.message))
+    : !credentials?.ga4PropertyId
+      ? Promise.reject(new Error("GA4 property ID not configured"))
+      : fetchGA4Data(auth!, credentials.ga4PropertyId, period);
 
-      credentials?.googleAdsCustomerId
-        ? fetchGoogleAdsData(auth, credentials.googleAdsCustomerId, period)
-        : Promise.reject(new Error("Google Ads customer ID not configured")),
+  const googleAdsPromise: Promise<GoogleAdsData> = googleOAuthError
+    ? Promise.reject(new Error(googleOAuthError.message))
+    : !credentials?.googleAdsCustomerId
+      ? Promise.reject(new Error("Google Ads customer ID not configured"))
+      : fetchGoogleAdsData(auth!, credentials.googleAdsCustomerId, period);
 
-      credentials?.metaAccessToken && credentials?.metaAdsAccountId
-        ? fetchMetaAdsData(credentials.metaAccessToken, credentials.metaAdsAccountId, period)
-        : Promise.reject(new Error("Meta Ads token or account ID not configured")),
+  // Meta Ads never uses Google OAuth — always attempted independently
+  const metaAdsPromise: Promise<MetaAdsData> =
+    !credentials?.metaAccessToken || !credentials?.metaAdsAccountId
+      ? Promise.reject(new Error("Meta Ads token or account ID not configured"))
+      : fetchMetaAdsData(credentials.metaAccessToken, credentials.metaAdsAccountId, period);
 
-      credentials?.googleSheetId
-        ? fetchSheetsData(auth, credentials.googleSheetId, period)
-        : Promise.reject(new Error("Google Sheet ID not configured")),
-    ]);
+  const sheetsPromise: Promise<SheetsData> = googleOAuthError
+    ? Promise.reject(new Error(googleOAuthError.message))
+    : !credentials?.googleSheetId
+      ? Promise.reject(new Error("Google Sheet ID not configured"))
+      : fetchSheetsData(auth!, credentials.googleSheetId, period);
 
-  // Extract values (null on failure)
+  const [ga4Result, googleAdsResult, metaAdsResult, sheetsResult] = await Promise.allSettled([
+    ga4Promise,
+    googleAdsPromise,
+    metaAdsPromise,
+    sheetsPromise,
+  ]);
+
+  // Extract fulfilled values or produce structured per-platform errors
   const ga4 = ga4Result.status === "fulfilled" ? ga4Result.value : null;
   const googleAds = googleAdsResult.status === "fulfilled" ? googleAdsResult.value : null;
   const metaAds = metaAdsResult.status === "fulfilled" ? metaAdsResult.value : null;
   const sheets = sheetsResult.status === "fulfilled" ? sheetsResult.value : null;
 
-  // Aggregate summary metrics
+  // Aggregate summary metrics (use 0 for any missing platform)
   const totalTraffic = ga4?.sessions ?? 0;
   const ga4Conversions = ga4?.conversions ?? 0;
   const webformLeads = sheets?.total ?? 0;
@@ -306,13 +349,11 @@ router.get("/summary", requireAuth, async (req, res): Promise<void> => {
   const summary = {
     period,
     client: { id: client.id, name: client.name },
-    // Key metrics
     totalTraffic,
     totalConversions,
     conversionRate: parseFloat(conversionRate.toFixed(2)),
     totalAdSpend: parseFloat(totalAdSpend.toFixed(2)),
     costPerLead: parseFloat(costPerLead.toFixed(2)),
-    // Platform breakdowns
     ga4: ga4 ?? platformError("ga4", (ga4Result as PromiseRejectedResult).reason),
     googleAds: googleAds ?? platformError("google-ads", (googleAdsResult as PromiseRejectedResult).reason),
     metaAds: metaAds ?? platformError("meta-ads", (metaAdsResult as PromiseRejectedResult).reason),

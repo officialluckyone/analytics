@@ -1,5 +1,5 @@
 /**
- * Simple in-memory LRU-style cache with per-entry TTL.
+ * Simple in-memory cache with per-entry TTL.
  * Used to avoid hammering platform rate limits — 15-minute default TTL.
  * Pass ?refresh=true on any analytics endpoint to bypass the cache.
  */
@@ -9,7 +9,7 @@ interface CacheEntry<T> {
   expiresAt: number;
 }
 
-class TtlCache<T> {
+export class TtlCache<T> {
   private store = new Map<string, CacheEntry<T>>();
   private readonly ttlMs: number;
 
@@ -44,9 +44,8 @@ class TtlCache<T> {
   }
 }
 
-// Shared cache instance — one cache for all analytics data
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const analyticsCache = new TtlCache<any>(15);
+/** Shared cache for all analytics payloads. Typed as unknown; callers narrow at use. */
+export const analyticsCache = new TtlCache<unknown>(15);
 
 export function cacheKey(...parts: (string | number)[]): string {
   return parts.join(":");
