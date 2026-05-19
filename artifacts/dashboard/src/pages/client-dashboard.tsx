@@ -28,7 +28,6 @@ import {
 import {
   BarChart,
   Bar,
-  LabelList,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -51,6 +50,8 @@ import {
   LEGEND_STYLE,
   CHART_COLORS as COLORS,
   CHANNEL_COLORS,
+  RoundedTopBar,
+  BarLabel,
 } from "@/lib/chart-utils";
 
 function isPlatformError(d: unknown): d is PlatformError {
@@ -244,15 +245,17 @@ export default function ClientDashboard() {
     channelConvData.reduce((s, row) => s + (Number(row[ch]) || 0), 0) > 0
   );
 
-  const channelTrafficDataWithTotal = channelTrafficData.map((row) => ({
-    ...row,
-    __total: visibleTrafficChannels.reduce((s, ch) => s + (Number(row[ch]) || 0), 0),
-  }));
+  const channelTrafficDataWithTotal = channelTrafficData.map((row) => {
+    const __total = visibleTrafficChannels.reduce((s, ch) => s + (Number(row[ch]) || 0), 0);
+    const __topChannel = [...visibleTrafficChannels].reverse().find((ch) => (Number(row[ch]) || 0) > 0) ?? visibleTrafficChannels[visibleTrafficChannels.length - 1];
+    return { ...row, __total, __topChannel };
+  });
 
-  const channelConvDataWithTotal = channelConvData.map((row) => ({
-    ...row,
-    __total: visibleConvChannels.reduce((s, ch) => s + (Number(row[ch]) || 0), 0),
-  }));
+  const channelConvDataWithTotal = channelConvData.map((row) => {
+    const __total = visibleConvChannels.reduce((s, ch) => s + (Number(row[ch]) || 0), 0);
+    const __topChannel = [...visibleConvChannels].reverse().find((ch) => (Number(row[ch]) || 0) > 0) ?? visibleConvChannels[visibleConvChannels.length - 1];
+    return { ...row, __total, __topChannel };
+  });
 
   const webformsCallsData = chartData.map(({ label }, i) => {
     const ga4 = chartGA4[i];
@@ -370,13 +373,18 @@ export default function ClientDashboard() {
                 const bars: { key: "googleSpend" | "metaSpend"; name: string; color: string }[] = [];
                 if (totalGoogle > 0) bars.push({ key: "googleSpend", name: "Google Ads", color: COLORS.googleAds });
                 if (totalMeta > 0) bars.push({ key: "metaSpend", name: "Meta Ads", color: COLORS.metaAds });
+                const adSpendData = chartData.map((row) => {
+                  const __total = bars.reduce((s, b) => s + (row[b.key] ?? 0), 0);
+                  const __topChannel = [...bars].reverse().find((b) => (row[b.key] ?? 0) > 0)?.key ?? bars[bars.length - 1]?.key;
+                  return { ...row, __total, __topChannel };
+                });
                 return (
                   <ChartCard title={`Ad Spend by Platform (${currencySymbol(currency).trim()}) — ${modeLabel}`} loading={allLoading}>
                     <ResponsiveContainer width="100%" height={300}>
-                      <BarChart data={chartData} margin={{ top: 16, right: 8, left: -10, bottom: 16 }}>
+                      <BarChart data={adSpendData} margin={{ top: 16, right: 8, left: -10, bottom: 16 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
                         <XAxis dataKey="label" tick={RotatedTick} interval={0} axisLine={false} tickLine={false} />
-                        <YAxis tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} domain={[0, niceMax(chartData.map((d) => (d.googleSpend ?? 0) + (d.metaSpend ?? 0)))]} />
+                        <YAxis tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} domain={[0, niceMax(adSpendData.map((d) => d.__total))]} />
                         <Tooltip content={(props) => <TooltipCard {...(props as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmt$(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
                         <Legend wrapperStyle={LEGEND_STYLE} />
                         {bars.map((b, i) => (
@@ -386,8 +394,10 @@ export default function ClientDashboard() {
                             name={b.name}
                             fill={b.color}
                             stackId="spend"
-                            radius={i === bars.length - 1 ? [6, 6, 0, 0] : [0, 0, 0, 0]}
-                          />
+                            shape={RoundedTopBar}
+                          >
+                            {i === bars.length - 1 && BarLabel({ dataKey: "__total", formatter: fmt$ })}
+                          </Bar>
                         ))}
                       </BarChart>
                     </ResponsiveContainer>
@@ -401,13 +411,17 @@ export default function ClientDashboard() {
                 const bars: { key: "webformConversions" | "phoneCalls"; name: string; color: string }[] = [];
                 if (totalWf > 0) bars.push({ key: "webformConversions", name: "Webform Submissions", color: COLORS.webforms });
                 if (totalPh > 0) bars.push({ key: "phoneCalls", name: "Phone Calls", color: COLORS.phone });
+                const wfData = webformsCallsData.map((row) => ({
+                  ...row,
+                  __topChannel: [...bars].reverse().find((b) => (row[b.key] ?? 0) > 0)?.key ?? bars[bars.length - 1]?.key,
+                }));
                 return (
                   <ChartCard title="Webforms & Phone Calls" subtitle={modeLabel} loading={allLoading}>
                     <ResponsiveContainer width="100%" height={300}>
-                      <BarChart data={webformsCallsData} margin={{ top: 16, right: 8, left: -16, bottom: 16 }}>
+                      <BarChart data={wfData} margin={{ top: 16, right: 8, left: -16, bottom: 16 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
                         <XAxis dataKey="label" tick={RotatedTick} interval={0} axisLine={false} tickLine={false} />
-                        <YAxis tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} domain={[0, niceMax(webformsCallsData.map((d) => d.__total))]} />
+                        <YAxis tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} domain={[0, niceMax(wfData.map((d) => d.__total))]} />
                         <Tooltip content={(props) => <TooltipCard {...(props as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
                         <Legend wrapperStyle={LEGEND_STYLE} />
                         {bars.map((b, i) => (
@@ -417,8 +431,10 @@ export default function ClientDashboard() {
                             name={b.name}
                             fill={b.color}
                             stackId="wf"
-                            radius={i === bars.length - 1 ? [6, 6, 0, 0] : [0, 0, 0, 0]}
-                          />
+                            shape={RoundedTopBar}
+                          >
+                            {i === bars.length - 1 && BarLabel({ dataKey: "__total", formatter: fmtNum })}
+                          </Bar>
                         ))}
                       </BarChart>
                     </ResponsiveContainer>
@@ -472,8 +488,10 @@ export default function ClientDashboard() {
                             name={ch}
                             fill={CHANNEL_COLORS[idx % CHANNEL_COLORS.length]}
                             stackId="ch"
-                            radius={idx === visibleTrafficChannels.length - 1 ? [6, 6, 0, 0] : [0, 0, 0, 0]}
-                          />
+                            shape={RoundedTopBar}
+                          >
+                            {idx === visibleTrafficChannels.length - 1 && BarLabel({ dataKey: "__total", formatter: fmtNum })}
+                          </Bar>
                         ))}
                       </BarChart>
                     </ResponsiveContainer>
@@ -496,8 +514,10 @@ export default function ClientDashboard() {
                             name={ch}
                             fill={CHANNEL_COLORS[idx % CHANNEL_COLORS.length]}
                             stackId="ch"
-                            radius={idx === visibleConvChannels.length - 1 ? [6, 6, 0, 0] : [0, 0, 0, 0]}
-                          />
+                            shape={RoundedTopBar}
+                          >
+                            {idx === visibleConvChannels.length - 1 && BarLabel({ dataKey: "__total", formatter: fmtNum })}
+                          </Bar>
                         ))}
                       </BarChart>
                     </ResponsiveContainer>

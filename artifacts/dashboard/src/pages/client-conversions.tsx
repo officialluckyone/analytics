@@ -33,6 +33,7 @@ import {
   LEGEND_STYLE,
   CHANNEL_COLORS,
   CHART_COLORS,
+  BarLabel,
 } from "@/lib/chart-utils";
 
 function isPlatformError(d: unknown): d is PlatformError {
@@ -289,9 +290,15 @@ export default function ClientConversions() {
                     <YAxis tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} domain={[0, niceMax(trendData.flatMap((d) => [d.conversions, d.webforms, d.phoneCalls]))]} />
                     <Tooltip content={(p) => <TooltipCard {...(p as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
                     <Legend wrapperStyle={LEGEND_STYLE} />
-                    {totalConv > 0 && <Bar dataKey="conversions" name="GA4 Conversions" fill={CHART_COLORS.sessions} radius={[6, 6, 0, 0]} />}
-                    {totalWf > 0 && <Bar dataKey="webforms" name="Webforms" fill={CHART_COLORS.webforms} radius={[6, 6, 0, 0]} />}
-                    {totalPh > 0 && <Bar dataKey="phoneCalls" name="Phone Calls" fill={CHART_COLORS.phone} radius={[6, 6, 0, 0]} />}
+                    {totalConv > 0 && <Bar dataKey="conversions" name="GA4 Conversions" fill={CHART_COLORS.sessions} radius={[6, 6, 0, 0]}>
+                      {BarLabel({ dataKey: "conversions", formatter: fmtNum })}
+                    </Bar>}
+                    {totalWf > 0 && <Bar dataKey="webforms" name="Webforms" fill={CHART_COLORS.webforms} radius={[6, 6, 0, 0]}>
+                      {BarLabel({ dataKey: "webforms", formatter: fmtNum })}
+                    </Bar>}
+                    {totalPh > 0 && <Bar dataKey="phoneCalls" name="Phone Calls" fill={CHART_COLORS.phone} radius={[6, 6, 0, 0]}>
+                      {BarLabel({ dataKey: "phoneCalls", formatter: fmtNum })}
+                    </Bar>}
                   </BarChart>
                 </ResponsiveContainer>
               </ChartCard>

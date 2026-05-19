@@ -1,7 +1,7 @@
 import { addWeeks, addMonths, startOfWeek, startOfMonth, format } from "date-fns";
-import type { ReactNode } from "react";
+import type { ReactNode, JSX } from "react";
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid,
+  BarChart, Bar, LabelList, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer,
 } from "recharts";
 import { cn } from "@/lib/utils";
@@ -76,6 +76,71 @@ export function RotatedTick({ x = 0, y = 0, payload }: { x?: number; y?: number;
 
 /** Shared bar-radius for consistency across every chart. */
 export const BAR_RADIUS: [number, number, number, number] = [6, 6, 0, 0];
+
+/** Props Recharts passes to a custom `<Bar shape>` render function. */
+interface BarShapeProps {
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  fill?: string;
+  dataKey?: string;
+  payload?: Record<string, unknown>;
+}
+
+/**
+ * Custom bar shape for stacked charts.  Applies rounded top corners only to
+ * whichever segment is the topmost non-zero value in the stack (identified by
+ * `payload.__topChannel === dataKey`). All other segments render as plain
+ * rectangles so the visual radius always appears at the actual top of the bar.
+ *
+ * The parameter is `unknown` because `ActiveShape<BarProps, SVGPathElement>`
+ * includes `(props: unknown) => JSX.Element` as a union member — the only
+ * member that lets `shape={RoundedTopBar}` compile cast-free at call sites.
+ * The single internal cast targets the named `BarShapeProps` interface above.
+ */
+export function RoundedTopBar(props: unknown): JSX.Element {
+  const p = props as BarShapeProps;
+  const x = p.x ?? 0;
+  const y = p.y ?? 0;
+  const width = p.width ?? 0;
+  const height = p.height ?? 0;
+
+  if (width <= 0 || height <= 0) return <g />;
+
+  const isTop = p.dataKey !== undefined && p.payload?.__topChannel === p.dataKey;
+  const r = isTop ? Math.min(6, width / 2, height) : 0;
+  const d = r > 0
+    ? `M${x + r},${y} H${x + width - r} Q${x + width},${y} ${x + width},${y + r} V${y + height} H${x} V${y + r} Q${x},${y} ${x + r},${y} Z`
+    : `M${x},${y} H${x + width} V${y + height} H${x} Z`;
+  return <path d={d} fill={p.fill} />;
+}
+
+/**
+ * Reusable label helper for vertical bar charts. Call as a **function** (not
+ * JSX) inside a `<Bar>` so Recharts' `findAllByType` sees a `LabelList`
+ * element rather than a `BarLabel` element:
+ *
+ *   `<Bar>{BarLabel({ dataKey: "sessions", formatter: fmtNum })}</Bar>`
+ *
+ * Zero values are suppressed so empty bars stay uncluttered.
+ */
+export function BarLabel({
+  dataKey,
+  formatter,
+}: {
+  dataKey: string;
+  formatter?: (v: number) => string;
+}) {
+  return (
+    <LabelList
+      dataKey={dataKey}
+      position="top"
+      style={{ fontSize: 10, fill: "hsl(215,16%,47%)" }}
+      formatter={(v: number) => v === 0 ? "" : (formatter ? formatter(v) : v.toLocaleString())}
+    />
+  );
+}
 
 /** Legend style: small font + ≥10px gap below the date labels. */
 export const LEGEND_STYLE = { fontSize: 10, paddingTop: 12, lineHeight: "14px" } as const;
@@ -260,7 +325,9 @@ export function TrendBarChart<T extends Record<string, unknown>>({
           )}
           cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }}
         />
-        <Bar dataKey={dataKey} name={name} fill={color} radius={BAR_RADIUS} />
+        <Bar dataKey={dataKey} name={name} fill={color} radius={BAR_RADIUS}>
+          {BarLabel({ dataKey, formatter: valueFormatter })}
+        </Bar>
       </BarChart>
     </ResponsiveContainer>
   );

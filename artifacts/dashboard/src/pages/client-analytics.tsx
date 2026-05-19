@@ -30,6 +30,7 @@ import {
   LEGEND_STYLE,
   CHART_COLORS,
   CHANNEL_COLORS,
+  BarLabel,
 } from "@/lib/chart-utils";
 
 function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
@@ -258,8 +259,12 @@ export default function ClientAnalyticsPage() {
                     <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} />
                     <Tooltip content={(p) => <TooltipCard {...(p as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
                     <Legend wrapperStyle={LEGEND_STYLE} />
-                    <Bar yAxisId="left" dataKey="sessions" name="Sessions" fill={CHART_COLORS.sessions} radius={[6, 6, 0, 0]} />
-                    <Bar yAxisId="right" dataKey="keyEvents" name="Conversions" fill={CHART_COLORS.conversions} radius={[6, 6, 0, 0]} />
+                    <Bar yAxisId="left" dataKey="sessions" name="Sessions" fill={CHART_COLORS.sessions} radius={[6, 6, 0, 0]}>
+                      {BarLabel({ dataKey: "sessions", formatter: fmtNum })}
+                    </Bar>
+                    <Bar yAxisId="right" dataKey="keyEvents" name="Conversions" fill={CHART_COLORS.conversions} radius={[6, 6, 0, 0]}>
+                      {BarLabel({ dataKey: "keyEvents", formatter: fmtNum })}
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </ChartCard>
