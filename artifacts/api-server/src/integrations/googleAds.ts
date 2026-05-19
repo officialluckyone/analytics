@@ -51,8 +51,8 @@ export interface GoogleAdsData {
   conversions: number;
   conversionRate: number; // 0–100 percent
   costPerConversion: number;
-  campaignCount: number;      // total campaigns with data
-  campaigns: GoogleAdsCampaign[]; // per-campaign breakdown array
+  campaigns: number;           // total campaign count (backward compat)
+  campaignList: GoogleAdsCampaign[]; // per-campaign breakdown array
   dailySeries: GoogleAdsDailyRow[];
   period: DateRange;
 }
@@ -267,8 +267,8 @@ export async function fetchGoogleAdsData(
     conversions: parseFloat(totalConversions.toFixed(2)),
     conversionRate: parseFloat(conversionRate.toFixed(4)),
     costPerConversion: parseFloat(costPerConversion.toFixed(2)),
-    campaignCount: campaignList.length,
-    campaigns: campaignList,
+    campaigns: campaignList.length,
+    campaignList,
     dailySeries,
     period,
   };

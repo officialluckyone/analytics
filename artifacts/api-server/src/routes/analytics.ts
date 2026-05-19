@@ -371,16 +371,6 @@ router.get("/summary", requireAuth, async (req, res): Promise<void> => {
 
 // ─── Raw Data Endpoints ───────────────────────────────────────────────────────
 
-// Shared helper for raw endpoints (no caching — raw data is large & less frequently accessed)
-async function requireGoogleAuth(req: Parameters<typeof tryGetAuth>[0], res: { status: (n: number) => { json: (b: unknown) => void } }): Promise<OAuth2Client | null> {
-  const authResult = await tryGetAuth(req as string);
-  if ("authError" in authResult) {
-    res.status(502).json(authResult.authError);
-    return null;
-  }
-  return authResult.auth;
-}
-
 router.get("/raw/ga4-traffic", requireAuth, async (req, res): Promise<void> => {
   const clientId = parseClientId(req.params.id as string);
   if (!clientId) { res.status(400).json({ error: "Invalid client ID" }); return; }
