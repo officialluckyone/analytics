@@ -11,6 +11,7 @@ import { requireAuth } from "../middlewares/requireAuth";
 import type { AuthenticatedRequest } from "../middlewares/requireAuth";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { logger } from "../lib/logger";
+import { analyticsCache } from "../lib/cache";
 
 const router = Router();
 
@@ -178,11 +179,26 @@ router.put("/:id", requireAuth, async (req, res): Promise<void> => {
       .where(eq(clientCredentialsTable.clientId, id))
       .limit(1);
 
+    // Bust any cached analytics payloads for this client so the new settings
+    // (allowed countries, self-referral domains, conversion event map, etc.)
+    // take effect on the next fetch instead of waiting for the 15-min TTL.
+    invalidateClientAnalyticsCache(id);
+
     res.json({ ...updated, credentials: credentials ?? null });
   } catch (_err) {
     res.status(500).json({ error: "Failed to update client" });
   }
 });
+
+/**
+ * Cache keys follow the shape `<scope>:<clientId>:...` (see analyticsCache
+ * usage in routes/analytics.ts). Match on `:${clientId}:` so we drop every
+ * entry for this client across analytics, summary, webforms, ads, and raw.
+ */
+function invalidateClientAnalyticsCache(clientId: number): void {
+  const needle = `:${clientId}:`;
+  analyticsCache.deleteWhere((key) => key.includes(needle));
+}
 
 router.delete("/:id", requireAuth, async (req, res): Promise<void> => {
   try {

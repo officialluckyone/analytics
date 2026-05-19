@@ -35,6 +35,18 @@ export class TtlCache<T> {
     this.store.delete(key);
   }
 
+  /** Delete all entries whose key matches the predicate. Returns count removed. */
+  deleteWhere(predicate: (key: string) => boolean): number {
+    let removed = 0;
+    for (const key of this.store.keys()) {
+      if (predicate(key)) {
+        this.store.delete(key);
+        removed++;
+      }
+    }
+    return removed;
+  }
+
   /** Remove all expired entries (call periodically if memory is a concern). */
   prune(): void {
     const now = Date.now();

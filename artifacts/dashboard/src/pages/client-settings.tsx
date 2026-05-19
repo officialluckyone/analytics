@@ -436,6 +436,17 @@ export default function ClientSettings() {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getGetClientQueryKey(clientId) });
           queryClient.invalidateQueries({ queryKey: getListClientsQueryKey() });
+          // Settings (allowed countries, self-referral domains, conversion event
+          // map, etc.) change what the analytics endpoints return. Drop every
+          // cached query for this client so the dashboard refetches with the
+          // new filters instead of showing the stale 60s-cached payload.
+          queryClient.invalidateQueries({
+            predicate: (query) => {
+              const key = query.queryKey;
+              if (!Array.isArray(key) || typeof key[0] !== "string") return false;
+              return key[0].startsWith(`/api/clients/${clientId}/`);
+            },
+          });
           toast({ title: "Saved", description: "Client settings have been updated." });
           setLocation(`/clients/${clientId}`);
         },
