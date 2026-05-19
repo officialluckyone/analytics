@@ -115,8 +115,9 @@ export default function ClientGoogleAdsPage() {
     const cpc = clicks > 0 ? spendUsd / clicks : 0;
     const conversionRate = clicks > 0 ? (conversions / clicks) * 100 : null;
     const cpl = conversions > 0 ? spendUsd / conversions : null;
+    const base = latestAds ?? all[all.length - 1];
     return {
-      ...latestAds!, spendUsd, clicks, impressions, conversions,
+      ...base, spendUsd, clicks, impressions, conversions,
       ctr, cpc, conversionRate, cpl,
     } as GoogleAdsDataExtended;
   })();

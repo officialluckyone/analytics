@@ -121,7 +121,8 @@ export default function ClientAnalyticsPage() {
     const bounceRate = haveBounce && sessions > 0
       ? all.reduce((a, g) => a + ((g.bounceRate ?? 0) * (g.sessions ?? 0)), 0) / sessions
       : null;
-    return { ...latestGA4!, sessions, activeUsers, newUsers, conversions, conversionRate, bounceRate } as GA4DataExtended;
+    const base = latestGA4 ?? all[all.length - 1];
+    return { ...base, sessions, activeUsers, newUsers, conversions, conversionRate, bounceRate } as GA4DataExtended;
   })();
 
   const trendData = isCustom

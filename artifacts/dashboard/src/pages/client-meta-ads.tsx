@@ -119,8 +119,9 @@ export default function ClientMetaAdsPage() {
     const ctr = impressions > 0 ? (clicks / impressions) * 100 : 0;
     const cpc = clicks > 0 ? spendUsd / clicks : 0;
     const cpm = impressions > 0 ? (spendUsd / impressions) * 1000 : 0;
+    const base = latestMeta ?? all[all.length - 1];
     return {
-      ...latestMeta!, spendUsd, impressions, reach, clicks, conversions,
+      ...base, spendUsd, impressions, reach, clicks, conversions,
       ctr, cpc, cpm,
     } as MetaAdsDataExtended;
   })();
