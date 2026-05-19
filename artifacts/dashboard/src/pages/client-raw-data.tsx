@@ -128,11 +128,14 @@ function DataTable<T extends Record<string, unknown>>({
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead>
-            <tr className="bg-muted/50 border-b border-border">
-              {columns.map((col) => (
+            <tr className="border-b border-border">
+              {columns.map((col, idx) => (
                 <th
                   key={String(col.key)}
-                  className="text-left px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap cursor-pointer hover:text-foreground select-none"
+                  className={cn(
+                    "text-left px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap cursor-pointer hover:text-foreground select-none bg-muted/50",
+                    idx === 0 && "sticky left-0 z-10 after:content-[''] after:absolute after:top-0 after:right-0 after:h-full after:w-4 after:pointer-events-none after:shadow-[inset_8px_0_8px_-8px_rgba(0,0,0,0.12)]",
+                  )}
                   onClick={() => handleSort(String(col.key))}
                 >
                   {col.label}
@@ -143,12 +146,19 @@ function DataTable<T extends Record<string, unknown>>({
           </thead>
           <tbody>
             {pageRows.map((row, i) => (
-              <tr key={i} className="border-b border-border last:border-0 hover:bg-muted/20">
-                {columns.map((col) => {
+              <tr key={i} className="group border-b border-border last:border-0">
+                {columns.map((col, idx) => {
                   const v = row[col.key];
                   const display = col.fmt ? col.fmt(v) : (v != null ? String(v) : "—");
                   return (
-                    <td key={String(col.key)} className={cn("px-4 py-2 text-foreground whitespace-nowrap", col.numeric && "text-right font-mono")}>
+                    <td
+                      key={String(col.key)}
+                      className={cn(
+                        "px-4 py-2 text-foreground whitespace-nowrap group-hover:bg-muted/20",
+                        col.numeric && "text-right font-mono",
+                        idx === 0 && "sticky left-0 z-10 bg-card group-hover:bg-muted/20 font-medium after:content-[''] after:absolute after:top-0 after:right-0 after:h-full after:w-4 after:pointer-events-none after:shadow-[inset_8px_0_8px_-8px_rgba(0,0,0,0.12)]",
+                      )}
+                    >
                       {display}
                     </td>
                   );

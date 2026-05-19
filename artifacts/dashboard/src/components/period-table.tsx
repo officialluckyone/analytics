@@ -33,6 +33,12 @@ export interface PeriodTableProps {
   onExportCsv?: () => void;
 }
 
+// Shared sticky-column classes. Right edge shadow gives a visual cue when scrolling.
+const STICKY_LEFT_BASE =
+  "sticky left-0 z-10 after:content-[''] after:absolute after:top-0 after:right-0 after:h-full after:w-4 after:pointer-events-none after:shadow-[inset_8px_0_8px_-8px_rgba(0,0,0,0.12)]";
+const STICKY_RIGHT_BASE =
+  "sticky right-0 z-10 before:content-[''] before:absolute before:top-0 before:left-0 before:h-full before:w-4 before:pointer-events-none before:shadow-[inset_-8px_0_8px_-8px_rgba(0,0,0,0.12)]";
+
 export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv }: PeriodTableProps) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
@@ -52,7 +58,7 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
   }
 
   return (
-    <div className="bg-card border border-border rounded-lg overflow-hidden">
+    <div className="bg-card border border-border rounded-xl overflow-hidden shadow-sm">
       {(title || onExportCsv) && (
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">
           {title && <p className="text-sm font-semibold text-foreground">{title}</p>}
@@ -67,14 +73,20 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
       <div className="overflow-x-auto">
         <table className="w-full text-sm min-w-[600px]">
           <thead>
-            <tr className="bg-muted/50 border-b border-border">
-              <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap w-48 sticky left-0 bg-muted/50">
+            <tr className="border-b border-border">
+              <th
+                className={cn(
+                  "text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap w-48",
+                  "bg-muted/60",
+                  STICKY_LEFT_BASE,
+                )}
+              >
                 Metric
               </th>
               {periods.map((p, i) => (
                 <th
                   key={i}
-                  className="text-right px-3 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap min-w-[90px]"
+                  className="text-right px-3 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap min-w-[90px] bg-muted/40"
                 >
                   <div>{p.label}</div>
                   {p.sublabel && (
@@ -84,7 +96,13 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
                   )}
                 </th>
               ))}
-              <th className="text-right px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap min-w-[90px] bg-muted/80">
+              <th
+                className={cn(
+                  "text-right px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap min-w-[90px]",
+                  "bg-muted/70",
+                  STICKY_RIGHT_BASE,
+                )}
+              >
                 Total
               </th>
             </tr>
@@ -96,12 +114,18 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
                 <Fragment key={group.key}>
                   <tr
                     className={cn(
-                      "border-b border-border bg-muted/30",
-                      group.collapsible && "cursor-pointer select-none hover:bg-muted/50 transition-colors"
+                      "group border-b border-border",
+                      group.collapsible && "cursor-pointer select-none transition-colors"
                     )}
                     onClick={group.collapsible ? () => toggleGroup(group.key) : undefined}
                   >
-                    <td className="px-4 py-2 sticky left-0 bg-muted/30">
+                    <td
+                      className={cn(
+                        "px-4 py-2 bg-muted/30",
+                        group.collapsible && "group-hover:bg-muted/50",
+                        STICKY_LEFT_BASE,
+                      )}
+                    >
                       <div className="flex items-center gap-1.5">
                         {group.collapsible && (
                           isCollapsed
@@ -120,15 +144,20 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
                     </td>
                     {group.headerValues
                       ? group.headerValues.map((v, i) => (
-                          <td key={i} className="text-right px-3 py-2 text-xs font-semibold text-foreground whitespace-nowrap">
+                          <td key={i} className="text-right px-3 py-2 text-xs font-semibold text-foreground whitespace-nowrap bg-muted/30">
                             {v ?? "—"}
                           </td>
                         ))
                       : periods.map((_, i) => (
-                          <td key={i} className="px-3 py-2" />
+                          <td key={i} className="px-3 py-2 bg-muted/30" />
                         ))
                     }
-                    <td className="text-right px-4 py-2 text-xs font-semibold text-foreground whitespace-nowrap bg-muted/50">
+                    <td
+                      className={cn(
+                        "text-right px-4 py-2 text-xs font-semibold text-foreground whitespace-nowrap bg-muted/50",
+                        STICKY_RIGHT_BASE,
+                      )}
+                    >
                       {group.headerTotal ?? ""}
                     </td>
                   </tr>
@@ -136,20 +165,23 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
                     group.rows.map((row) => (
                       <tr
                         key={`row-${group.key}-${row.key}`}
-                        className="border-b border-border last:border-0 hover:bg-muted/20 transition-colors"
+                        className="group border-b border-border last:border-0 transition-colors"
                       >
-                        <td className={cn(
-                          "px-4 py-2 text-xs whitespace-nowrap sticky left-0 bg-card",
-                          row.indent ? "pl-8" : "",
-                          row.bold ? "font-semibold text-foreground" : "text-muted-foreground"
-                        )}>
+                        <td
+                          className={cn(
+                            "px-4 py-2 text-xs whitespace-nowrap bg-card group-hover:bg-muted/20",
+                            row.indent ? "pl-8" : "",
+                            row.bold ? "font-semibold text-foreground" : "text-muted-foreground",
+                            STICKY_LEFT_BASE,
+                          )}
+                        >
                           {row.label}
                         </td>
                         {row.values.map((v, i) => (
                           <td
                             key={i}
                             className={cn(
-                              "text-right px-3 py-2 text-xs whitespace-nowrap",
+                              "text-right px-3 py-2 text-xs whitespace-nowrap group-hover:bg-muted/20",
                               row.bold ? "font-semibold text-foreground" : "text-foreground",
                               v === null ? "text-muted-foreground" : ""
                             )}
@@ -157,7 +189,12 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
                             {v !== null && v !== undefined ? v : "—"}
                           </td>
                         ))}
-                        <td className="text-right px-4 py-2 text-xs font-semibold text-foreground whitespace-nowrap bg-muted/20">
+                        <td
+                          className={cn(
+                            "text-right px-4 py-2 text-xs font-semibold text-foreground whitespace-nowrap bg-muted/20 group-hover:bg-muted/40",
+                            STICKY_RIGHT_BASE,
+                          )}
+                        >
                           {row.total !== null && row.total !== undefined ? row.total : "—"}
                         </td>
                       </tr>
