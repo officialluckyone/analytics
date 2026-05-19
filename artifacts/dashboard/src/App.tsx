@@ -122,7 +122,7 @@ function SignUpPage() {
       <SignUp
         routing="path"
         path={`${basePath}/sign-up`}
-        signInUrl={`${basePath}/sign-in`}
+        signInUrl={`${basePath}/admin`}
       />
     </div>
   );
@@ -279,7 +279,6 @@ function Router() {
     <Switch>
       <Route path="/" component={HomeRoute} />
       <Route path="/login" component={SignInPage} />
-      <Route path="/sign-in/*?" component={SignInPage} />
       <Route path="/admin/*?" component={SignInPage} />
       <Route path="/sign-up/*?" component={SignUpPage} />
       <Route path="/portal/*?" component={PortalSignIn} />
