@@ -135,10 +135,14 @@ export function ChartCard({
       "transition-all hover:shadow-md hover:border-border/80",
       className,
     )}>
-      <div className="flex items-start justify-between gap-3 mb-4">
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">{title}</p>
-          {subtitle && <p className="text-[10px] text-muted-foreground/70 mt-0.5">{subtitle}</p>}
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <div className="flex items-center gap-2 min-w-0">
+          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider truncate">{title}</p>
+          {subtitle && (
+            <span className="inline-flex items-center rounded-full bg-muted/70 px-2 py-0.5 text-[10px] font-medium text-muted-foreground ring-1 ring-inset ring-border/60 whitespace-nowrap">
+              {subtitle}
+            </span>
+          )}
         </div>
         {action && <div className="shrink-0">{action}</div>}
       </div>
