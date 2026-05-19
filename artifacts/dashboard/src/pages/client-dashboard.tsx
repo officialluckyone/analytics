@@ -356,44 +356,46 @@ export default function ClientDashboard() {
 
         <div className="space-y-4">
           <>
-            {/* Traffic chart */}
-            <div className="bg-card border border-border rounded-lg p-5">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                Traffic (Sessions) — {modeLabel}
-              </p>
-              {allLoading ? (
-                <Skeleton className="h-52 w-full rounded-md" />
-              ) : (
-                <ResponsiveContainer width="100%" height={220}>
-                  <BarChart data={chartData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                    <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                    <YAxis tick={{ fontSize: 10 }} />
-                    <Tooltip formatter={(v: number) => fmtNum(v)} />
-                    <Bar dataKey="sessions" name="Sessions" fill={COLORS.sessions} radius={[3, 3, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              )}
-            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {/* Traffic chart */}
+              <div className="bg-card border border-border rounded-lg p-5">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
+                  Traffic (Sessions) — {modeLabel}
+                </p>
+                {allLoading ? (
+                  <Skeleton className="h-52 w-full rounded-md" />
+                ) : (
+                  <ResponsiveContainer width="100%" height={220}>
+                    <BarChart data={chartData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                      <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                      <YAxis tick={{ fontSize: 10 }} />
+                      <Tooltip formatter={(v: number) => fmtNum(v)} />
+                      <Bar dataKey="sessions" name="Sessions" fill={COLORS.sessions} radius={[3, 3, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
+              </div>
 
-            {/* Conversions chart */}
-            <div className="bg-card border border-border rounded-lg p-5">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                Conversions — {modeLabel}
-              </p>
-              {allLoading ? (
-                <Skeleton className="h-52 w-full rounded-md" />
-              ) : (
-                <ResponsiveContainer width="100%" height={220}>
-                  <BarChart data={chartData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                    <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                    <YAxis tick={{ fontSize: 10 }} />
-                    <Tooltip formatter={(v: number) => fmtNum(v)} />
-                    <Bar dataKey="conversions" name="Conversions" fill={COLORS.conversions} radius={[3, 3, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              )}
+              {/* Conversions chart */}
+              <div className="bg-card border border-border rounded-lg p-5">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
+                  Conversions — {modeLabel}
+                </p>
+                {allLoading ? (
+                  <Skeleton className="h-52 w-full rounded-md" />
+                ) : (
+                  <ResponsiveContainer width="100%" height={220}>
+                    <BarChart data={chartData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                      <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                      <YAxis tick={{ fontSize: 10 }} />
+                      <Tooltip formatter={(v: number) => fmtNum(v)} />
+                      <Bar dataKey="conversions" name="Conversions" fill={COLORS.conversions} radius={[3, 3, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
+              </div>
             </div>
 
             {/* Ad Spend by platform */}
