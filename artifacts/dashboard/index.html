@@ -13,6 +13,13 @@
     <meta name="twitter:title" content="DataLens" />
     <meta name="twitter:description" content="DataLens — Clear Data, Clear Decisions. Unified client analytics dashboard." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      (function () {
+        if (location.hostname === "data-lens.replit.app") {
+          location.replace("https://datalens.brandbee.co" + location.pathname + location.search + location.hash);
+        }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
