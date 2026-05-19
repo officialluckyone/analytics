@@ -43,7 +43,7 @@ export default function PortalSignIn() {
 
       if (result.status === "complete") {
         await setActive({ session: result.createdSessionId });
-        setLocation(`${basePath}/`);
+        setLocation("/");
       } else {
         setError("Sign-in incomplete. Please try again.");
       }
