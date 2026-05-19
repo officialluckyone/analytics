@@ -1,0 +1,226 @@
+import { useState } from "react";
+import { useParams, Link } from "wouter";
+import { useQueries } from "@tanstack/react-query";
+import {
+  getClientAnalytics,
+  getClientWebforms,
+  getGetClientAnalyticsQueryKey,
+  getGetClientWebformsQueryKey,
+} from "@workspace/api-client-react";
+import type { GA4Data, PlatformError, SheetsData, ConversionByEvent } from "@workspace/api-client-react";
+import { ClientLayout } from "@/components/layout";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { AlertTriangle, RefreshCw } from "lucide-react";
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell,
+} from "recharts";
+import { addWeeks, addMonths, startOfWeek, format } from "date-fns";
+import { cn } from "@/lib/utils";
+import type { GA4DataExtended } from "@/lib/extended-types";
+
+type PeriodMode = "weekly" | "monthly";
+
+const CHART_COUNT = 8;
+
+function isPlatformError(d: unknown): d is PlatformError {
+  return typeof d === "object" && d !== null && "error" in d && (d as PlatformError).error === true;
+}
+
+function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
+
+function buildSlots(mode: PeriodMode, count: number) {
+  const now = new Date();
+  return Array.from({ length: count }, (_, i) => {
+    if (mode === "weekly") {
+      const ws = startOfWeek(addWeeks(now, -(count - 1 - i)), { weekStartsOn: 1 });
+      return { params: { period: "weekly" as const, date: format(ws, "yyyy-MM-dd") }, label: format(ws, "d MMM") };
+    }
+    const m = addMonths(now, -(count - 1 - i));
+    return { params: { period: "monthly" as const, month: format(m, "yyyy-MM") }, label: format(m, "MMM yy") };
+  });
+}
+
+function KpiCard({ label, value, sub, loading }: { label: string; value: string; sub?: string; loading?: boolean }) {
+  return (
+    <div className="bg-card border border-border rounded-lg p-4">
+      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">{label}</p>
+      {loading ? <Skeleton className="h-7 w-24" /> : <p className="text-2xl font-bold text-foreground">{value}</p>}
+      {sub && !loading && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
+    </div>
+  );
+}
+
+const COLORS = ["hsl(217,91%,60%)", "hsl(142,71%,45%)", "hsl(38,92%,50%)", "hsl(199,89%,48%)", "hsl(286,65%,52%)"];
+
+export default function ClientConversions() {
+  const { id } = useParams<{ id: string }>();
+  const clientId = parseInt(id);
+  const [mode, setMode] = useState<PeriodMode>("weekly");
+
+  const slots = buildSlots(mode, CHART_COUNT);
+
+  const ga4Results = useQueries({
+    queries: slots.map(({ params }) => ({
+      queryKey: getGetClientAnalyticsQueryKey(clientId, params),
+      queryFn: () => getClientAnalytics(clientId, params),
+      enabled: !!clientId, retry: 0,
+    })),
+  });
+
+  const webformsResults = useQueries({
+    queries: slots.map(({ params }) => ({
+      queryKey: getGetClientWebformsQueryKey(clientId, params),
+      queryFn: () => getClientWebforms(clientId, params),
+      enabled: !!clientId, retry: 0,
+    })),
+  });
+
+  const isLoading = ga4Results.some((r) => r.isLoading);
+
+  const getGA4 = (i: number): GA4DataExtended | null => {
+    const d = ga4Results[i].data;
+    return d && !isPlatformError(d) ? d as GA4DataExtended : null;
+  };
+  const getWebforms = (i: number): SheetsData | null => {
+    const d = webformsResults[i].data;
+    return d && !isPlatformError(d) ? d as SheetsData : null;
+  };
+
+  const latestGA4 = getGA4(slots.length - 1);
+  const latestWebforms = getWebforms(slots.length - 1);
+
+  const totalConversions = latestGA4?.conversions ?? 0;
+  const phoneCallCount = latestGA4?.phoneCalls ??
+    (latestGA4?.conversionsByEvent ?? [])
+      .filter((e) => e.eventName.toLowerCase().includes("phone") || e.eventName.toLowerCase().includes("call"))
+      .reduce((a, e) => a + e.count, 0);
+  const webformCount = latestWebforms?.total ?? 0;
+
+  const trendData = slots.map(({ label }, i) => {
+    const ga4 = getGA4(i);
+    const wf = getWebforms(i);
+    return {
+      label,
+      conversions: ga4?.conversions ?? null,
+      webforms: wf?.total ?? null,
+      phoneCalls: ga4?.phoneCalls ?? null,
+    };
+  });
+
+  const eventBreakdown: ConversionByEvent[] = latestGA4?.conversionsByEvent ?? [];
+  const sourceBreakdown = eventBreakdown.map((e, i) => ({ name: e.label || e.eventName, value: e.count, fill: COLORS[i % COLORS.length] }));
+
+  return (
+    <ClientLayout>
+      <div className="p-6 max-w-5xl mx-auto">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h1 className="text-xl font-semibold text-foreground">Conversions</h1>
+            <p className="text-xs text-muted-foreground mt-0.5">Lead sources and conversion tracking</p>
+          </div>
+          <div className="flex items-center rounded-md border border-border overflow-hidden bg-background">
+            {(["weekly", "monthly"] as PeriodMode[]).map((m) => (
+              <button key={m} onClick={() => setMode(m)}
+                className={cn("px-3 py-1.5 text-xs font-medium transition-colors border-r border-border last:border-0 capitalize",
+                  mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>
+                {m === "weekly" ? "Weekly" : "Monthly"}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+          <KpiCard label="Total Conversions" value={isLoading ? "—" : fmtNum(totalConversions)} sub="GA4 key events" loading={isLoading} />
+          <KpiCard label="Phone Call Clicks" value={isLoading ? "—" : fmtNum(phoneCallCount)} sub="click_to_call events" loading={isLoading} />
+          <KpiCard label="Webform Submissions" value={isLoading ? "—" : fmtNum(webformCount)} sub="From Google Sheets" loading={isLoading} />
+        </div>
+
+        <div className="space-y-5">
+          {/* Conversion volume over time */}
+          <div className="bg-card border border-border rounded-lg p-5">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
+              Conversion Volume Over Time
+            </p>
+            {isLoading ? (
+              <Skeleton className="h-52 w-full rounded-md" />
+            ) : (
+              <ResponsiveContainer width="100%" height={220}>
+                <BarChart data={trendData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                  <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                  <YAxis tick={{ fontSize: 10 }} />
+                  <Tooltip />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                  <Bar dataKey="conversions" name="GA4 Conversions" fill={COLORS[0]} radius={[3, 3, 0, 0]} />
+                  <Bar dataKey="webforms" name="Webforms" fill={COLORS[1]} radius={[3, 3, 0, 0]} />
+                  <Bar dataKey="phoneCalls" name="Phone Calls" fill={COLORS[2]} radius={[3, 3, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+
+          {/* Event breakdown */}
+          {sourceBreakdown.length > 0 && (
+            <div className="bg-card border border-border rounded-lg p-5">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
+                Conversions by Event
+              </p>
+              <ResponsiveContainer width="100%" height={200}>
+                <BarChart data={sourceBreakdown} layout="vertical" margin={{ top: 0, right: 10, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" horizontal={false} />
+                  <XAxis type="number" tick={{ fontSize: 10 }} />
+                  <YAxis type="category" dataKey="name" tick={{ fontSize: 10 }} width={120} />
+                  <Tooltip />
+                  <Bar dataKey="value" name="Count" radius={[0, 3, 3, 0]}>
+                    {sourceBreakdown.map((e, i) => (
+                      <Cell key={i} fill={e.fill} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          {/* Webform submissions table */}
+          {latestWebforms && latestWebforms.submissions.length > 0 && (
+            <div className="bg-card border border-border rounded-lg overflow-hidden">
+              <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+                <p className="text-sm font-semibold">Recent Webform Submissions</p>
+                <p className="text-xs text-muted-foreground">{fmtNum(latestWebforms.total)} total</p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-muted/50 border-b border-border">
+                      {["Date", "Form", "Name", "Email", "Phone"].map((h) => (
+                        <th key={h} className="text-left px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {latestWebforms.submissions.slice(0, 10).map((s, i) => (
+                      <tr key={i} className="border-b border-border last:border-0 hover:bg-muted/20">
+                        <td className="px-4 py-2 text-muted-foreground whitespace-nowrap">{s.date}</td>
+                        <td className="px-4 py-2 font-medium text-foreground">{s.formName}</td>
+                        <td className="px-4 py-2">{s.contactName}</td>
+                        <td className="px-4 py-2">{s.email}</td>
+                        <td className="px-4 py-2">{s.phone}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {latestWebforms.submissions.length > 10 && (
+                <div className="px-4 py-2 border-t border-border">
+                  <p className="text-xs text-muted-foreground">Showing 10 of {fmtNum(latestWebforms.total)} submissions</p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </ClientLayout>
+  );
+}

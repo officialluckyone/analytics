@@ -1,0 +1,208 @@
+import { useState } from "react";
+import { useParams } from "wouter";
+import { useAuth } from "@clerk/react";
+import { useQuery } from "@tanstack/react-query";
+import { ClientLayout } from "@/components/layout";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { AlertTriangle, Download, RefreshCw } from "lucide-react";
+import { PeriodTable, type PeriodTableRowGroup } from "@/components/period-table";
+import { downloadCsv } from "@/lib/export";
+import { subDays, format, parseISO, eachDayOfInterval, startOfMonth, endOfMonth, addMonths } from "date-fns";
+import type { RawGA4TrafficRow, RawGoogleAdsRow, RawMetaAdsRow, RawDataResponse } from "@/lib/extended-types";
+
+type DailyMode = "last14" | "last30" | "thismonth" | "prevmonth";
+
+const MODE_LABELS: Record<DailyMode, string> = {
+  last14: "Last 14 days",
+  last30: "Last 30 days",
+  thismonth: "This month",
+  prevmonth: "Last month",
+};
+
+function getModeParams(mode: DailyMode): { startDate: string; endDate: string } {
+  const now = new Date();
+  if (mode === "last14") {
+    return { startDate: format(subDays(now, 13), "yyyy-MM-dd"), endDate: format(now, "yyyy-MM-dd") };
+  }
+  if (mode === "last30") {
+    return { startDate: format(subDays(now, 29), "yyyy-MM-dd"), endDate: format(now, "yyyy-MM-dd") };
+  }
+  if (mode === "thismonth") {
+    return { startDate: format(startOfMonth(now), "yyyy-MM-dd"), endDate: format(endOfMonth(now), "yyyy-MM-dd") };
+  }
+  const prev = addMonths(now, -1);
+  return { startDate: format(startOfMonth(prev), "yyyy-MM-dd"), endDate: format(endOfMonth(prev), "yyyy-MM-dd") };
+}
+
+function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
+function fmt$(n: number) { return "$" + n.toFixed(2); }
+function fmtPct(n: number) { return n.toFixed(1) + "%"; }
+
+export default function ClientDaily() {
+  const { id } = useParams<{ id: string }>();
+  const clientId = parseInt(id);
+  const { getToken } = useAuth();
+  const [mode, setMode] = useState<DailyMode>("last14");
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const { startDate, endDate } = getModeParams(mode);
+  const periodParam = `custom&startDate=${startDate}&endDate=${endDate}`;
+
+  async function fetchRaw<T>(endpoint: string): Promise<RawDataResponse<T>> {
+    const token = await getToken();
+    const url = `/api/clients/${clientId}/raw/${endpoint}?period=${periodParam}`;
+    const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  const ga4Query = useQuery({
+    queryKey: ["raw", "ga4-traffic", clientId, startDate, endDate, refreshKey],
+    queryFn: () => fetchRaw<RawGA4TrafficRow>("ga4-traffic"),
+    enabled: !!clientId,
+    retry: 0,
+  });
+
+  const gadsQuery = useQuery({
+    queryKey: ["raw", "google-ads", clientId, startDate, endDate, refreshKey],
+    queryFn: () => fetchRaw<RawGoogleAdsRow>("google-ads"),
+    enabled: !!clientId,
+    retry: 0,
+  });
+
+  const metaQuery = useQuery({
+    queryKey: ["raw", "meta-ads", clientId, startDate, endDate, refreshKey],
+    queryFn: () => fetchRaw<RawMetaAdsRow>("meta-ads"),
+    enabled: !!clientId,
+    retry: 0,
+  });
+
+  const isLoading = ga4Query.isLoading || gadsQuery.isLoading || metaQuery.isLoading;
+  const hasError = ga4Query.isError && gadsQuery.isError && metaQuery.isError;
+
+  const days = eachDayOfInterval({ start: parseISO(startDate), end: parseISO(endDate) });
+
+  function sumGA4ByDate(date: string, field: keyof RawGA4TrafficRow): number {
+    return (ga4Query.data?.rows ?? [])
+      .filter((r) => r.date === date)
+      .reduce((a, r) => a + (Number(r[field]) || 0), 0);
+  }
+
+  function getGadsByDate(date: string, field: keyof RawGoogleAdsRow): number | null {
+    const rows = (gadsQuery.data?.rows ?? []).filter((r) => r.date === date);
+    if (!rows.length) return null;
+    return rows.reduce((a, r) => a + (Number(r[field]) || 0), 0);
+  }
+
+  function getMetaByDate(date: string, field: keyof RawMetaAdsRow): number | null {
+    const rows = (metaQuery.data?.rows ?? []).filter((r) => r.date === date);
+    if (!rows.length) return null;
+    return rows.reduce((a, r) => a + (Number(r[field]) || 0), 0);
+  }
+
+  const sessions = days.map((d) => sumGA4ByDate(format(d, "yyyy-MM-dd"), "sessions"));
+  const users = days.map((d) => sumGA4ByDate(format(d, "yyyy-MM-dd"), "users"));
+  const keyEvents = days.map((d) => sumGA4ByDate(format(d, "yyyy-MM-dd"), "keyEvents"));
+  const gadsSpend = days.map((d) => getGadsByDate(format(d, "yyyy-MM-dd"), "cost"));
+  const gadsClicks = days.map((d) => getGadsByDate(format(d, "yyyy-MM-dd"), "clicks"));
+  const gadsConv = days.map((d) => getGadsByDate(format(d, "yyyy-MM-dd"), "conversions"));
+  const metaSpend = days.map((d) => getMetaByDate(format(d, "yyyy-MM-dd"), "spend"));
+  const metaClicks = days.map((d) => getMetaByDate(format(d, "yyyy-MM-dd"), "clicks"));
+  const metaLeads = days.map((d) => getMetaByDate(format(d, "yyyy-MM-dd"), "leads"));
+
+  function sumArr(arr: (number | null)[]): number {
+    let total = 0;
+    for (const v of arr) if (v !== null) total += v;
+    return total;
+  }
+
+  const rowGroups: PeriodTableRowGroup[] = [
+    {
+      key: "traffic", label: "Website Traffic", collapsible: true,
+      headerValues: sessions.map((v) => fmtNum(v)),
+      headerTotal: fmtNum(sumArr(sessions)),
+      rows: [
+        { key: "sessions", label: "Sessions", indent: true, bold: true, values: sessions.map(fmtNum), total: fmtNum(sumArr(sessions)) },
+        { key: "users", label: "Users", indent: true, values: users.map(fmtNum), total: fmtNum(sumArr(users)) },
+        { key: "events", label: "Key Events", indent: true, values: keyEvents.map(fmtNum), total: fmtNum(sumArr(keyEvents)) },
+      ],
+    },
+    {
+      key: "google_ads", label: "Google Ads", collapsible: true,
+      headerValues: gadsSpend.map((v) => v !== null ? fmt$(v) : null),
+      headerTotal: fmt$(sumArr(gadsSpend)),
+      rows: [
+        { key: "gads_spend", label: "Spend ($)", indent: true, bold: true, values: gadsSpend.map((v) => v !== null ? fmt$(v) : null), total: fmt$(sumArr(gadsSpend)) },
+        { key: "gads_clicks", label: "Clicks", indent: true, values: gadsClicks.map((v) => v !== null ? fmtNum(v) : null), total: fmtNum(sumArr(gadsClicks)) },
+        { key: "gads_conv", label: "Conversions", indent: true, values: gadsConv.map((v) => v !== null ? fmtNum(v) : null), total: fmtNum(sumArr(gadsConv)) },
+      ],
+    },
+    {
+      key: "meta_ads", label: "Meta Ads", collapsible: true,
+      headerValues: metaSpend.map((v) => v !== null ? fmt$(v) : null),
+      headerTotal: fmt$(sumArr(metaSpend)),
+      rows: [
+        { key: "meta_spend", label: "Spend ($)", indent: true, bold: true, values: metaSpend.map((v) => v !== null ? fmt$(v) : null), total: fmt$(sumArr(metaSpend)) },
+        { key: "meta_clicks", label: "Clicks", indent: true, values: metaClicks.map((v) => v !== null ? fmtNum(v) : null), total: fmtNum(sumArr(metaClicks)) },
+        { key: "meta_leads", label: "Leads", indent: true, values: metaLeads.map((v) => v !== null ? fmtNum(v) : null), total: fmtNum(sumArr(metaLeads)) },
+      ],
+    },
+  ];
+
+  function handleExportCsv() {
+    const headers = ["Metric", ...days.map((d) => format(d, "d MMM")), "Total"];
+    const rows: string[][] = [];
+    rowGroups.forEach((g) => {
+      rows.push([g.label, ...Array(days.length).fill(""), ""]);
+      g.rows.forEach((r) => {
+        rows.push([r.label, ...r.values.map((v) => String(v ?? "")), String(r.total ?? "")]);
+      });
+    });
+    const csv = [headers, ...rows].map((r) => r.join(",")).join("\n");
+    downloadCsv(csv, `client-${clientId}-daily.csv`);
+  }
+
+  return (
+    <ClientLayout>
+      <div className="p-6 max-w-full mx-auto">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h1 className="text-xl font-semibold text-foreground">Daily</h1>
+            <p className="text-xs text-muted-foreground mt-0.5">Day-by-day performance breakdown</p>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center rounded-md border border-border overflow-hidden bg-background">
+              {(["last14", "last30", "thismonth", "prevmonth"] as DailyMode[]).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setMode(m)}
+                  className={`px-3 py-1.5 text-xs font-medium transition-colors border-r border-border last:border-0 ${mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
+                >
+                  {MODE_LABELS[m]}
+                </button>
+              ))}
+            </div>
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setRefreshKey((k) => k + 1)} disabled={isLoading}>
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
+            </Button>
+          </div>
+        </div>
+
+        {hasError && (
+          <div className="bg-muted border border-border rounded-lg p-4 flex items-center gap-3 mb-4">
+            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+            <p className="text-sm text-muted-foreground">Could not load daily data. Configure platform credentials to see daily breakdown.</p>
+          </div>
+        )}
+
+        <PeriodTable
+          periods={days.map((d) => ({ label: format(d, "d"), sublabel: format(d, "MMM") }))}
+          rowGroups={rowGroups}
+          isLoading={isLoading}
+          onExportCsv={handleExportCsv}
+        />
+      </div>
+    </ClientLayout>
+  );
+}

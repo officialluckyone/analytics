@@ -10,7 +10,7 @@ import {
   getListClientsQueryKey,
 } from "@workspace/api-client-react";
 import { queryClient } from "@/lib/queryClient";
-import { AppLayout } from "@/components/layout";
+import { ClientLayout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -159,7 +159,7 @@ export default function ClientSettings() {
   }
 
   return (
-    <AppLayout>
+    <ClientLayout>
       <div className="p-6 max-w-xl mx-auto">
         <div className="mb-6">
           <Link href={`/clients/${clientId}`}>
@@ -374,6 +374,6 @@ export default function ClientSettings() {
           </form>
         )}
       </div>
-    </AppLayout>
+    </ClientLayout>
   );
 }

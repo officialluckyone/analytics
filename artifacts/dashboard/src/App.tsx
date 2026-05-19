@@ -14,6 +14,13 @@ const Clients = lazy(() => import("@/pages/clients"));
 const NewClient = lazy(() => import("@/pages/new-client"));
 const ClientSettings = lazy(() => import("@/pages/client-settings"));
 const ClientDashboard = lazy(() => import("@/pages/client-dashboard"));
+const ClientMonthly = lazy(() => import("@/pages/client-monthly"));
+const ClientWeekly = lazy(() => import("@/pages/client-weekly"));
+const ClientDaily = lazy(() => import("@/pages/client-daily"));
+const ClientGoogleAdsPage = lazy(() => import("@/pages/client-google-ads"));
+const ClientMetaAdsPage = lazy(() => import("@/pages/client-meta-ads"));
+const ClientConversions = lazy(() => import("@/pages/client-conversions"));
+const ClientRawData = lazy(() => import("@/pages/client-raw-data"));
 const TeamSettings = lazy(() => import("@/pages/team-settings"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
@@ -136,10 +143,6 @@ function ClerkQueryClientCacheInvalidator() {
   return null;
 }
 
-/**
- * Wires Clerk's getToken() into every customFetch API call as a Bearer token.
- * Required in dev mode where Clerk uses localStorage (not cookies) for sessions.
- */
 function ClerkAuthTokenBridge() {
   const { getToken } = useAuth();
 
@@ -151,12 +154,6 @@ function ClerkAuthTokenBridge() {
   return null;
 }
 
-/**
- * `/` is the primary hub route:
- *   - Loading    → blank background (Clerk init)
- *   - Signed-in  → Clients list
- *   - Signed-out → redirect to /sign-in
- */
 function HomeRoute() {
   const { isLoaded, isSignedIn } = useAuth();
 
@@ -185,22 +182,40 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 function Router() {
   return (
     <Switch>
-      {/* / is always the entry point — client list when signed-in, sign-in form when signed-out */}
       <Route path="/" component={HomeRoute} />
-      {/* /login is an alias for the sign-in page (explicit bookmark-friendly URL) */}
       <Route path="/login" component={SignInPage} />
-      {/* Clerk OAuth callback routes — MUST use /*? for multi-step and SSO sub-paths */}
       <Route path="/sign-in/*?" component={SignInPage} />
       <Route path="/sign-up/*?" component={SignUpPage} />
-      {/* Protected product routes */}
       <Route path="/clients">
         <ProtectedRoute><Clients /></ProtectedRoute>
       </Route>
       <Route path="/clients/new">
         <ProtectedRoute><NewClient /></ProtectedRoute>
       </Route>
+      {/* Client sub-pages — must come before /clients/:id */}
       <Route path="/clients/:id/settings">
         <ProtectedRoute><ClientSettings /></ProtectedRoute>
+      </Route>
+      <Route path="/clients/:id/monthly">
+        <ProtectedRoute><ClientMonthly /></ProtectedRoute>
+      </Route>
+      <Route path="/clients/:id/weekly">
+        <ProtectedRoute><ClientWeekly /></ProtectedRoute>
+      </Route>
+      <Route path="/clients/:id/daily">
+        <ProtectedRoute><ClientDaily /></ProtectedRoute>
+      </Route>
+      <Route path="/clients/:id/google-ads">
+        <ProtectedRoute><ClientGoogleAdsPage /></ProtectedRoute>
+      </Route>
+      <Route path="/clients/:id/meta-ads">
+        <ProtectedRoute><ClientMetaAdsPage /></ProtectedRoute>
+      </Route>
+      <Route path="/clients/:id/conversions">
+        <ProtectedRoute><ClientConversions /></ProtectedRoute>
+      </Route>
+      <Route path="/clients/:id/raw-data">
+        <ProtectedRoute><ClientRawData /></ProtectedRoute>
       </Route>
       <Route path="/clients/:id">
         <ProtectedRoute><ClientDashboard /></ProtectedRoute>
