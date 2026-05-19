@@ -1,5 +1,5 @@
 /**
- * Google Ads API integration using the REST API v17.
+ * Google Ads API integration using the REST API v20.
  *
  * Requires:
  *  - GOOGLE_ADS_DEVELOPER_TOKEN secret
@@ -64,7 +64,7 @@ export interface GoogleAdsData {
   period: DateRange;
 }
 
-const ADS_API_BASE = "https://googleads.googleapis.com/v17";
+const ADS_API_BASE = "https://googleads.googleapis.com/v20";
 
 function getHeaders(token: string, developerToken: string, managerCustomerId?: string): Record<string, string> {
   const h: Record<string, string> = {
