@@ -9,7 +9,7 @@ import { AlertTriangle, Download, RefreshCw } from "lucide-react";
 import { PeriodTable, type PeriodTableRowGroup } from "@/components/period-table";
 import { downloadCsv } from "@/lib/export";
 import { subDays, format, parseISO, eachDayOfInterval, startOfMonth, endOfMonth, addMonths } from "date-fns";
-import type { RawGA4TrafficRow, RawGoogleAdsRow, RawMetaAdsRow, RawDataResponse } from "@/lib/extended-types";
+import type { RawGA4TrafficRow, RawGA4EventRow, RawGoogleAdsRow, RawMetaAdsRow, RawDataResponse } from "@/lib/extended-types";
 
 type DailyMode = "last14" | "last30" | "thismonth" | "prevmonth";
 
@@ -64,6 +64,13 @@ export default function ClientDaily() {
     retry: 0,
   });
 
+  const ga4EventsQuery = useQuery({
+    queryKey: ["raw", "ga4-events", clientId, startDate, endDate, refreshKey],
+    queryFn: () => fetchRaw<RawGA4EventRow>("ga4-events"),
+    enabled: !!clientId,
+    retry: 0,
+  });
+
   const gadsQuery = useQuery({
     queryKey: ["raw", "google-ads", clientId, startDate, endDate, refreshKey],
     queryFn: () => fetchRaw<RawGoogleAdsRow>("google-ads"),
@@ -78,10 +85,26 @@ export default function ClientDaily() {
     retry: 0,
   });
 
-  const isLoading = ga4Query.isLoading || gadsQuery.isLoading || metaQuery.isLoading;
+  const isLoading = ga4Query.isLoading || gadsQuery.isLoading || metaQuery.isLoading || ga4EventsQuery.isLoading;
   const hasError = ga4Query.isError && gadsQuery.isError && metaQuery.isError;
 
   const days = eachDayOfInterval({ start: parseISO(startDate), end: parseISO(endDate) });
+
+  function getEventsByDate(date: string, eventName: string): number | null {
+    const rows = (ga4EventsQuery.data?.rows ?? []).filter((r) => r.date === date && r.eventName === eventName);
+    if (!rows.length) return null;
+    return rows.reduce((a, r) => a + r.keyEvents, 0);
+  }
+
+  function getAllEventsCountByDate(date: string): number | null {
+    const rows = (ga4EventsQuery.data?.rows ?? []).filter((r) => r.date === date);
+    if (!rows.length) return null;
+    return rows.reduce((a, r) => a + r.keyEvents, 0);
+  }
+
+  const allDailyEventNames = Array.from(new Set(
+    (ga4EventsQuery.data?.rows ?? []).map((r) => r.eventName)
+  )).sort();
 
   function sumGA4ByDate(date: string, field: keyof RawGA4TrafficRow): number {
     return (ga4Query.data?.rows ?? [])
@@ -104,6 +127,15 @@ export default function ClientDaily() {
   const sessions = days.map((d) => sumGA4ByDate(format(d, "yyyy-MM-dd"), "sessions"));
   const users = days.map((d) => sumGA4ByDate(format(d, "yyyy-MM-dd"), "users"));
   const keyEvents = days.map((d) => sumGA4ByDate(format(d, "yyyy-MM-dd"), "keyEvents"));
+
+  const dailyPhoneCalls = days.map((d) => getEventsByDate(format(d, "yyyy-MM-dd"), "phone_call_click"));
+  const dailyWebforms = days.map((d) => {
+    const dateStr = format(d, "yyyy-MM-dd");
+    const total = getAllEventsCountByDate(dateStr);
+    const calls = getEventsByDate(dateStr, "phone_call_click");
+    if (total === null && calls === null) return null;
+    return Math.max(0, (total ?? 0) - (calls ?? 0));
+  });
   const gadsSpend = days.map((d) => getGadsByDate(format(d, "yyyy-MM-dd"), "cost"));
   const gadsClicks = days.map((d) => getGadsByDate(format(d, "yyyy-MM-dd"), "clicks"));
   const gadsConv = days.map((d) => getGadsByDate(format(d, "yyyy-MM-dd"), "conversions"));
@@ -128,6 +160,31 @@ export default function ClientDaily() {
         { key: "events", label: "Key Events", indent: true, values: keyEvents.map(fmtNum), total: fmtNum(sumArr(keyEvents)) },
       ],
     },
+    {
+      key: "conversions", label: "Website Conversions", collapsible: true,
+      headerValues: keyEvents.map((v) => fmtNum(v)),
+      headerTotal: fmtNum(sumArr(keyEvents)),
+      rows: [
+        { key: "key_events", label: "Key Events (total)", indent: true, bold: true, values: keyEvents.map(fmtNum), total: fmtNum(sumArr(keyEvents)) },
+        { key: "phone_calls", label: "Phone Call Clicks", indent: true, values: dailyPhoneCalls.map((v) => v !== null ? fmtNum(v) : null), total: fmtNum(sumArr(dailyPhoneCalls)) },
+        { key: "webforms", label: "Webform Submissions", indent: true, values: dailyWebforms.map((v) => v !== null ? fmtNum(v) : null), total: fmtNum(sumArr(dailyWebforms)) },
+      ],
+    },
+    ...(allDailyEventNames.length > 0 ? [{
+      key: "events_breakdown", label: "Conversions by Event", collapsible: true,
+      headerValues: days.map(() => null as string | null),
+      headerTotal: null as string | null,
+      rows: allDailyEventNames.map((eventName) => {
+        const vals = days.map((d) => getEventsByDate(format(d, "yyyy-MM-dd"), eventName));
+        return {
+          key: `evt_${eventName}`,
+          label: eventName.replace(/_/g, " "),
+          indent: true,
+          values: vals.map((v) => v !== null ? fmtNum(v) : null),
+          total: fmtNum(sumArr(vals)),
+        };
+      }),
+    }] : []),
     {
       key: "google_ads", label: "Google Ads", collapsible: true,
       headerValues: gadsSpend.map((v) => v !== null ? fmt$(v) : null),

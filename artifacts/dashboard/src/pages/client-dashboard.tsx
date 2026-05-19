@@ -13,6 +13,7 @@ import {
   getGetClientSummaryQueryKey,
 } from "@workspace/api-client-react";
 import type { GA4Data, GoogleAdsData, MetaAdsData, PlatformError, SummaryData, SheetsData } from "@workspace/api-client-react";
+import type { GA4DataExtended } from "@/lib/extended-types";
 import { ClientLayout } from "@/components/layout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -198,6 +199,47 @@ export default function ClientDashboard() {
   const totCpl = totals.conversions > 0 ? totals.spend / totals.conversions : null;
 
   const modeLabel = isCustom ? `${customStart} – ${customEnd}` : MODE_CONFIG[mode as Exclude<OverviewMode, "custom">].label;
+
+  const ga4ForPeriods = slots.map((_, i) => {
+    const d = ga4Results[i]?.data;
+    return d && !isPlatformError(d) ? d as GA4DataExtended : null;
+  });
+
+  const allDashChannelNames = Array.from(new Set(
+    ga4ForPeriods.flatMap((ga4) => ga4?.dailyByChannel?.map((c) => c.channel) ?? [])
+  )).sort();
+
+  const CHANNEL_COLORS = [
+    "hsl(217,91%,60%)", "hsl(142,71%,45%)", "hsl(38,92%,50%)",
+    "hsl(199,89%,48%)", "hsl(286,65%,52%)", "hsl(0,72%,51%)", "hsl(330,81%,60%)",
+  ];
+
+  const channelTrafficData = periodData.map(({ label }, i) => {
+    const ga4 = ga4ForPeriods[i];
+    const entry: Record<string, number | string> = { label };
+    for (const ch of allDashChannelNames) {
+      entry[ch] = ga4?.dailyByChannel?.find((c) => c.channel === ch)?.sessions ?? 0;
+    }
+    return entry;
+  });
+
+  const channelConvData = periodData.map(({ label }, i) => {
+    const ga4 = ga4ForPeriods[i];
+    const entry: Record<string, number | string> = { label };
+    for (const ch of allDashChannelNames) {
+      entry[ch] = ga4?.dailyByChannel?.find((c) => c.channel === ch)?.keyEvents ?? 0;
+    }
+    return entry;
+  });
+
+  const webformsCallsData = periodData.map(({ label }, i) => {
+    const ga4 = ga4ForPeriods[i];
+    return {
+      label,
+      phoneCalls: ga4?.phoneCalls ?? 0,
+      webformConversions: ga4?.webformConversions ?? 0,
+    };
+  });
 
   function handleExportCsv() {
     if (!summary) return;
@@ -409,6 +451,77 @@ export default function ClientDashboard() {
                     </ResponsiveContainer>
                   )}
                 </div>
+              </div>
+              {/* Traffic by lead source (channel) */}
+              {allDashChannelNames.length > 0 && (
+                <div className="bg-card border border-border rounded-lg p-5">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
+                    Traffic by Lead Source (Sessions)
+                  </p>
+                  {allLoading ? (
+                    <Skeleton className="h-52 w-full rounded-md" />
+                  ) : (
+                    <ResponsiveContainer width="100%" height={220}>
+                      <BarChart data={channelTrafficData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                        <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                        <YAxis tick={{ fontSize: 10 }} />
+                        <Tooltip formatter={(v: number) => fmtNum(v)} />
+                        <Legend wrapperStyle={{ fontSize: 11 }} />
+                        {allDashChannelNames.map((ch, idx) => (
+                          <Bar key={ch} dataKey={ch} name={ch} fill={CHANNEL_COLORS[idx % CHANNEL_COLORS.length]} stackId="ch" />
+                        ))}
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
+              )}
+
+              {/* Conversions by lead source (channel) */}
+              {allDashChannelNames.length > 0 && (
+                <div className="bg-card border border-border rounded-lg p-5">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
+                    Conversions by Lead Source
+                  </p>
+                  {allLoading ? (
+                    <Skeleton className="h-52 w-full rounded-md" />
+                  ) : (
+                    <ResponsiveContainer width="100%" height={220}>
+                      <BarChart data={channelConvData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                        <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                        <YAxis tick={{ fontSize: 10 }} />
+                        <Tooltip formatter={(v: number) => fmtNum(v)} />
+                        <Legend wrapperStyle={{ fontSize: 11 }} />
+                        {allDashChannelNames.map((ch, idx) => (
+                          <Bar key={ch} dataKey={ch} name={ch} fill={CHANNEL_COLORS[idx % CHANNEL_COLORS.length]} stackId="ch" />
+                        ))}
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
+              )}
+
+              {/* Webforms & Calls */}
+              <div className="bg-card border border-border rounded-lg p-5">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
+                  Webform Submissions vs Phone Calls
+                </p>
+                {allLoading ? (
+                  <Skeleton className="h-52 w-full rounded-md" />
+                ) : (
+                  <ResponsiveContainer width="100%" height={220}>
+                    <BarChart data={webformsCallsData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                      <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                      <YAxis tick={{ fontSize: 10 }} />
+                      <Tooltip formatter={(v: number) => fmtNum(v)} />
+                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                      <Bar dataKey="webformConversions" name="Webform Submissions" fill={COLORS.sessions} radius={[3, 3, 0, 0]} />
+                      <Bar dataKey="phoneCalls" name="Phone Calls" fill={COLORS.conversions} radius={[3, 3, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
               </div>
             </>
           )}

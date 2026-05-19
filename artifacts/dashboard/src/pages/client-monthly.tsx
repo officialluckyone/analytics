@@ -112,6 +112,10 @@ export default function ClientMonthly() {
   });
   const phoneCalls = slots.map((_, i) => getGA4(i)?.phoneCalls ?? null);
 
+  const allEventNames = Array.from(new Set(
+    slots.flatMap((_, i) => (getGA4(i)?.conversionsByEvent ?? []).map((e: { eventName: string }) => e.eventName))
+  )).filter((name) => name !== "phone_call_click").sort();
+
   const allChannelNames = Array.from(new Set(
     slots.flatMap((_, i) => getGA4(i)?.dailyByChannel?.map((c) => c.channel) ?? [])
   )).sort();
@@ -177,6 +181,13 @@ export default function ClientMonthly() {
         { key: "conversions", label: "Conversions (count)", indent: true, bold: true, values: formatValues(conversions), total: makeTotal(conversions) },
         { key: "conv_rate", label: "Conv. Rate (%)", indent: true, values: convRates, total: null },
         { key: "phone_calls", label: "Phone Call Clicks", indent: true, values: formatValues(phoneCalls), total: makeTotal(phoneCalls) },
+        ...allEventNames.map((eventName) => {
+          const vals = slots.map((_, i) =>
+            (getGA4(i)?.conversionsByEvent ?? []).find((e: { eventName: string; count: number }) => e.eventName === eventName)?.count ?? null
+          );
+          const labelForEvent = (getGA4(0)?.conversionsByEvent ?? []).find((e: { eventName: string; label: string }) => e.eventName === eventName)?.label ?? eventName.replace(/_/g, " ");
+          return { key: `evt_${eventName}`, label: labelForEvent, indent: true, values: formatValues(vals), total: makeTotal(vals) };
+        }),
       ],
     },
     {
