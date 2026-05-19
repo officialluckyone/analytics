@@ -1,15 +1,17 @@
-import { addWeeks, addMonths, startOfWeek, format } from "date-fns";
+import { addWeeks, addMonths, startOfWeek, startOfMonth, format } from "date-fns";
 import type { ReactNode } from "react";
 import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer,
 } from "recharts";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export type OverviewMode = "4w" | "12w" | "6m" | "12m" | "custom";
+export type OverviewMode = "thisMonth" | "lastMonth" | "4w" | "12w" | "6m" | "12m" | "custom";
 
 export const MODE_CONFIG: Record<Exclude<OverviewMode, "custom">, { count: number; periodMode: "weekly" | "monthly"; label: string }> = {
+  thisMonth: { count: 1, periodMode: "monthly", label: "This Month" },
+  lastMonth: { count: 1, periodMode: "monthly", label: "Last Month" },
   "4w": { count: 4, periodMode: "weekly", label: "4 Weeks" },
   "12w": { count: 12, periodMode: "weekly", label: "12 Weeks" },
   "6m": { count: 6, periodMode: "monthly", label: "6 Months" },
@@ -32,8 +34,16 @@ export const CHANNEL_COLORS = [
 ];
 
 export function buildSlots(mode: Exclude<OverviewMode, "custom">) {
-  const { count, periodMode } = MODE_CONFIG[mode];
   const now = new Date();
+  if (mode === "thisMonth") {
+    const m = startOfMonth(now);
+    return [{ params: { period: "monthly" as const, month: format(m, "yyyy-MM") }, label: format(m, "MMM yy") }];
+  }
+  if (mode === "lastMonth") {
+    const m = startOfMonth(addMonths(now, -1));
+    return [{ params: { period: "monthly" as const, month: format(m, "yyyy-MM") }, label: format(m, "MMM yy") }];
+  }
+  const { count, periodMode } = MODE_CONFIG[mode];
   return Array.from({ length: count }, (_, i) => {
     if (periodMode === "weekly") {
       const ws = startOfWeek(addWeeks(now, -(count - 1 - i)), { weekStartsOn: 1 });
@@ -64,8 +74,14 @@ export function RotatedTick({ x = 0, y = 0, payload }: { x?: number; y?: number;
   );
 }
 
+/** Shared bar-radius for consistency across every chart. */
+export const BAR_RADIUS: [number, number, number, number] = [6, 6, 0, 0];
+
+/** Legend style: small font + ≥10px gap below the date labels. */
+export const LEGEND_STYLE = { fontSize: 10, paddingTop: 12, lineHeight: "14px" } as const;
+
 export function PeriodSelector({
-  mode, setMode, customStart, setCustomStart, customEnd, setCustomEnd,
+  mode, setMode, customStart, setCustomStart, customEnd, setCustomEnd, modes,
 }: {
   mode: OverviewMode;
   setMode: (m: OverviewMode) => void;
@@ -73,11 +89,14 @@ export function PeriodSelector({
   setCustomStart: (s: string) => void;
   customEnd: string;
   setCustomEnd: (s: string) => void;
+  /** Override which presets are shown. Defaults to the full set. */
+  modes?: OverviewMode[];
 }) {
+  const visible = modes ?? (["thisMonth", "lastMonth", "4w", "12w", "6m", "12m", "custom"] as OverviewMode[]);
   return (
     <div className="flex items-center gap-2 flex-wrap">
       <div className="inline-flex items-center gap-0.5 rounded-full border border-border bg-muted/50 p-1 shadow-sm">
-        {(["4w", "12w", "6m", "12m", "custom"] as OverviewMode[]).map((m) => {
+        {visible.map((m) => {
           const active = mode === m;
           return (
             <button
@@ -196,13 +215,8 @@ export function TooltipCard({
   );
 }
 
-/** Generates a stable gradient `<defs>` id for an area chart, given a base id. */
-function gradId(base: string) {
-  return `grad-${base}`;
-}
-
-/** Modern gradient-area chart suitable for single-series KPI trends. */
-export function TrendAreaChart<T extends Record<string, unknown>>({
+/** Modern single-series bar chart suitable for KPI trends. */
+export function TrendBarChart<T extends Record<string, unknown>>({
   data, dataKey, name, color, height = 280, yMaxValues,
   valueFormatter, labelKey = "label",
 }: {
@@ -215,19 +229,12 @@ export function TrendAreaChart<T extends Record<string, unknown>>({
   valueFormatter?: (v: number) => string;
   labelKey?: string;
 }) {
-  const id = gradId(`${dataKey}-${color.replace(/[^a-z0-9]/gi, "")}`);
   const yMax = yMaxValues
     ? niceMax(yMaxValues)
     : niceMax(data.map((d) => Number(d[dataKey] ?? 0)));
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <AreaChart data={data} margin={{ top: 12, right: 8, left: -16, bottom: 16 }}>
-        <defs>
-          <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity={0.32} />
-            <stop offset="100%" stopColor={color} stopOpacity={0} />
-          </linearGradient>
-        </defs>
+      <BarChart data={data} margin={{ top: 12, right: 8, left: -16, bottom: 16 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
         <XAxis
           dataKey={labelKey}
@@ -251,19 +258,17 @@ export function TrendAreaChart<T extends Record<string, unknown>>({
               formatter={(v) => valueFormatter ? valueFormatter(v) : v.toLocaleString()}
             />
           )}
-          cursor={{ stroke: color, strokeOpacity: 0.18, strokeWidth: 28 }}
+          cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }}
         />
-        <Area
-          type="monotone"
-          dataKey={dataKey}
-          name={name}
-          stroke={color}
-          strokeWidth={2.5}
-          fill={`url(#${id})`}
-          activeDot={{ r: 4, strokeWidth: 2, stroke: "white" }}
-          dot={{ r: 2.5, fill: color, strokeWidth: 0 }}
-        />
-      </AreaChart>
+        <Bar dataKey={dataKey} name={name} fill={color} radius={BAR_RADIUS} />
+      </BarChart>
     </ResponsiveContainer>
   );
 }
+
+/**
+ * Backwards-compatible alias. The user reverted to bar charts in round 2;
+ * keeping `TrendAreaChart` as an alias avoids breaking any remaining imports
+ * while delivering the new bar visual everywhere.
+ */
+export const TrendAreaChart = TrendBarChart;

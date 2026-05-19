@@ -47,7 +47,8 @@ import {
   PeriodSelector,
   ChartCard,
   TooltipCard,
-  TrendAreaChart,
+  TrendBarChart,
+  LEGEND_STYLE,
   CHART_COLORS as COLORS,
   CHANNEL_COLORS,
 } from "@/lib/chart-utils";
@@ -281,6 +282,7 @@ export default function ClientDashboard() {
               mode={mode} setMode={setMode}
               customStart={customStart} setCustomStart={setCustomStart}
               customEnd={customEnd} setCustomEnd={setCustomEnd}
+              modes={["4w", "12w", "6m", "12m", "custom"]}
             />
             <Button
               variant="ghost"
@@ -325,7 +327,7 @@ export default function ClientDashboard() {
             {/* Row 1: Traffic + Conversions */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <ChartCard title={`Traffic (Sessions) — ${modeLabel}`} loading={allLoading}>
-                <TrendAreaChart
+                <TrendBarChart
                   data={chartData}
                   dataKey="sessions"
                   name="Sessions"
@@ -336,7 +338,7 @@ export default function ClientDashboard() {
               </ChartCard>
 
               <ChartCard title={`Conversions — ${modeLabel}`} loading={allLoading}>
-                <TrendAreaChart
+                <TrendBarChart
                   data={chartData}
                   dataKey="conversions"
                   name="Conversions"
@@ -349,39 +351,75 @@ export default function ClientDashboard() {
 
             {/* Row 2: Ad Spend + Webforms & Calls */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <ChartCard title={`Ad Spend by Platform ($) — ${modeLabel}`} loading={allLoading}>
-                <ResponsiveContainer width="100%" height={300}>
-                  <BarChart data={chartData} margin={{ top: 16, right: 8, left: -10, bottom: 16 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
-                    <XAxis dataKey="label" tick={RotatedTick} interval={0} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} domain={[0, niceMax(chartData.map((d) => (d.googleSpend ?? 0) + (d.metaSpend ?? 0)))]} />
-                    <Tooltip content={(props) => <TooltipCard {...(props as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmt$(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
-                    <Legend wrapperStyle={{ fontSize: 11 }} />
-                    <Bar dataKey="googleSpend" name="Google Ads" fill={COLORS.googleAds} stackId="spend" />
-                    <Bar dataKey="metaSpend" name="Meta Ads" fill={COLORS.metaAds} stackId="spend" radius={[6, 6, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </ChartCard>
+              {(() => {
+                // Hide zero-total series from legend AND ensure the top
+                // visible bar in the stack gets the rounded top radius.
+                const totalGoogle = chartData.reduce((a, d) => a + (d.googleSpend ?? 0), 0);
+                const totalMeta = chartData.reduce((a, d) => a + (d.metaSpend ?? 0), 0);
+                const bars: { key: "googleSpend" | "metaSpend"; name: string; color: string }[] = [];
+                if (totalGoogle > 0) bars.push({ key: "googleSpend", name: "Google Ads", color: COLORS.googleAds });
+                if (totalMeta > 0) bars.push({ key: "metaSpend", name: "Meta Ads", color: COLORS.metaAds });
+                return (
+                  <ChartCard title={`Ad Spend by Platform ($) — ${modeLabel}`} loading={allLoading}>
+                    <ResponsiveContainer width="100%" height={300}>
+                      <BarChart data={chartData} margin={{ top: 16, right: 8, left: -10, bottom: 16 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
+                        <XAxis dataKey="label" tick={RotatedTick} interval={0} axisLine={false} tickLine={false} />
+                        <YAxis tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} domain={[0, niceMax(chartData.map((d) => (d.googleSpend ?? 0) + (d.metaSpend ?? 0)))]} />
+                        <Tooltip content={(props) => <TooltipCard {...(props as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmt$(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
+                        <Legend wrapperStyle={LEGEND_STYLE} />
+                        {bars.map((b, i) => (
+                          <Bar
+                            key={b.key}
+                            dataKey={b.key}
+                            name={b.name}
+                            fill={b.color}
+                            stackId="spend"
+                            radius={i === bars.length - 1 ? [6, 6, 0, 0] : [0, 0, 0, 0]}
+                          />
+                        ))}
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </ChartCard>
+                );
+              })()}
 
-              <ChartCard title="Webforms & Phone Calls" subtitle={modeLabel} loading={allLoading}>
-                <ResponsiveContainer width="100%" height={300}>
-                  <BarChart data={webformsCallsData} margin={{ top: 16, right: 8, left: -16, bottom: 16 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
-                    <XAxis dataKey="label" tick={RotatedTick} interval={0} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} domain={[0, niceMax(webformsCallsData.map((d) => d.__total))]} />
-                    <Tooltip content={(props) => <TooltipCard {...(props as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
-                    <Legend wrapperStyle={{ fontSize: 11 }} />
-                    <Bar dataKey="webformConversions" name="Webform Submissions" fill={COLORS.webforms} stackId="wf" />
-                    <Bar dataKey="phoneCalls" name="Phone Calls" fill={COLORS.phone} stackId="wf" radius={[6, 6, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </ChartCard>
+              {(() => {
+                const totalWf = webformsCallsData.reduce((a, d) => a + (d.webformConversions ?? 0), 0);
+                const totalPh = webformsCallsData.reduce((a, d) => a + (d.phoneCalls ?? 0), 0);
+                const bars: { key: "webformConversions" | "phoneCalls"; name: string; color: string }[] = [];
+                if (totalWf > 0) bars.push({ key: "webformConversions", name: "Webform Submissions", color: COLORS.webforms });
+                if (totalPh > 0) bars.push({ key: "phoneCalls", name: "Phone Calls", color: COLORS.phone });
+                return (
+                  <ChartCard title="Webforms & Phone Calls" subtitle={modeLabel} loading={allLoading}>
+                    <ResponsiveContainer width="100%" height={300}>
+                      <BarChart data={webformsCallsData} margin={{ top: 16, right: 8, left: -16, bottom: 16 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
+                        <XAxis dataKey="label" tick={RotatedTick} interval={0} axisLine={false} tickLine={false} />
+                        <YAxis tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} domain={[0, niceMax(webformsCallsData.map((d) => d.__total))]} />
+                        <Tooltip content={(props) => <TooltipCard {...(props as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
+                        <Legend wrapperStyle={LEGEND_STYLE} />
+                        {bars.map((b, i) => (
+                          <Bar
+                            key={b.key}
+                            dataKey={b.key}
+                            name={b.name}
+                            fill={b.color}
+                            stackId="wf"
+                            radius={i === bars.length - 1 ? [6, 6, 0, 0] : [0, 0, 0, 0]}
+                          />
+                        ))}
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </ChartCard>
+                );
+              })()}
             </div>
 
             {/* Row 3: Conversion Rate + CPL */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <ChartCard title="Conversion Rate (%)" subtitle={modeLabel} loading={allLoading}>
-                <TrendAreaChart
+                <TrendBarChart
                   data={chartData}
                   dataKey="convRate"
                   name="Conv. Rate"
@@ -392,7 +430,7 @@ export default function ClientDashboard() {
               </ChartCard>
 
               <ChartCard title="Cost per Lead ($)" subtitle={modeLabel} loading={allLoading}>
-                <TrendAreaChart
+                <TrendBarChart
                   data={chartData}
                   dataKey="cpl"
                   name="CPL"
@@ -413,7 +451,7 @@ export default function ClientDashboard() {
                       <XAxis dataKey="label" tick={RotatedTick} interval={0} axisLine={false} tickLine={false} />
                       <YAxis tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} domain={[0, niceMax(channelTrafficDataWithTotal.map((r) => r.__total as number))]} />
                       <Tooltip content={(props) => <TooltipCard {...(props as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
-                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                      <Legend wrapperStyle={LEGEND_STYLE} />
                       {allDashChannelNames.map((ch, idx) => (
                         <Bar
                           key={ch}
@@ -435,7 +473,7 @@ export default function ClientDashboard() {
                       <XAxis dataKey="label" tick={RotatedTick} interval={0} axisLine={false} tickLine={false} />
                       <YAxis tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} domain={[0, niceMax(channelConvDataWithTotal.map((r) => r.__total as number))]} />
                       <Tooltip content={(props) => <TooltipCard {...(props as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
-                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                      <Legend wrapperStyle={LEGEND_STYLE} />
                       {allDashChannelNames.map((ch, idx) => (
                         <Bar
                           key={ch}

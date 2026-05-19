@@ -26,7 +26,8 @@ import {
   PeriodSelector,
   ChartCard,
   TooltipCard,
-  TrendAreaChart,
+  TrendBarChart,
+  LEGEND_STYLE,
   CHART_COLORS,
 } from "@/lib/chart-utils";
 
@@ -99,6 +100,30 @@ export default function ClientMetaAdsPage() {
   const latestMeta: MetaAdsDataExtended | null = isCustom
     ? (customQ.data && !isPlatformError(customQ.data) ? customQ.data as MetaAdsDataExtended : null)
     : getSlotMeta(slots.length - 1);
+
+  // Aggregate KPIs across slots so the headline numbers match the active
+  // time-range (e.g. summed spend for "12 Weeks"). Rates are recomputed.
+  const aggMeta = (() => {
+    if (isCustom) return latestMeta;
+    const all = slots.map((_, i) => getSlotMeta(i)).filter((x): x is MetaAdsDataExtended => x !== null);
+    if (!all.length) return null;
+    const spendUsd = all.reduce((a, m) => a + (m.spendUsd ?? 0), 0);
+    const impressions = all.reduce((a, m) => a + (m.impressions ?? 0), 0);
+    // Reach isn't strictly additive (a person reached in multiple weeks gets
+    // counted multiple times) but the platform itself returns a single
+    // reach per period; summing matches what the period-table already does.
+    const reach = all.reduce((a, m) => a + (m.reach ?? 0), 0);
+    const clicks = all.reduce((a, m) => a + (m.clicks ?? 0), 0);
+    const haveConv = all.some((m) => m.conversions != null);
+    const conversions = haveConv ? all.reduce((a, m) => a + (m.conversions ?? 0), 0) : null;
+    const ctr = impressions > 0 ? (clicks / impressions) * 100 : 0;
+    const cpc = clicks > 0 ? spendUsd / clicks : 0;
+    const cpm = impressions > 0 ? (spendUsd / impressions) * 1000 : 0;
+    return {
+      ...latestMeta!, spendUsd, impressions, reach, clicks, conversions,
+      ctr, cpc, cpm,
+    } as MetaAdsDataExtended;
+  })();
 
   const trendData = isCustom
     ? (latestMeta ? [{
@@ -187,18 +212,18 @@ export default function ClientMetaAdsPage() {
           </div>
         )}
 
-        {!isLoading && !isUnconfigured && !isGenericError && !!latestMeta && (
+        {!isLoading && !isUnconfigured && !isGenericError && !!aggMeta && (
           <div className="space-y-5">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <KpiCard label="Spend" value={fmt$(latestMeta.spendUsd)} />
-              <KpiCard label="Impressions" value={fmtNum(latestMeta.impressions)} />
-              <KpiCard label="Reach" value={fmtNum(latestMeta.reach)} />
-              <KpiCard label="Clicks" value={fmtNum(latestMeta.clicks)} />
-              <KpiCard label="CTR" value={fmtPct(latestMeta.ctr)} />
-              <KpiCard label="CPC" value={fmt$(latestMeta.cpc)} />
-              <KpiCard label="CPM" value={fmt$(latestMeta.cpm)} />
-              {latestMeta.conversions != null && (
-                <KpiCard label="Leads" value={fmtNum(latestMeta.conversions)} />
+              <KpiCard label="Spend" value={fmt$(aggMeta.spendUsd)} />
+              <KpiCard label="Impressions" value={fmtNum(aggMeta.impressions)} />
+              <KpiCard label="Reach" value={fmtNum(aggMeta.reach)} />
+              <KpiCard label="Clicks" value={fmtNum(aggMeta.clicks)} />
+              <KpiCard label="CTR" value={fmtPct(aggMeta.ctr)} />
+              <KpiCard label="CPC" value={fmt$(aggMeta.cpc)} />
+              <KpiCard label="CPM" value={fmt$(aggMeta.cpm)} />
+              {aggMeta.conversions != null && (
+                <KpiCard label="Leads" value={fmtNum(aggMeta.conversions)} />
               )}
             </div>
 
@@ -206,7 +231,7 @@ export default function ClientMetaAdsPage() {
               <div className="space-y-4">
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <ChartCard title={`Ad Spend ($) — ${modeLabel}`}>
-                    <TrendAreaChart
+                    <TrendBarChart
                       data={trendData}
                       dataKey="spend"
                       name="Spend"
@@ -217,7 +242,7 @@ export default function ClientMetaAdsPage() {
                   </ChartCard>
 
                   <ChartCard title={`Impressions — ${modeLabel}`}>
-                    <TrendAreaChart
+                    <TrendBarChart
                       data={trendData}
                       dataKey="impressions"
                       name="Impressions"
@@ -230,7 +255,7 @@ export default function ClientMetaAdsPage() {
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <ChartCard title={`Reach — ${modeLabel}`}>
-                    <TrendAreaChart
+                    <TrendBarChart
                       data={trendData}
                       dataKey="reach"
                       name="Reach"
@@ -241,7 +266,7 @@ export default function ClientMetaAdsPage() {
                   </ChartCard>
 
                   <ChartCard title={`Clicks — ${modeLabel}`}>
-                    <TrendAreaChart
+                    <TrendBarChart
                       data={trendData}
                       dataKey="clicks"
                       name="Clicks"
@@ -253,7 +278,7 @@ export default function ClientMetaAdsPage() {
                 </div>
 
                 <ChartCard title={`Leads / Conversions — ${modeLabel}`}>
-                  <TrendAreaChart
+                  <TrendBarChart
                     data={trendData}
                     dataKey="conversions"
                     name="Leads"
@@ -275,7 +300,7 @@ export default function ClientMetaAdsPage() {
                       <YAxis yAxisId="left" tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} />
                       <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} />
                       <Tooltip content={(p) => <TooltipCard {...(p as Parameters<typeof TooltipCard>[0])} formatter={(v, n) => n === "Spend" ? fmt$(v) : fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
-                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                      <Legend wrapperStyle={LEGEND_STYLE} />
                       <Bar yAxisId="left" dataKey="spendUsd" name="Spend" fill={CHART_COLORS.metaAds} radius={[6, 6, 0, 0]} />
                       <Bar yAxisId="right" dataKey="impressions" name="Impressions" fill={CHART_COLORS.cpl} radius={[6, 6, 0, 0]} />
                     </BarChart>
@@ -289,7 +314,7 @@ export default function ClientMetaAdsPage() {
                       <XAxis dataKey="date" tick={{ fontSize: 9, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} tickFormatter={(v: string) => v.slice(5)} />
                       <YAxis tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} />
                       <Tooltip content={(p) => <TooltipCard {...(p as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
-                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                      <Legend wrapperStyle={LEGEND_STYLE} />
                       <Bar dataKey="clicks" name="Clicks" fill={CHART_COLORS.sessions} radius={[6, 6, 0, 0]} />
                       <Bar dataKey="conversions" name="Leads" fill={CHART_COLORS.conversions} radius={[6, 6, 0, 0]} />
                     </BarChart>
@@ -298,9 +323,9 @@ export default function ClientMetaAdsPage() {
               </div>
             )}
 
-            {latestMeta.period && (
+            {latestMeta?.period && (
               <p className="text-xs text-muted-foreground text-right">
-                Period: {latestMeta.period.label}
+                Period: {modeLabel}
                 {latestMeta.cached && " · Cached"}
               </p>
             )}

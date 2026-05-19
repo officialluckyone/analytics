@@ -29,7 +29,8 @@ import {
   PeriodSelector,
   ChartCard,
   TooltipCard,
-  TrendAreaChart,
+  TrendBarChart,
+  LEGEND_STYLE,
   CHANNEL_COLORS,
   CHART_COLORS,
 } from "@/lib/chart-utils";
@@ -128,28 +129,43 @@ export default function ClientConversions() {
   const isGA4NotConfigured = !isLoading && !!latestGA4Result?.isError && (latestGA4Result.error as ApiError)?.status === 422;
   const isWebformsNotConfigured = !isLoading && !!latestWebformsResult?.isError && (latestWebformsResult.error as ApiError)?.status === 422;
 
-  const totalConversions = latestGA4?.conversions ?? 0;
-  const phoneCallCount = latestGA4?.phoneCalls ??
-    (latestGA4?.conversionsByEvent ?? []).find((e) => e.eventName === "phone_call_click")?.count ?? 0;
-  const webformCount = latestWebforms?.total ?? 0;
+  // Aggregate KPI/breakdown totals across all slots so the headline numbers
+  // and breakdowns match the chosen time-range. Custom mode is already a
+  // single aggregated response.
+  const allGA4 = isCustom
+    ? (latestGA4 ? [latestGA4] : [])
+    : slots.map((_, i) => getGA4(i)).filter((x): x is GA4DataExtended => x !== null);
+  const allWebforms = isCustom
+    ? (latestWebforms ? [latestWebforms] : [])
+    : slots.map((_, i) => getWebforms(i)).filter((x): x is SheetsData => x !== null);
+
+  const totalConversions = allGA4.reduce((a, g) => a + (g.conversions ?? 0), 0);
+  const phoneCallCount = allGA4.reduce((a, g) => {
+    if (g.phoneCalls != null) return a + g.phoneCalls;
+    const fromEvent = (g.conversionsByEvent ?? []).find((e) => e.eventName === "phone_call_click")?.count ?? 0;
+    return a + fromEvent;
+  }, 0);
+  const webformCount = allWebforms.reduce((a, w) => a + (w.total ?? 0), 0);
 
   const formBreakdown: { name: string; value: number; fill: string }[] = (() => {
-    if (!latestWebforms?.submissions?.length) return [];
     const counts: Record<string, number> = {};
-    for (const s of latestWebforms.submissions) {
-      counts[s.formName] = (counts[s.formName] ?? 0) + 1;
+    for (const w of allWebforms) {
+      for (const s of w.submissions ?? []) {
+        counts[s.formName] = (counts[s.formName] ?? 0) + 1;
+      }
     }
     return Object.entries(counts)
+      .filter(([, v]) => v > 0)
       .sort((a, b) => b[1] - a[1])
-      .map(([name, count], i) => ({ name, value: count, fill: CHANNEL_COLORS[i % CHANNEL_COLORS.length] }));
+      .map(([name, value], i) => ({ name, value, fill: CHANNEL_COLORS[i % CHANNEL_COLORS.length] }));
   })();
 
   const channelBreakdown: { name: string; value: number; fill: string }[] = (() => {
-    const channels = latestGA4?.dailyByChannel;
-    if (!channels?.length) return [];
     const agg = new Map<string, number>();
-    for (const c of channels) {
-      agg.set(c.channel, (agg.get(c.channel) ?? 0) + (c.conversions ?? 0));
+    for (const g of allGA4) {
+      for (const c of g.dailyByChannel ?? []) {
+        agg.set(c.channel, (agg.get(c.channel) ?? 0) + (c.conversions ?? 0));
+      }
     }
     return Array.from(agg.entries())
       .filter(([, v]) => v > 0)
@@ -175,7 +191,20 @@ export default function ClientConversions() {
         };
       });
 
-  const eventBreakdown: ConversionByEvent[] = latestGA4?.conversionsByEvent ?? [];
+  const eventBreakdown: ConversionByEvent[] = (() => {
+    const agg = new Map<string, { count: number; label: string }>();
+    for (const g of allGA4) {
+      for (const e of g.conversionsByEvent ?? []) {
+        const prev = agg.get(e.eventName);
+        if (prev) prev.count += e.count;
+        else agg.set(e.eventName, { count: e.count, label: e.label || e.eventName });
+      }
+    }
+    return Array.from(agg.entries())
+      .filter(([, v]) => v.count > 0)
+      .map(([eventName, v]) => ({ eventName, label: v.label, count: v.count } as ConversionByEvent))
+      .sort((a, b) => b.count - a.count);
+  })();
   const eventBarData = eventBreakdown.map((e, i) => ({ name: e.label || e.eventName, value: e.count, fill: CHANNEL_COLORS[i % CHANNEL_COLORS.length] }));
 
   function handleRefresh() {
@@ -196,6 +225,7 @@ export default function ClientConversions() {
               mode={mode} setMode={setMode}
               customStart={customStart} setCustomStart={setCustomStart}
               customEnd={customEnd} setCustomEnd={setCustomEnd}
+              modes={["4w", "12w", "6m", "12m", "custom"]}
             />
             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleRefresh} disabled={isLoading}>
               <RefreshCw className={cn("w-3.5 h-3.5", isLoading && "animate-spin")} />
@@ -244,21 +274,29 @@ export default function ClientConversions() {
         )}
 
         <div className="space-y-5">
-          {/* Conversion volume over time */}
-          <ChartCard title={`Conversion Volume Over Time — ${modeLabel}`} loading={isLoading}>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={trendData} margin={{ top: 16, right: 8, left: -16, bottom: 16 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
-                <XAxis dataKey="label" tick={RotatedTick as never} interval={0} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} domain={[0, niceMax(trendData.flatMap((d) => [d.conversions, d.webforms, d.phoneCalls]))]} />
-                <Tooltip content={(p) => <TooltipCard {...(p as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="conversions" name="GA4 Conversions" fill={CHART_COLORS.sessions} radius={[6, 6, 0, 0]} />
-                <Bar dataKey="webforms" name="Webforms" fill={CHART_COLORS.webforms} radius={[6, 6, 0, 0]} />
-                <Bar dataKey="phoneCalls" name="Phone Calls" fill={CHART_COLORS.phone} radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </ChartCard>
+          {/* Conversion volume over time — hide series with no data so the
+              legend stays clean. */}
+          {(() => {
+            const totalConv = trendData.reduce((a, d) => a + (d.conversions ?? 0), 0);
+            const totalWf = trendData.reduce((a, d) => a + (d.webforms ?? 0), 0);
+            const totalPh = trendData.reduce((a, d) => a + (d.phoneCalls ?? 0), 0);
+            return (
+              <ChartCard title={`Conversion Volume Over Time — ${modeLabel}`} loading={isLoading}>
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart data={trendData} margin={{ top: 16, right: 8, left: -16, bottom: 16 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
+                    <XAxis dataKey="label" tick={RotatedTick as never} interval={0} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} domain={[0, niceMax(trendData.flatMap((d) => [d.conversions, d.webforms, d.phoneCalls]))]} />
+                    <Tooltip content={(p) => <TooltipCard {...(p as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
+                    <Legend wrapperStyle={LEGEND_STYLE} />
+                    {totalConv > 0 && <Bar dataKey="conversions" name="GA4 Conversions" fill={CHART_COLORS.sessions} radius={[6, 6, 0, 0]} />}
+                    {totalWf > 0 && <Bar dataKey="webforms" name="Webforms" fill={CHART_COLORS.webforms} radius={[6, 6, 0, 0]} />}
+                    {totalPh > 0 && <Bar dataKey="phoneCalls" name="Phone Calls" fill={CHART_COLORS.phone} radius={[6, 6, 0, 0]} />}
+                  </BarChart>
+                </ResponsiveContainer>
+              </ChartCard>
+            );
+          })()}
 
           {/* Lead source: conversions by channel */}
           {channelBreakdown.length > 0 && (
@@ -298,17 +336,20 @@ export default function ClientConversions() {
             </ChartCard>
           )}
 
-          {/* Phone calls trend chart */}
-          <ChartCard title={`Phone Calls Over Time — ${modeLabel}`} loading={isLoading}>
-            <TrendAreaChart
-              data={trendData}
-              dataKey="phoneCalls"
-              name="Phone Calls"
-              color={CHART_COLORS.phone}
-              height={300}
-              valueFormatter={fmtNum}
-            />
-          </ChartCard>
+          {/* Phone calls trend chart — only render when there is data so we
+              don't surface an empty axis. */}
+          {trendData.some((d) => (d.phoneCalls ?? 0) > 0) && (
+            <ChartCard title={`Phone Calls Over Time — ${modeLabel}`} loading={isLoading}>
+              <TrendBarChart
+                data={trendData}
+                dataKey="phoneCalls"
+                name="Phone Calls"
+                color={CHART_COLORS.phone}
+                height={300}
+                valueFormatter={fmtNum}
+              />
+            </ChartCard>
+          )}
 
           {/* Period summary table */}
           <div className="bg-card border border-border rounded-xl overflow-hidden shadow-sm">

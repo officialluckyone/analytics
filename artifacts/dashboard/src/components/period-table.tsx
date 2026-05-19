@@ -121,8 +121,8 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
                   >
                     <td
                       className={cn(
-                        "px-4 py-2 bg-muted/30",
-                        group.collapsible && "group-hover:bg-muted/50",
+                        "px-4 py-2 bg-muted",
+                        group.collapsible && "group-hover:bg-muted/80",
                         STICKY_LEFT_BASE,
                       )}
                     >
@@ -154,7 +154,8 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
                     }
                     <td
                       className={cn(
-                        "text-right px-4 py-2 text-xs font-semibold text-foreground whitespace-nowrap bg-muted/50",
+                        "text-right px-4 py-2 text-xs font-semibold text-foreground whitespace-nowrap bg-muted",
+                        group.collapsible && "group-hover:bg-muted/80",
                         STICKY_RIGHT_BASE,
                       )}
                     >
@@ -169,7 +170,7 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
                       >
                         <td
                           className={cn(
-                            "px-4 py-2 text-xs whitespace-nowrap bg-card group-hover:bg-muted/20",
+                            "px-4 py-2 text-xs whitespace-nowrap bg-card group-hover:bg-accent",
                             row.indent ? "pl-8" : "",
                             row.bold ? "font-semibold text-foreground" : "text-muted-foreground",
                             STICKY_LEFT_BASE,
@@ -191,7 +192,7 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
                         ))}
                         <td
                           className={cn(
-                            "text-right px-4 py-2 text-xs font-semibold text-foreground whitespace-nowrap bg-muted/20 group-hover:bg-muted/40",
+                            "text-right px-4 py-2 text-xs font-semibold text-foreground whitespace-nowrap bg-card group-hover:bg-accent",
                             STICKY_RIGHT_BASE,
                           )}
                         >

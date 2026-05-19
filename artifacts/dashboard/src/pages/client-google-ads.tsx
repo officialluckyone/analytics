@@ -26,7 +26,8 @@ import {
   PeriodSelector,
   ChartCard,
   TooltipCard,
-  TrendAreaChart,
+  TrendBarChart,
+  LEGEND_STYLE,
   CHART_COLORS,
 } from "@/lib/chart-utils";
 
@@ -99,6 +100,26 @@ export default function ClientGoogleAdsPage() {
   const latestAds: GoogleAdsDataExtended | null = isCustom
     ? (customQ.data && !isPlatformError(customQ.data) ? customQ.data as GoogleAdsDataExtended : null)
     : getSlotAds(slots.length - 1);
+
+  // Aggregate KPIs across the selected period; recompute rate metrics from
+  // summed totals so they remain mathematically correct.
+  const aggAds = (() => {
+    if (isCustom) return latestAds;
+    const all = slots.map((_, i) => getSlotAds(i)).filter((x): x is GoogleAdsDataExtended => x !== null);
+    if (!all.length) return null;
+    const spendUsd = all.reduce((a, g) => a + (g.spendUsd ?? 0), 0);
+    const clicks = all.reduce((a, g) => a + (g.clicks ?? 0), 0);
+    const impressions = all.reduce((a, g) => a + (g.impressions ?? 0), 0);
+    const conversions = all.reduce((a, g) => a + (g.conversions ?? 0), 0);
+    const ctr = impressions > 0 ? (clicks / impressions) * 100 : 0;
+    const cpc = clicks > 0 ? spendUsd / clicks : 0;
+    const conversionRate = clicks > 0 ? (conversions / clicks) * 100 : null;
+    const cpl = conversions > 0 ? spendUsd / conversions : null;
+    return {
+      ...latestAds!, spendUsd, clicks, impressions, conversions,
+      ctr, cpc, conversionRate, cpl,
+    } as GoogleAdsDataExtended;
+  })();
 
   const trendData = isCustom
     ? (latestAds ? [{
@@ -186,24 +207,24 @@ export default function ClientGoogleAdsPage() {
           </div>
         )}
 
-        {!isLoading && !isUnconfigured && !isGenericError && !!latestAds && (
+        {!isLoading && !isUnconfigured && !isGenericError && !!aggAds && (
           <div className="space-y-5">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <KpiCard label="Spend" value={fmt$(latestAds.spendUsd)} />
-              <KpiCard label="Clicks" value={fmtNum(latestAds.clicks)} />
-              <KpiCard label="Impressions" value={fmtNum(latestAds.impressions)} />
-              <KpiCard label="CTR" value={fmtPct(latestAds.ctr)} />
-              <KpiCard label="CPC" value={fmt$(latestAds.cpc)} />
-              <KpiCard label="Conversions" value={latestAds.conversions != null ? fmtNum(latestAds.conversions) : "—"} />
-              <KpiCard label="Conv. Rate" value={latestAds.conversionRate != null ? fmtPct(latestAds.conversionRate) : "—"} />
-              <KpiCard label="CPL" value={latestAds.cpl != null && latestAds.cpl > 0 ? fmt$(latestAds.cpl) : "—"} />
+              <KpiCard label="Spend" value={fmt$(aggAds.spendUsd)} />
+              <KpiCard label="Clicks" value={fmtNum(aggAds.clicks)} />
+              <KpiCard label="Impressions" value={fmtNum(aggAds.impressions)} />
+              <KpiCard label="CTR" value={fmtPct(aggAds.ctr)} />
+              <KpiCard label="CPC" value={fmt$(aggAds.cpc)} />
+              <KpiCard label="Conversions" value={aggAds.conversions != null ? fmtNum(aggAds.conversions) : "—"} />
+              <KpiCard label="Conv. Rate" value={aggAds.conversionRate != null ? fmtPct(aggAds.conversionRate) : "—"} />
+              <KpiCard label="CPL" value={aggAds.cpl != null && aggAds.cpl > 0 ? fmt$(aggAds.cpl) : "—"} />
             </div>
 
             {trendData.length > 0 && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <ChartCard title={`Ad Spend ($) — ${modeLabel}`}>
-                    <TrendAreaChart
+                    <TrendBarChart
                       data={trendData}
                       dataKey="spend"
                       name="Spend"
@@ -214,7 +235,7 @@ export default function ClientGoogleAdsPage() {
                   </ChartCard>
 
                   <ChartCard title={`Clicks — ${modeLabel}`}>
-                    <TrendAreaChart
+                    <TrendBarChart
                       data={trendData}
                       dataKey="clicks"
                       name="Clicks"
@@ -227,7 +248,7 @@ export default function ClientGoogleAdsPage() {
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <ChartCard title={`Impressions — ${modeLabel}`}>
-                    <TrendAreaChart
+                    <TrendBarChart
                       data={trendData}
                       dataKey="impressions"
                       name="Impressions"
@@ -238,7 +259,7 @@ export default function ClientGoogleAdsPage() {
                   </ChartCard>
 
                   <ChartCard title={`Conversions — ${modeLabel}`}>
-                    <TrendAreaChart
+                    <TrendBarChart
                       data={trendData}
                       dataKey="conversions"
                       name="Conversions"
@@ -260,7 +281,7 @@ export default function ClientGoogleAdsPage() {
                     <YAxis yAxisId="left" tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} />
                     <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} />
                     <Tooltip content={(p) => <TooltipCard {...(p as Parameters<typeof TooltipCard>[0])} formatter={(v, n) => n === "Spend" ? fmt$(v) : fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
-                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Legend wrapperStyle={LEGEND_STYLE} />
                     <Bar yAxisId="left" dataKey="spendUsd" name="Spend" fill={CHART_COLORS.googleAds} radius={[6, 6, 0, 0]} />
                     <Bar yAxisId="right" dataKey="clicks" name="Clicks" fill={CHART_COLORS.sessions} radius={[6, 6, 0, 0]} />
                   </BarChart>
@@ -317,9 +338,9 @@ export default function ClientGoogleAdsPage() {
               </div>
             )}
 
-            {latestAds.period && (
+            {latestAds?.period && (
               <p className="text-xs text-muted-foreground text-right">
-                Period: {latestAds.period.label}
+                Period: {modeLabel}
                 {latestAds.cached && " · Cached"}
               </p>
             )}

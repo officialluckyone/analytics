@@ -22,12 +22,12 @@ import {
   type OverviewMode,
   MODE_CONFIG,
   buildSlots,
-  niceMax,
   RotatedTick,
   PeriodSelector,
   ChartCard,
   TooltipCard,
-  TrendAreaChart,
+  TrendBarChart,
+  LEGEND_STYLE,
   CHART_COLORS,
   CHANNEL_COLORS,
 } from "@/lib/chart-utils";
@@ -100,6 +100,29 @@ export default function ClientAnalyticsPage() {
   const latestGA4: GA4DataExtended | null = isCustom
     ? (customQ.data && !isPlatformError(customQ.data) ? customQ.data as GA4DataExtended : null)
     : getSlotGA4(slots.length - 1);
+
+  // Aggregate KPIs across all selected slots so the headline numbers reflect
+  // the chosen time-range (e.g. "12 Weeks" sums sessions across 12 weeks).
+  // Custom mode already returns a single aggregated response.
+  const aggGA4 = (() => {
+    if (isCustom) return latestGA4;
+    const all = slots.map((_, i) => getSlotGA4(i)).filter((x): x is GA4DataExtended => x !== null);
+    if (!all.length) return null;
+    const sessions = all.reduce((a, g) => a + (g.sessions ?? 0), 0);
+    const activeUsers = all.reduce((a, g) => a + (g.activeUsers ?? 0), 0);
+    const newUsers = all.some((g) => g.newUsers != null)
+      ? all.reduce((a, g) => a + (g.newUsers ?? 0), 0)
+      : null;
+    const conversions = all.reduce((a, g) => a + (g.conversions ?? 0), 0);
+    const conversionRate = sessions > 0 ? (conversions / sessions) * 100 : 0;
+    // Weighted bounce-rate by sessions (the closest correct aggregate without
+    // raw bounce counts).
+    const haveBounce = all.some((g) => g.bounceRate != null);
+    const bounceRate = haveBounce && sessions > 0
+      ? all.reduce((a, g) => a + ((g.bounceRate ?? 0) * (g.sessions ?? 0)), 0) / sessions
+      : null;
+    return { ...latestGA4!, sessions, activeUsers, newUsers, conversions, conversionRate, bounceRate } as GA4DataExtended;
+  })();
 
   const trendData = isCustom
     ? (latestGA4 ? [{ label: modeLabel, sessions: latestGA4.sessions, conversions: latestGA4.conversions }] : [])
@@ -187,21 +210,21 @@ export default function ClientAnalyticsPage() {
           </div>
         )}
 
-        {!isLoading && !isUnconfigured && !isGenericError && !!latestGA4 && (
+        {!isLoading && !isUnconfigured && !isGenericError && !!aggGA4 && (
           <div className="space-y-5">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              <KpiCard label="Sessions" value={fmtNum(latestGA4.sessions)} />
-              <KpiCard label="Users" value={fmtNum(latestGA4.activeUsers)} />
-              <KpiCard label="New Users" value={latestGA4.newUsers != null ? fmtNum(latestGA4.newUsers) : "—"} />
-              <KpiCard label="Conversions" value={fmtNum(latestGA4.conversions)} />
-              <KpiCard label="Conv. Rate" value={fmtPct(latestGA4.conversionRate)} />
-              <KpiCard label="Bounce Rate" value={latestGA4.bounceRate != null ? fmtPct(latestGA4.bounceRate) : "—"} />
+              <KpiCard label="Sessions" value={fmtNum(aggGA4.sessions)} />
+              <KpiCard label="Users" value={fmtNum(aggGA4.activeUsers)} />
+              <KpiCard label="New Users" value={aggGA4.newUsers != null ? fmtNum(aggGA4.newUsers) : "—"} />
+              <KpiCard label="Conversions" value={fmtNum(aggGA4.conversions)} />
+              <KpiCard label="Conv. Rate" value={fmtPct(aggGA4.conversionRate)} />
+              <KpiCard label="Bounce Rate" value={aggGA4.bounceRate != null ? fmtPct(aggGA4.bounceRate) : "—"} />
             </div>
 
             {trendData.length > 0 && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <ChartCard title={`Sessions — ${modeLabel}`}>
-                  <TrendAreaChart
+                  <TrendBarChart
                     data={trendData}
                     dataKey="sessions"
                     name="Sessions"
@@ -212,7 +235,7 @@ export default function ClientAnalyticsPage() {
                 </ChartCard>
 
                 <ChartCard title={`Conversions — ${modeLabel}`}>
-                  <TrendAreaChart
+                  <TrendBarChart
                     data={trendData}
                     dataKey="conversions"
                     name="Conversions"
@@ -233,7 +256,7 @@ export default function ClientAnalyticsPage() {
                     <YAxis yAxisId="left" tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} />
                     <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} />
                     <Tooltip content={(p) => <TooltipCard {...(p as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
-                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Legend wrapperStyle={LEGEND_STYLE} />
                     <Bar yAxisId="left" dataKey="sessions" name="Sessions" fill={CHART_COLORS.sessions} radius={[6, 6, 0, 0]} />
                     <Bar yAxisId="right" dataKey="keyEvents" name="Conversions" fill={CHART_COLORS.conversions} radius={[6, 6, 0, 0]} />
                   </BarChart>
@@ -277,9 +300,9 @@ export default function ClientAnalyticsPage() {
               </div>
             )}
 
-            {latestGA4.period && (
+            {latestGA4?.period && (
               <p className="text-xs text-muted-foreground text-right">
-                Period: {latestGA4.period.label}
+                Period: {modeLabel}
                 {latestGA4.cached && " · Cached"}
               </p>
             )}
