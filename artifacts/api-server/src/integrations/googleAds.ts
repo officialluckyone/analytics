@@ -33,9 +33,10 @@ export interface GoogleAdsDailyRow {
   date: string;         // YYYY-MM-DD
   spendUsd: number;
   impressions: number;
+  cpm: number;          // cost per thousand impressions USD
   clicks: number;
-  ctr: number;
-  cpc: number;
+  ctr: number;          // 0–100 percent
+  cpc: number;          // USD
   conversions: number;
   costPerConversion: number;
 }
@@ -50,8 +51,8 @@ export interface GoogleAdsData {
   conversions: number;
   conversionRate: number; // 0–100 percent
   costPerConversion: number;
-  campaigns: number;          // count (backward compat)
-  campaignList: GoogleAdsCampaign[];
+  campaignCount: number;      // total campaigns with data
+  campaigns: GoogleAdsCampaign[]; // per-campaign breakdown array
   dailySeries: GoogleAdsDailyRow[];
   period: DateRange;
 }
@@ -196,7 +197,9 @@ export async function fetchGoogleAdsData(
     };
   };
 
-  const dailyMap = new Map<string, GoogleAdsDailyRow>();
+  // Accumulate raw totals per date; derive computed metrics only after full aggregation
+  type DailyAccumulator = { date: string; spendUsd: number; impressions: number; clicks: number; conversions: number };
+  const dailyMap = new Map<string, DailyAccumulator>();
 
   for (const raw of dailyResults as DailyRow[]) {
     const date = raw.segments?.date ?? "";
@@ -204,7 +207,6 @@ export async function fetchGoogleAdsData(
     const clicks = parseInt(raw.metrics?.clicks ?? "0", 10) || 0;
     const impressions = parseInt(raw.metrics?.impressions ?? "0", 10) || 0;
     const costMicros = parseInt(raw.metrics?.costMicros ?? "0", 10) || 0;
-    const ctrRaw = parseFloat(raw.metrics?.ctr ?? "0") || 0;
     const conversions = parseFloat(raw.metrics?.conversions ?? "0") || 0;
     const spendUsd = costMicros / 1_000_000;
 
@@ -215,29 +217,30 @@ export async function fetchGoogleAdsData(
       existing.clicks += clicks;
       existing.conversions += conversions;
     } else {
-      dailyMap.set(date, {
-        date,
-        spendUsd,
-        impressions,
-        clicks,
-        ctr: ctrRaw * 100,
-        cpc: clicks > 0 ? spendUsd / clicks : 0,
-        conversions,
-        costPerConversion: conversions > 0 ? spendUsd / conversions : 0,
-      });
+      dailyMap.set(date, { date, spendUsd, impressions, clicks, conversions });
     }
   }
 
-  const dailySeries = Array.from(dailyMap.values())
+  // Compute all derived metrics from aggregated date-level totals
+  const dailySeries: GoogleAdsDailyRow[] = Array.from(dailyMap.values())
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map((r) => ({
-      ...r,
-      spendUsd: parseFloat(r.spendUsd.toFixed(2)),
-      ctr: parseFloat(r.ctr.toFixed(4)),
-      cpc: parseFloat(r.cpc.toFixed(4)),
-      conversions: parseFloat(r.conversions.toFixed(2)),
-      costPerConversion: parseFloat(r.costPerConversion.toFixed(2)),
-    }));
+    .map((r) => {
+      const ctr = r.impressions > 0 ? (r.clicks / r.impressions) * 100 : 0;
+      const cpc = r.clicks > 0 ? r.spendUsd / r.clicks : 0;
+      const cpm = r.impressions > 0 ? (r.spendUsd / r.impressions) * 1000 : 0;
+      const costPerConversion = r.conversions > 0 ? r.spendUsd / r.conversions : 0;
+      return {
+        date: r.date,
+        spendUsd: parseFloat(r.spendUsd.toFixed(2)),
+        impressions: r.impressions,
+        cpm: parseFloat(cpm.toFixed(4)),
+        clicks: r.clicks,
+        ctr: parseFloat(ctr.toFixed(4)),
+        cpc: parseFloat(cpc.toFixed(4)),
+        conversions: parseFloat(r.conversions.toFixed(2)),
+        costPerConversion: parseFloat(costPerConversion.toFixed(2)),
+      };
+    });
 
   // ── Aggregate totals ──
   let totalClicks = 0, totalImpressions = 0, totalSpendUsd = 0, totalConversions = 0;
@@ -264,8 +267,8 @@ export async function fetchGoogleAdsData(
     conversions: parseFloat(totalConversions.toFixed(2)),
     conversionRate: parseFloat(conversionRate.toFixed(4)),
     costPerConversion: parseFloat(costPerConversion.toFixed(2)),
-    campaigns: campaignList.length,
-    campaignList,
+    campaignCount: campaignList.length,
+    campaigns: campaignList,
     dailySeries,
     period,
   };
