@@ -33,12 +33,14 @@ import { ArrowLeft, Upload, X, Plus, Check, ChevronDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useUpload } from "@workspace/object-storage-web";
 import { COUNTRIES } from "@/lib/countries";
+import { CURRENCY_OPTIONS } from "@/lib/currency";
 
 type EventCategory = "webform" | "phone" | "ignore";
 
 const schema = z.object({
   name: z.string().min(1, "Name is required"),
   domain: z.string().min(1, "Domain is required"),
+  currency: z.string().min(1, "Currency is required"),
   gtmId: z.string().optional(),
   metaPixelId: z.string().optional(),
   ga4PropertyId: z.string().optional(),
@@ -372,6 +374,7 @@ export default function ClientSettings() {
     defaultValues: {
       name: "",
       domain: "",
+      currency: "AUD",
       gtmId: "",
       metaPixelId: "",
       ga4PropertyId: "",
@@ -391,6 +394,7 @@ export default function ClientSettings() {
       form.reset({
         name: client.name,
         domain: client.domain,
+        currency: client.currency ?? "AUD",
         gtmId: client.gtmId ?? "",
         metaPixelId: client.metaPixelId ?? "",
         ga4PropertyId: client.credentials?.ga4PropertyId ?? "",
@@ -416,6 +420,7 @@ export default function ClientSettings() {
         data: {
           name: values.name,
           domain: values.domain,
+          currency: values.currency,
           gtmId: values.gtmId || null,
           metaPixelId: values.metaPixelId || null,
           logoUrl: logoUrl || null,
@@ -528,6 +533,28 @@ export default function ClientSettings() {
                 {form.formState.errors.domain && (
                   <p className="text-xs text-destructive">{form.formState.errors.domain.message}</p>
                 )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="currency">Currency</Label>
+                <p className="text-xs text-muted-foreground">Used to format Ad spend, CPC, CPL and other monetary values on this client's dashboards.</p>
+                <Controller
+                  control={form.control}
+                  name="currency"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger data-testid="select-currency">
+                        <SelectValue placeholder="Select currency" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {CURRENCY_OPTIONS.map((c) => (
+                          <SelectItem key={c.code} value={c.code} data-testid={`currency-option-${c.code}`}>
+                            {c.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="gtmId">GTM Container ID</Label>

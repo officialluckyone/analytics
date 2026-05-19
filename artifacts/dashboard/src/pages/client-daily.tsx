@@ -41,12 +41,14 @@ function getModeParams(mode: DailyMode, customStart: string, customEnd: string):
 }
 
 function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
-function fmt$(n: number) { return "$" + n.toFixed(2); }
+import { formatMoney, useClientCurrency, currencySymbol } from "@/lib/currency";
 function fmtPct(n: number) { return n.toFixed(1) + "%"; }
 
 export default function ClientDaily() {
   const { id } = useParams<{ id: string }>();
   const clientId = parseInt(id);
+  const currency = useClientCurrency(clientId);
+  const fmt$ = (n: number) => formatMoney(n, currency);
   const { getToken } = useAuth();
   const [mode, setMode] = useState<DailyMode>("last14");
   const [refreshKey, setRefreshKey] = useState(0);
@@ -220,7 +222,7 @@ export default function ClientDaily() {
         </Link>
       ) : undefined,
       rows: [
-        { key: "gads_spend", label: "Spend ($)", indent: true, bold: true, values: gadsSpend.map((v) => v !== null ? fmt$(v) : null), total: isGadsNotConfigured ? null : fmt$(sumArr(gadsSpend)) },
+        { key: "gads_spend", label: `Spend (${currencySymbol(currency).trim()})`, indent: true, bold: true, values: gadsSpend.map((v) => v !== null ? fmt$(v) : null), total: isGadsNotConfigured ? null : fmt$(sumArr(gadsSpend)) },
         { key: "gads_clicks", label: "Clicks", indent: true, values: gadsClicks.map((v) => v !== null ? fmtNum(v) : null), total: isGadsNotConfigured ? null : fmtNum(sumArr(gadsClicks)) },
         { key: "gads_conv", label: "Conversions", indent: true, values: gadsConv.map((v) => v !== null ? fmtNum(v) : null), total: isGadsNotConfigured ? null : fmtNum(sumArr(gadsConv)) },
       ],
@@ -236,7 +238,7 @@ export default function ClientDaily() {
         </Link>
       ) : undefined,
       rows: [
-        { key: "meta_spend", label: "Spend ($)", indent: true, bold: true, values: metaSpend.map((v) => v !== null ? fmt$(v) : null), total: isMetaNotConfigured ? null : fmt$(sumArr(metaSpend)) },
+        { key: "meta_spend", label: `Spend (${currencySymbol(currency).trim()})`, indent: true, bold: true, values: metaSpend.map((v) => v !== null ? fmt$(v) : null), total: isMetaNotConfigured ? null : fmt$(sumArr(metaSpend)) },
         { key: "meta_clicks", label: "Clicks", indent: true, values: metaClicks.map((v) => v !== null ? fmtNum(v) : null), total: isMetaNotConfigured ? null : fmtNum(sumArr(metaClicks)) },
         { key: "meta_leads", label: "Leads", indent: true, values: metaLeads.map((v) => v !== null ? fmtNum(v) : null), total: isMetaNotConfigured ? null : fmtNum(sumArr(metaLeads)) },
       ],

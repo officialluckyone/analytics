@@ -16,6 +16,8 @@ export interface Client {
   gtmId?: string | null;
   metaPixelId?: string | null;
   logoUrl?: string | null;
+  /** ISO 4217 currency code used to display monetary values for this client (e.g. AUD, IDR, USD). */
+  currency?: string;
   credentialsConfigured: boolean;
   createdAt: string;
   updatedAt: string;
@@ -77,6 +79,7 @@ export interface UpdateClientInput {
   gtmId?: string | null;
   metaPixelId?: string | null;
   logoUrl?: string | null;
+  currency?: string;
   credentials?: UpdateClientInputCredentials;
 }
 

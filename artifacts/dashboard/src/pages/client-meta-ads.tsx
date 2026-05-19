@@ -32,7 +32,7 @@ import {
 } from "@/lib/chart-utils";
 
 function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
-function fmt$(n: number) { return "$" + n.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+import { formatMoney, useClientCurrency, currencySymbol } from "@/lib/currency";
 function fmtPct(n: number) { return n.toFixed(2) + "%"; }
 
 function isPlatformError(d: unknown): d is PlatformError {
@@ -51,6 +51,8 @@ function KpiCard({ label, value, loading }: { label: string; value: string; load
 export default function ClientMetaAdsPage() {
   const { id } = useParams<{ id: string }>();
   const clientId = parseInt(id);
+  const currency = useClientCurrency(clientId);
+  const fmt$ = (n: number) => formatMoney(n, currency);
   const { getToken } = useAuth();
   const [mode, setMode] = useState<OverviewMode>("12w");
   const [customStart, setCustomStart] = useState(() => format(subDays(new Date(), 29), "yyyy-MM-dd"));
@@ -231,7 +233,7 @@ export default function ClientMetaAdsPage() {
             {trendData.length > 0 && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <ChartCard title={`Ad Spend ($) — ${modeLabel}`}>
+                  <ChartCard title={`Ad Spend (${currencySymbol(currency).trim()}) — ${modeLabel}`}>
                     <TrendBarChart
                       data={trendData}
                       dataKey="spend"

@@ -35,7 +35,7 @@ function isPlatformError(d: unknown): d is PlatformError {
 }
 
 function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
-function fmt$(n: number) { return "$" + n.toFixed(2); }
+import { formatMoney, useClientCurrency, currencySymbol } from "@/lib/currency";
 function fmtPct(n: number) { return n.toFixed(1) + "%"; }
 function sumOrNull(vals: (number | null)[]): number | null {
   if (vals.every((v) => v === null)) return null;
@@ -77,6 +77,8 @@ function buildWeekSlots(mode: WeekMode, customStart: string, customEnd: string) 
 export default function ClientWeekly() {
   const { id } = useParams<{ id: string }>();
   const clientId = parseInt(id);
+  const currency = useClientCurrency(clientId);
+  const fmt$ = (n: number) => formatMoney(n, currency);
 
   const [weekMode, setWeekMode] = useState<WeekMode>("12w");
   const [customStart, setCustomStart] = useState(() => format(subDays(new Date(), 83), "yyyy-MM-dd"));
@@ -243,14 +245,14 @@ export default function ClientWeekly() {
         </Link>
       ) : undefined,
       rows: [
-        { key: "gads_spend", label: "Spend ($)", indent: true, bold: true, values: gadsSpend.map((v) => v !== null ? fmt$(v) : null), total: makeTotalDollars(gadsSpend) },
+        { key: "gads_spend", label: `Spend (${currencySymbol(currency).trim()})`, indent: true, bold: true, values: gadsSpend.map((v) => v !== null ? fmt$(v) : null), total: makeTotalDollars(gadsSpend) },
         { key: "gads_clicks", label: "Clicks", indent: true, values: fmtVals(gadsClicks), total: makeTotal(gadsClicks) },
         { key: "gads_impressions", label: "Impressions", indent: true, values: fmtVals(gadsImpressions), total: makeTotal(gadsImpressions) },
         { key: "gads_ctr", label: "CTR", indent: true, values: gadsCtr, total: null },
-        { key: "gads_cpc", label: "CPC ($)", indent: true, values: gadsCpc, total: null },
+        { key: "gads_cpc", label: `CPC (${currencySymbol(currency).trim()})`, indent: true, values: gadsCpc, total: null },
         { key: "gads_conversions", label: "Conversions", indent: true, values: fmtVals(gadsConversions), total: makeTotal(gadsConversions) },
         { key: "gads_conv_rate", label: "Conv. Rate (%)", indent: true, values: gadsConvRate, total: null },
-        { key: "gads_cpl", label: "CPL ($)", indent: true, values: gadsCpl, total: null },
+        { key: "gads_cpl", label: `CPL (${currencySymbol(currency).trim()})`, indent: true, values: gadsCpl, total: null },
       ],
     },
     {
@@ -264,13 +266,13 @@ export default function ClientWeekly() {
         </Link>
       ) : undefined,
       rows: [
-        { key: "meta_spend", label: "Spend ($)", indent: true, bold: true, values: metaSpend.map((v) => v !== null ? fmt$(v) : null), total: makeTotalDollars(metaSpend) },
+        { key: "meta_spend", label: `Spend (${currencySymbol(currency).trim()})`, indent: true, bold: true, values: metaSpend.map((v) => v !== null ? fmt$(v) : null), total: makeTotalDollars(metaSpend) },
         { key: "meta_impressions", label: "Impressions", indent: true, values: fmtVals(metaImpressions), total: makeTotal(metaImpressions) },
         { key: "meta_reach", label: "Reach", indent: true, values: fmtVals(metaReach), total: makeTotal(metaReach) },
         { key: "meta_clicks", label: "Clicks", indent: true, values: fmtVals(metaClicks), total: makeTotal(metaClicks) },
         { key: "meta_ctr", label: "CTR", indent: true, values: metaCtr, total: null },
-        { key: "meta_cpc", label: "CPC ($)", indent: true, values: metaCpc, total: null },
-        { key: "meta_cpm", label: "CPM ($)", indent: true, values: metaCpm, total: null },
+        { key: "meta_cpc", label: `CPC (${currencySymbol(currency).trim()})`, indent: true, values: metaCpc, total: null },
+        { key: "meta_cpm", label: `CPM (${currencySymbol(currency).trim()})`, indent: true, values: metaCpm, total: null },
       ],
     },
   ];

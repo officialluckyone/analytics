@@ -23,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { addWeeks, addMonths, startOfWeek, format, parseISO } from "date-fns";
 import type { PeriodMode } from "@/lib/period";
+import { formatMoney } from "@/lib/currency";
 
 function isPlatformError(d: unknown): d is PlatformError {
   return typeof d === "object" && d !== null && "error" in d && (d as PlatformError).error === true;
@@ -51,6 +52,7 @@ interface TrendProps {
   clientId: number;
   mode: PeriodMode;
   anchor: string;
+  currency?: string;
 }
 
 const SERIES_COUNT = 8; // weeks, or 6 for months
@@ -124,7 +126,7 @@ export function GA4TrendChart({ clientId, mode, anchor }: TrendProps) {
 
 // ─── Google Ads Trend ─────────────────────────────────────────────────────────
 
-export function GoogleAdsTrendChart({ clientId, mode, anchor }: TrendProps) {
+export function GoogleAdsTrendChart({ clientId, mode, anchor, currency }: TrendProps) {
   const count = mode === "weekly" ? SERIES_COUNT : MONTHS_COUNT;
   const slots = buildPeriodSlots(mode, anchor, count);
 
@@ -175,7 +177,7 @@ export function GoogleAdsTrendChart({ clientId, mode, anchor }: TrendProps) {
             <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
             <XAxis dataKey="label" tick={{ fontSize: 10 }} />
             <YAxis tick={{ fontSize: 10 }} />
-            <Tooltip formatter={(v: number) => `$${v.toFixed(2)}`} />
+            <Tooltip formatter={(v: number) => formatMoney(v, currency)} />
             <Area type="monotone" dataKey="spend" name="Spend" stroke="hsl(217,91%,60%)" strokeWidth={2} fill="url(#gadsGradSpend)" connectNulls />
           </AreaChart>
         </ResponsiveContainer>
@@ -216,7 +218,7 @@ const COMBINED_COLORS = {
   adSpend: "hsl(38,92%,50%)",
 };
 
-export function CombinedTrendsSection({ clientId, anchor }: { clientId: number; anchor: string }) {
+export function CombinedTrendsSection({ clientId, anchor, currency }: { clientId: number; anchor: string; currency?: string }) {
   const [mode, setMode] = useState<PeriodMode>("weekly");
   const count = mode === "weekly" ? 12 : 6;
   const slots = buildPeriodSlots(mode, anchor, count);
@@ -388,7 +390,7 @@ export function CombinedTrendsSection({ clientId, anchor }: { clientId: number; 
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
                 <XAxis dataKey="label" tick={{ fontSize: 10 }} />
                 <YAxis tick={{ fontSize: 10 }} />
-                <Tooltip formatter={(v: number) => `$${v.toFixed(2)}`} />
+                <Tooltip formatter={(v: number) => formatMoney(v, currency)} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
                 <Area
                   type="monotone"
@@ -410,7 +412,7 @@ export function CombinedTrendsSection({ clientId, anchor }: { clientId: number; 
 
 // ─── Meta Ads Trend ───────────────────────────────────────────────────────────
 
-export function MetaAdsTrendChart({ clientId, mode, anchor }: TrendProps) {
+export function MetaAdsTrendChart({ clientId, mode, anchor, currency }: TrendProps) {
   const count = mode === "weekly" ? SERIES_COUNT : MONTHS_COUNT;
   const slots = buildPeriodSlots(mode, anchor, count);
 
@@ -461,7 +463,7 @@ export function MetaAdsTrendChart({ clientId, mode, anchor }: TrendProps) {
             <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
             <XAxis dataKey="label" tick={{ fontSize: 10 }} />
             <YAxis tick={{ fontSize: 10 }} />
-            <Tooltip formatter={(v: number) => `$${v.toFixed(2)}`} />
+            <Tooltip formatter={(v: number) => formatMoney(v, currency)} />
             <Area type="monotone" dataKey="spend" name="Spend" stroke="hsl(199,89%,48%)" strokeWidth={2} fill="url(#metaGradSpend)" connectNulls />
           </AreaChart>
         </ResponsiveContainer>

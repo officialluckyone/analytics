@@ -19,10 +19,18 @@ function fmtNum(n: number) {
   return n.toLocaleString();
 }
 
-function fmtUsd(n: number) {
-  if (n === 0) return "$0";
-  if (n >= 1_000) return `$${(n / 1_000).toFixed(1)}k`;
-  return `$${n.toFixed(0)}`;
+import { currencySymbol } from "@/lib/currency";
+
+function fmtMoneyShort(n: number, currency: string) {
+  const sym = currencySymbol(currency);
+  if (n === 0) return `${sym}0`;
+  if (currency === "IDR") {
+    if (n >= 1_000_000) return `${sym}${(n / 1_000_000).toFixed(1)}M`;
+    if (n >= 1_000) return `${sym}${(n / 1_000).toFixed(0)}k`;
+    return `${sym}${Math.round(n)}`;
+  }
+  if (n >= 1_000) return `${sym}${(n / 1_000).toFixed(1)}k`;
+  return `${sym}${n.toFixed(0)}`;
 }
 
 interface ClientLogoProps {
@@ -95,6 +103,7 @@ interface ClientCardProps {
     name: string;
     domain: string;
     logoUrl?: string | null;
+    currency?: string;
     credentialsConfigured: boolean;
     updatedAt: string;
   };
@@ -197,13 +206,13 @@ function ClientCard({ client }: ClientCardProps) {
             <div className="w-px h-7 bg-border shrink-0" />
             <InsightChip
               label="Ad Spend"
-              value={!configured ? "—" : summary ? (summary.totalAdSpend > 0 ? fmtUsd(summary.totalAdSpend) : "—") : "—"}
+              value={!configured ? "—" : summary ? (summary.totalAdSpend > 0 ? fmtMoneyShort(summary.totalAdSpend, client.currency ?? "AUD") : "—") : "—"}
               loading={configured && summaryLoading && !summary}
             />
             <div className="w-px h-7 bg-border shrink-0" />
             <InsightChip
               label="CPL"
-              value={!configured ? "—" : summary ? (summary.costPerLead > 0 ? fmtUsd(summary.costPerLead) : "—") : "—"}
+              value={!configured ? "—" : summary ? (summary.costPerLead > 0 ? fmtMoneyShort(summary.costPerLead, client.currency ?? "AUD") : "—") : "—"}
               loading={configured && summaryLoading && !summary}
             />
           </div>

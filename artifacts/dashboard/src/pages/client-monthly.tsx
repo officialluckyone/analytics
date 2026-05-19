@@ -35,7 +35,7 @@ function isPlatformError(d: unknown): d is PlatformError {
 }
 
 function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
-function fmt$(n: number) { return "$" + n.toFixed(2); }
+import { formatMoney, useClientCurrency, currencySymbol } from "@/lib/currency";
 function fmtPct(n: number) { return n.toFixed(1) + "%"; }
 function sumOrNull(vals: (number | null)[]): number | null {
   if (vals.every((v) => v === null)) return null;
@@ -75,6 +75,8 @@ function buildMonthSlots(mode: MonthMode, customStart: string, customEnd: string
 export default function ClientMonthly() {
   const { id } = useParams<{ id: string }>();
   const clientId = parseInt(id);
+  const currency = useClientCurrency(clientId);
+  const fmt$ = (n: number) => formatMoney(n, currency);
 
   const [monthMode, setMonthMode] = useState<MonthMode>("12m");
   const [customStart, setCustomStart] = useState(() => format(addMonths(new Date(), -11), "yyyy-MM"));
@@ -267,14 +269,14 @@ export default function ClientMonthly() {
         </Link>
       ) : undefined,
       rows: [
-        { key: "gads_spend", label: "Spend ($)", indent: true, bold: true, values: gadsSpend.map((v) => v !== null ? fmt$(v) : null), total: makeTotalDollars(gadsSpend) },
+        { key: "gads_spend", label: `Spend (${currencySymbol(currency).trim()})`, indent: true, bold: true, values: gadsSpend.map((v) => v !== null ? fmt$(v) : null), total: makeTotalDollars(gadsSpend) },
         { key: "gads_clicks", label: "Clicks", indent: true, values: formatValues(gadsClicks), total: makeTotal(gadsClicks) },
         { key: "gads_impressions", label: "Impressions", indent: true, values: formatValues(gadsImpressions), total: makeTotal(gadsImpressions) },
         { key: "gads_ctr", label: "CTR", indent: true, values: gadsCtr, total: null },
-        { key: "gads_cpc", label: "CPC ($)", indent: true, values: gadsCpc, total: null },
+        { key: "gads_cpc", label: `CPC (${currencySymbol(currency).trim()})`, indent: true, values: gadsCpc, total: null },
         { key: "gads_conversions", label: "Conversions", indent: true, values: formatValues(gadsConversions), total: makeTotal(gadsConversions) },
         { key: "gads_conv_rate", label: "Conv. Rate (%)", indent: true, values: gadsConvRate, total: null },
-        { key: "gads_cpl", label: "CPL ($)", indent: true, values: gadsCpl, total: null },
+        { key: "gads_cpl", label: `CPL (${currencySymbol(currency).trim()})`, indent: true, values: gadsCpl, total: null },
         { key: "gads_campaigns", label: "Campaigns", indent: true, values: formatValues(gadsCampaigns), total: null },
       ],
     },
@@ -291,13 +293,13 @@ export default function ClientMonthly() {
         </Link>
       ) : undefined,
       rows: [
-        { key: "meta_spend", label: "Spend ($)", indent: true, bold: true, values: metaSpend.map((v) => v !== null ? fmt$(v) : null), total: makeTotalDollars(metaSpend) },
+        { key: "meta_spend", label: `Spend (${currencySymbol(currency).trim()})`, indent: true, bold: true, values: metaSpend.map((v) => v !== null ? fmt$(v) : null), total: makeTotalDollars(metaSpend) },
         { key: "meta_impressions", label: "Impressions", indent: true, values: formatValues(metaImpressions), total: makeTotal(metaImpressions) },
         { key: "meta_reach", label: "Reach", indent: true, values: formatValues(metaReach), total: makeTotal(metaReach) },
         { key: "meta_clicks", label: "Clicks", indent: true, values: formatValues(metaClicks), total: makeTotal(metaClicks) },
         { key: "meta_ctr", label: "CTR", indent: true, values: metaCtr, total: null },
-        { key: "meta_cpc", label: "CPC ($)", indent: true, values: metaCpc, total: null },
-        { key: "meta_cpm", label: "CPM ($)", indent: true, values: metaCpm, total: null },
+        { key: "meta_cpc", label: `CPC (${currencySymbol(currency).trim()})`, indent: true, values: metaCpc, total: null },
+        { key: "meta_cpm", label: `CPM (${currencySymbol(currency).trim()})`, indent: true, values: metaCpm, total: null },
       ],
     },
   ];

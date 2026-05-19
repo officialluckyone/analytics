@@ -58,7 +58,7 @@ function isPlatformError(d: unknown): d is PlatformError {
 }
 
 function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
-function fmt$(n: number) { return "$" + n.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+import { formatMoney, useClientCurrency, currencySymbol } from "@/lib/currency";
 function fmtPct(n: number) { return n.toFixed(1) + "%"; }
 
 function KpiCard({ label, value, sub, loading }: { label: string; value: string; sub?: string; loading?: boolean }) {
@@ -77,6 +77,8 @@ function KpiCard({ label, value, sub, loading }: { label: string; value: string;
 export default function ClientDashboard() {
   const { id } = useParams<{ id: string }>();
   const clientId = parseInt(id);
+  const currency = useClientCurrency(clientId);
+  const fmt$ = (n: number) => formatMoney(n, currency);
   const { getToken } = useAuth();
   const [mode, setMode] = useState<OverviewMode>("12w");
   const [customStart, setCustomStart] = useState(() => format(subDays(new Date(), 29), "yyyy-MM-dd"));
@@ -369,7 +371,7 @@ export default function ClientDashboard() {
                 if (totalGoogle > 0) bars.push({ key: "googleSpend", name: "Google Ads", color: COLORS.googleAds });
                 if (totalMeta > 0) bars.push({ key: "metaSpend", name: "Meta Ads", color: COLORS.metaAds });
                 return (
-                  <ChartCard title={`Ad Spend by Platform ($) — ${modeLabel}`} loading={allLoading}>
+                  <ChartCard title={`Ad Spend by Platform (${currencySymbol(currency).trim()}) — ${modeLabel}`} loading={allLoading}>
                     <ResponsiveContainer width="100%" height={300}>
                       <BarChart data={chartData} margin={{ top: 16, right: 8, left: -10, bottom: 16 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
@@ -438,7 +440,7 @@ export default function ClientDashboard() {
                 />
               </ChartCard>
 
-              <ChartCard title="Cost per Lead ($)" subtitle={modeLabel} loading={allLoading}>
+              <ChartCard title={`Cost per Lead (${currencySymbol(currency).trim()})`} subtitle={modeLabel} loading={allLoading}>
                 <TrendBarChart
                   data={chartData}
                   dataKey="cpl"

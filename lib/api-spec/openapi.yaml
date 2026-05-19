@@ -521,6 +521,9 @@ components:
         logoUrl:
           type: string
           nullable: true
+        currency:
+          type: string
+          description: ISO 4217 currency code used to display monetary values for this client (e.g. AUD, IDR, USD).
         credentialsConfigured:
           type: boolean
         createdAt:
@@ -622,6 +625,8 @@ components:
         logoUrl:
           type: string
           nullable: true
+        currency:
+          type: string
         credentials:
           type: object
           properties:

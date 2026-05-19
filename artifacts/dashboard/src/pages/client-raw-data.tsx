@@ -39,10 +39,7 @@ function fmtNum(n: number | null | undefined) {
   if (n == null) return "—";
   return Number(n).toLocaleString("en-AU", { maximumFractionDigits: 4 });
 }
-function fmt$(n: number | null | undefined) {
-  if (n == null) return "—";
-  return "$" + Number(n).toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
+import { formatMoney, useClientCurrency } from "@/lib/currency";
 function fmtPct(n: number | null | undefined) {
   if (n == null) return "—";
   return Number(n).toFixed(2) + "%";
@@ -205,7 +202,9 @@ const GA4_EVENTS_COLS: TableColumn<RawGA4EventRow>[] = [
   { key: "keyEvents", label: "Key Events", fmt: (v) => fmtNum(v as number), numeric: true },
 ];
 
-const GADS_COLS: TableColumn<RawGoogleAdsRow>[] = [
+type Fmt$ = (n: number | null | undefined) => string;
+
+const buildGadsCols = (fmt$: Fmt$): TableColumn<RawGoogleAdsRow>[] => [
   { key: "date", label: "Date" },
   { key: "cost", label: "Cost", fmt: (v) => fmt$(v as number), numeric: true },
   { key: "impressions", label: "Impressions", fmt: (v) => fmtNum(v as number), numeric: true },
@@ -216,7 +215,7 @@ const GADS_COLS: TableColumn<RawGoogleAdsRow>[] = [
   { key: "cpl", label: "Cost / Conv.", fmt: (v) => fmt$(v as number), numeric: true },
 ];
 
-const META_COLS: TableColumn<RawMetaAdsRow>[] = [
+const buildMetaCols = (fmt$: Fmt$): TableColumn<RawMetaAdsRow>[] => [
   { key: "date", label: "Date" },
   { key: "spend", label: "Spend", fmt: (v) => fmt$(v as number), numeric: true },
   { key: "impressions", label: "Impressions", fmt: (v) => fmtNum(v as number), numeric: true },
@@ -241,6 +240,8 @@ function rowsToCsv<T extends Record<string, unknown>>(cols: TableColumn<T>[], ro
 export default function ClientRawData() {
   const { id } = useParams<{ id: string }>();
   const clientId = parseInt(id);
+  const currency = useClientCurrency(clientId);
+  const fmt$ = (n: number | null | undefined) => formatMoney(n, currency);
   const { getToken } = useAuth();
   const [tab, setTab] = useState<Tab>("ga4-traffic");
   const [period, setPeriod] = useState<PeriodMode>("thismonth");
@@ -275,8 +276,8 @@ export default function ClientRawData() {
   const tabData: Record<Tab, { query: SlimQuery; cols: AnyCol[]; rows: AnyRow[] }> = {
     "ga4-traffic": { query: ga4TrafficQ, cols: adaptCols(GA4_TRAFFIC_COLS), rows: adaptRows(ga4TrafficQ.data?.rows) },
     "ga4-events": { query: ga4EventsQ, cols: adaptCols(GA4_EVENTS_COLS), rows: adaptRows(ga4EventsQ.data?.rows) },
-    "google-ads": { query: gadsQ, cols: adaptCols(GADS_COLS), rows: adaptRows(gadsQ.data?.rows) },
-    "meta-ads": { query: metaQ, cols: adaptCols(META_COLS), rows: adaptRows(metaQ.data?.rows) },
+    "google-ads": { query: gadsQ, cols: adaptCols(buildGadsCols(fmt$)), rows: adaptRows(gadsQ.data?.rows) },
+    "meta-ads": { query: metaQ, cols: adaptCols(buildMetaCols(fmt$)), rows: adaptRows(metaQ.data?.rows) },
   };
 
   const { query, cols, rows } = tabData[tab];

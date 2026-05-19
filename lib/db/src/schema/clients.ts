@@ -9,6 +9,7 @@ export const clientsTable = pgTable("clients", {
   gtmId: text("gtm_id"),
   metaPixelId: text("meta_pixel_id"),
   logoUrl: text("logo_url"),
+  currency: text("currency").notNull().default("AUD"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

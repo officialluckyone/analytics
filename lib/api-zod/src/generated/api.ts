@@ -25,6 +25,12 @@ export const ListClientsResponseItem = zod.object({
   gtmId: zod.string().nullish(),
   metaPixelId: zod.string().nullish(),
   logoUrl: zod.string().nullish(),
+  currency: zod
+    .string()
+    .optional()
+    .describe(
+      "ISO 4217 currency code used to display monetary values for this client (e.g. AUD, IDR, USD).",
+    ),
   credentialsConfigured: zod.boolean(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
@@ -56,6 +62,12 @@ export const GetClientResponse = zod
     gtmId: zod.string().nullish(),
     metaPixelId: zod.string().nullish(),
     logoUrl: zod.string().nullish(),
+    currency: zod
+      .string()
+      .optional()
+      .describe(
+        "ISO 4217 currency code used to display monetary values for this client (e.g. AUD, IDR, USD).",
+      ),
     credentialsConfigured: zod.boolean(),
     createdAt: zod.coerce.date(),
     updatedAt: zod.coerce.date(),
@@ -108,6 +120,7 @@ export const UpdateClientBody = zod.object({
   gtmId: zod.string().nullish(),
   metaPixelId: zod.string().nullish(),
   logoUrl: zod.string().nullish(),
+  currency: zod.string().optional(),
   credentials: zod
     .object({
       ga4MeasurementId: zod.string().nullish(),
@@ -133,6 +146,12 @@ export const UpdateClientResponse = zod
     gtmId: zod.string().nullish(),
     metaPixelId: zod.string().nullish(),
     logoUrl: zod.string().nullish(),
+    currency: zod
+      .string()
+      .optional()
+      .describe(
+        "ISO 4217 currency code used to display monetary values for this client (e.g. AUD, IDR, USD).",
+      ),
     credentialsConfigured: zod.boolean(),
     createdAt: zod.coerce.date(),
     updatedAt: zod.coerce.date(),

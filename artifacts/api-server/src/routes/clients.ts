@@ -25,6 +25,7 @@ router.get("/", requireAuth, async (_req, res) => {
         gtmId: clientsTable.gtmId,
         metaPixelId: clientsTable.metaPixelId,
         logoUrl: clientsTable.logoUrl,
+        currency: clientsTable.currency,
         createdAt: clientsTable.createdAt,
         updatedAt: clientsTable.updatedAt,
       })
