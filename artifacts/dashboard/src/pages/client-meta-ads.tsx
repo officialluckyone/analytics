@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, RefreshCw, WifiOff } from "lucide-react";
 import {
-  BarChart, Bar, LabelList, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
 import { format, subDays } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -22,9 +22,12 @@ import {
   type OverviewMode,
   MODE_CONFIG,
   buildSlots,
-  niceMax,
   RotatedTick,
   PeriodSelector,
+  ChartCard,
+  TooltipCard,
+  TrendAreaChart,
+  CHART_COLORS,
 } from "@/lib/chart-utils";
 
 function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
@@ -38,8 +41,8 @@ function isPlatformError(d: unknown): d is PlatformError {
 function KpiCard({ label, value, loading }: { label: string; value: string; loading?: boolean }) {
   return (
     <div className="bg-card border border-border rounded-xl p-4 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">{label}</p>
-      {loading ? <Skeleton className="h-6 w-20" /> : <p className="text-xl font-bold text-foreground">{value}</p>}
+      <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">{label}</p>
+      {loading ? <Skeleton className="h-6 w-20" /> : <p className="text-xl font-bold text-foreground tabular-nums">{value}</p>}
     </div>
   );
 }
@@ -148,17 +151,17 @@ export default function ClientMetaAdsPage() {
         {isLoading && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {[1, 2, 3, 4, 5, 6, 7].map((i) => <Skeleton key={i} className="h-20 rounded-lg" />)}
+              {[1, 2, 3, 4, 5, 6, 7].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <Skeleton className="h-80 rounded-lg" />
-              <Skeleton className="h-80 rounded-lg" />
+              <Skeleton className="h-80 rounded-xl" />
+              <Skeleton className="h-80 rounded-xl" />
             </div>
           </div>
         )}
 
         {isUnconfigured && (
-          <div className="bg-card border border-border rounded-xl p-10 flex flex-col items-center text-center gap-4">
+          <div className="bg-card border border-border rounded-xl p-10 flex flex-col items-center text-center gap-4 shadow-sm">
             <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
               <WifiOff className="w-5 h-5 text-muted-foreground" />
             </div>
@@ -175,7 +178,7 @@ export default function ClientMetaAdsPage() {
         )}
 
         {isGenericError && (
-          <div className="bg-muted border border-border rounded-lg p-5 flex items-start gap-3">
+          <div className="bg-muted border border-border rounded-xl p-5 flex items-start gap-3">
             <AlertTriangle className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
             <div>
               <p className="text-sm font-medium">Meta Ads unavailable</p>
@@ -199,147 +202,99 @@ export default function ClientMetaAdsPage() {
               )}
             </div>
 
-            {/* Trend charts: Spend + Impressions + Reach + Clicks + Conversions */}
             {trendData.length > 0 && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                      Ad Spend ($) — {modeLabel}
-                    </p>
-                    <ResponsiveContainer width="100%" height={320}>
-                      <BarChart data={trendData} margin={{ top: 20, right: 4, left: -10, bottom: 20 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                        <XAxis dataKey="label" tick={RotatedTick as never} interval={0} />
-                        <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(trendData.map((d) => d.spend))]} />
-                        <Tooltip formatter={(v: number) => fmt$(v)} />
-                        <Bar dataKey="spend" name="Spend" fill="hsl(199,89%,48%)" radius={[3, 3, 0, 0]}>
-                          <LabelList dataKey="spend" position="top"
-                            style={{ fontSize: 9, fill: "hsl(215,16%,47%)" }}
-                            formatter={(v: unknown) => (typeof v === "number" && v > 0) ? fmt$(v) : ""} />
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
+                  <ChartCard title={`Ad Spend ($) — ${modeLabel}`}>
+                    <TrendAreaChart
+                      data={trendData}
+                      dataKey="spend"
+                      name="Spend"
+                      color={CHART_COLORS.metaAds}
+                      height={300}
+                      valueFormatter={fmt$}
+                    />
+                  </ChartCard>
 
-                  <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                      Impressions — {modeLabel}
-                    </p>
-                    <ResponsiveContainer width="100%" height={320}>
-                      <BarChart data={trendData} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                        <XAxis dataKey="label" tick={RotatedTick as never} interval={0} />
-                        <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(trendData.map((d) => d.impressions))]} />
-                        <Tooltip formatter={(v: number) => fmtNum(v)} />
-                        <Bar dataKey="impressions" name="Impressions" fill="hsl(286,65%,52%)" radius={[3, 3, 0, 0]}>
-                          <LabelList dataKey="impressions" position="top"
-                            style={{ fontSize: 9, fill: "hsl(215,16%,47%)" }}
-                            formatter={(v: unknown) => (typeof v === "number" && v > 0) ? fmtNum(v) : ""} />
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
+                  <ChartCard title={`Impressions — ${modeLabel}`}>
+                    <TrendAreaChart
+                      data={trendData}
+                      dataKey="impressions"
+                      name="Impressions"
+                      color={CHART_COLORS.cpl}
+                      height={300}
+                      valueFormatter={fmtNum}
+                    />
+                  </ChartCard>
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                      Reach — {modeLabel}
-                    </p>
-                    <ResponsiveContainer width="100%" height={320}>
-                      <BarChart data={trendData} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                        <XAxis dataKey="label" tick={RotatedTick as never} interval={0} />
-                        <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(trendData.map((d) => d.reach))]} />
-                        <Tooltip formatter={(v: number) => fmtNum(v)} />
-                        <Bar dataKey="reach" name="Reach" fill="hsl(38,92%,50%)" radius={[3, 3, 0, 0]}>
-                          <LabelList dataKey="reach" position="top"
-                            style={{ fontSize: 9, fill: "hsl(215,16%,47%)" }}
-                            formatter={(v: unknown) => (typeof v === "number" && v > 0) ? fmtNum(v) : ""} />
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
+                  <ChartCard title={`Reach — ${modeLabel}`}>
+                    <TrendAreaChart
+                      data={trendData}
+                      dataKey="reach"
+                      name="Reach"
+                      color={CHART_COLORS.googleAds}
+                      height={300}
+                      valueFormatter={fmtNum}
+                    />
+                  </ChartCard>
 
-                  <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                      Clicks — {modeLabel}
-                    </p>
-                    <ResponsiveContainer width="100%" height={320}>
-                      <BarChart data={trendData} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                        <XAxis dataKey="label" tick={RotatedTick as never} interval={0} />
-                        <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(trendData.map((d) => d.clicks))]} />
-                        <Tooltip formatter={(v: number) => fmtNum(v)} />
-                        <Bar dataKey="clicks" name="Clicks" fill="hsl(217,91%,60%)" radius={[3, 3, 0, 0]}>
-                          <LabelList dataKey="clicks" position="top"
-                            style={{ fontSize: 9, fill: "hsl(215,16%,47%)" }}
-                            formatter={(v: unknown) => (typeof v === "number" && v > 0) ? fmtNum(v) : ""} />
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
+                  <ChartCard title={`Clicks — ${modeLabel}`}>
+                    <TrendAreaChart
+                      data={trendData}
+                      dataKey="clicks"
+                      name="Clicks"
+                      color={CHART_COLORS.sessions}
+                      height={300}
+                      valueFormatter={fmtNum}
+                    />
+                  </ChartCard>
                 </div>
 
-                <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                    Leads / Conversions — {modeLabel}
-                  </p>
-                  <ResponsiveContainer width="100%" height={320}>
-                    <BarChart data={trendData} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                      <XAxis dataKey="label" tick={RotatedTick as never} interval={0} />
-                      <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(trendData.map((d) => d.conversions))]} />
-                      <Tooltip formatter={(v: number) => fmtNum(v)} />
-                      <Bar dataKey="conversions" name="Leads" fill="hsl(142,71%,45%)" radius={[3, 3, 0, 0]}>
-                        <LabelList dataKey="conversions" position="top"
-                          style={{ fontSize: 9, fill: "hsl(215,16%,47%)" }}
-                          formatter={(v: unknown) => (typeof v === "number" && v > 0) ? fmtNum(v) : ""} />
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
+                <ChartCard title={`Leads / Conversions — ${modeLabel}`}>
+                  <TrendAreaChart
+                    data={trendData}
+                    dataKey="conversions"
+                    name="Leads"
+                    color={CHART_COLORS.conversions}
+                    height={300}
+                    valueFormatter={fmtNum}
+                  />
+                </ChartCard>
               </div>
             )}
 
-            {/* Daily detail charts (latest period) */}
             {dailySeries.length > 0 && (
               <div className="space-y-4">
-                <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                    Daily Spend &amp; Impressions (latest period)
-                  </p>
+                <ChartCard title="Daily Spend & Impressions" subtitle="latest period">
                   <ResponsiveContainer width="100%" height={260}>
-                    <BarChart data={dailySeries} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                      <XAxis dataKey="date" tick={{ fontSize: 9 }} tickFormatter={(v: string) => v.slice(5)} />
-                      <YAxis yAxisId="left" tick={{ fontSize: 10 }} />
-                      <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10 }} />
-                      <Tooltip formatter={(v: number, name: string) => name === "Spend" ? fmt$(v) : fmtNum(v)} />
+                    <BarChart data={dailySeries} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
+                      <XAxis dataKey="date" tick={{ fontSize: 9, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} tickFormatter={(v: string) => v.slice(5)} />
+                      <YAxis yAxisId="left" tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} />
+                      <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} />
+                      <Tooltip content={(p) => <TooltipCard {...(p as Parameters<typeof TooltipCard>[0])} formatter={(v, n) => n === "Spend" ? fmt$(v) : fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
                       <Legend wrapperStyle={{ fontSize: 11 }} />
-                      <Bar yAxisId="left" dataKey="spendUsd" name="Spend" fill="hsl(199,89%,48%)" radius={[3, 3, 0, 0]} />
-                      <Bar yAxisId="right" dataKey="impressions" name="Impressions" fill="hsl(286,65%,52%)" radius={[3, 3, 0, 0]} />
+                      <Bar yAxisId="left" dataKey="spendUsd" name="Spend" fill={CHART_COLORS.metaAds} radius={[6, 6, 0, 0]} />
+                      <Bar yAxisId="right" dataKey="impressions" name="Impressions" fill={CHART_COLORS.cpl} radius={[6, 6, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
-                </div>
+                </ChartCard>
 
-                <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                    Daily Clicks &amp; Leads (latest period)
-                  </p>
+                <ChartCard title="Daily Clicks & Leads" subtitle="latest period">
                   <ResponsiveContainer width="100%" height={220}>
-                    <BarChart data={dailySeries} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                      <XAxis dataKey="date" tick={{ fontSize: 9 }} tickFormatter={(v: string) => v.slice(5)} />
-                      <YAxis tick={{ fontSize: 10 }} />
-                      <Tooltip />
+                    <BarChart data={dailySeries} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
+                      <XAxis dataKey="date" tick={{ fontSize: 9, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} tickFormatter={(v: string) => v.slice(5)} />
+                      <YAxis tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} />
+                      <Tooltip content={(p) => <TooltipCard {...(p as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
                       <Legend wrapperStyle={{ fontSize: 11 }} />
-                      <Bar dataKey="clicks" name="Clicks" fill="hsl(217,91%,60%)" radius={[3, 3, 0, 0]} />
-                      <Bar dataKey="conversions" name="Leads" fill="hsl(142,71%,45%)" radius={[3, 3, 0, 0]} />
+                      <Bar dataKey="clicks" name="Clicks" fill={CHART_COLORS.sessions} radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="conversions" name="Leads" fill={CHART_COLORS.conversions} radius={[6, 6, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
-                </div>
+                </ChartCard>
               </div>
             )}
 

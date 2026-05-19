@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { RefreshCw, WifiOff } from "lucide-react";
 import {
-  BarChart, Bar, LabelList, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell,
 } from "recharts";
 import { format, subDays } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -27,6 +27,11 @@ import {
   niceMax,
   RotatedTick,
   PeriodSelector,
+  ChartCard,
+  TooltipCard,
+  TrendAreaChart,
+  CHANNEL_COLORS,
+  CHART_COLORS,
 } from "@/lib/chart-utils";
 
 function isPlatformError(d: unknown): d is PlatformError {
@@ -38,14 +43,12 @@ function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
 function KpiCard({ label, value, sub, loading }: { label: string; value: string; sub?: string; loading?: boolean }) {
   return (
     <div className="bg-card border border-border rounded-xl p-4 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">{label}</p>
-      {loading ? <Skeleton className="h-7 w-24" /> : <p className="text-2xl font-bold text-foreground">{value}</p>}
-      {sub && !loading && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
+      <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">{label}</p>
+      {loading ? <Skeleton className="h-7 w-24" /> : <p className="text-2xl font-bold text-foreground tabular-nums">{value}</p>}
+      {sub && !loading && <p className="text-[11px] text-muted-foreground mt-1">{sub}</p>}
     </div>
   );
 }
-
-const COLORS = ["hsl(217,91%,60%)", "hsl(142,71%,45%)", "hsl(38,92%,50%)", "hsl(199,89%,48%)", "hsl(286,65%,52%)"];
 
 export default function ClientConversions() {
   const { id } = useParams<{ id: string }>();
@@ -138,7 +141,7 @@ export default function ClientConversions() {
     }
     return Object.entries(counts)
       .sort((a, b) => b[1] - a[1])
-      .map(([name, count], i) => ({ name, value: count, fill: COLORS[i % COLORS.length] }));
+      .map(([name, count], i) => ({ name, value: count, fill: CHANNEL_COLORS[i % CHANNEL_COLORS.length] }));
   })();
 
   const channelBreakdown: { name: string; value: number; fill: string }[] = (() => {
@@ -151,7 +154,7 @@ export default function ClientConversions() {
     return Array.from(agg.entries())
       .filter(([, v]) => v > 0)
       .sort((a, b) => b[1] - a[1])
-      .map(([name, value], i) => ({ name, value, fill: COLORS[i % COLORS.length] }));
+      .map(([name, value], i) => ({ name, value, fill: CHANNEL_COLORS[i % CHANNEL_COLORS.length] }));
   })();
 
   const trendData = isCustom
@@ -173,7 +176,7 @@ export default function ClientConversions() {
       });
 
   const eventBreakdown: ConversionByEvent[] = latestGA4?.conversionsByEvent ?? [];
-  const eventBarData = eventBreakdown.map((e, i) => ({ name: e.label || e.eventName, value: e.count, fill: COLORS[i % COLORS.length] }));
+  const eventBarData = eventBreakdown.map((e, i) => ({ name: e.label || e.eventName, value: e.count, fill: CHANNEL_COLORS[i % CHANNEL_COLORS.length] }));
 
   function handleRefresh() {
     if (isCustom) { customGA4.refetch(); customWebforms.refetch(); }
@@ -210,7 +213,7 @@ export default function ClientConversions() {
         {(isGA4NotConfigured || isWebformsNotConfigured) && (
           <div className="space-y-2 mb-5">
             {isGA4NotConfigured && (
-              <div className="bg-card border border-border rounded-xl p-4 shadow-sm transition-all hover:shadow-md hover:border-border/80 flex items-center gap-3">
+              <div className="bg-card border border-border rounded-xl p-4 shadow-sm flex items-center gap-3">
                 <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center shrink-0">
                   <WifiOff className="w-4 h-4 text-muted-foreground" />
                 </div>
@@ -224,7 +227,7 @@ export default function ClientConversions() {
               </div>
             )}
             {isWebformsNotConfigured && (
-              <div className="bg-card border border-border rounded-xl p-4 shadow-sm transition-all hover:shadow-md hover:border-border/80 flex items-center gap-3">
+              <div className="bg-card border border-border rounded-xl p-4 shadow-sm flex items-center gap-3">
                 <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center shrink-0">
                   <WifiOff className="w-4 h-4 text-muted-foreground" />
                 </div>
@@ -242,99 +245,70 @@ export default function ClientConversions() {
 
         <div className="space-y-5">
           {/* Conversion volume over time */}
-          <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-              Conversion Volume Over Time — {modeLabel}
-            </p>
-            {isLoading ? (
-              <Skeleton className="h-80 w-full rounded-md" />
-            ) : (
-              <ResponsiveContainer width="100%" height={320}>
-                <BarChart data={trendData} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                  <XAxis dataKey="label" tick={RotatedTick as never} interval={0} />
-                  <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(trendData.flatMap((d) => [d.conversions, d.webforms, d.phoneCalls]))]} />
-                  <Tooltip />
-                  <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar dataKey="conversions" name="GA4 Conversions" fill={COLORS[0]} radius={[3, 3, 0, 0]}>
-                    <LabelList dataKey="conversions" position="top"
-                      style={{ fontSize: 9, fill: "hsl(215,16%,47%)" }}
-                      formatter={(v: unknown) => (typeof v === "number" && v > 0) ? fmtNum(v) : ""} />
-                  </Bar>
-                  <Bar dataKey="webforms" name="Webforms" fill={COLORS[1]} radius={[3, 3, 0, 0]} />
-                  <Bar dataKey="phoneCalls" name="Phone Calls" fill={COLORS[2]} radius={[3, 3, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </div>
+          <ChartCard title={`Conversion Volume Over Time — ${modeLabel}`} loading={isLoading}>
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={trendData} margin={{ top: 16, right: 8, left: -16, bottom: 16 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
+                <XAxis dataKey="label" tick={RotatedTick as never} interval={0} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} domain={[0, niceMax(trendData.flatMap((d) => [d.conversions, d.webforms, d.phoneCalls]))]} />
+                <Tooltip content={(p) => <TooltipCard {...(p as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Bar dataKey="conversions" name="GA4 Conversions" fill={CHART_COLORS.sessions} radius={[6, 6, 0, 0]} />
+                <Bar dataKey="webforms" name="Webforms" fill={CHART_COLORS.webforms} radius={[6, 6, 0, 0]} />
+                <Bar dataKey="phoneCalls" name="Phone Calls" fill={CHART_COLORS.phone} radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </ChartCard>
 
           {/* Lead source: conversions by channel */}
           {channelBreakdown.length > 0 && (
-            <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                Conversions by Lead Source (Channel)
-              </p>
+            <ChartCard title="Conversions by Lead Source (Channel)">
               <ResponsiveContainer width="100%" height={Math.max(180, channelBreakdown.length * 36)}>
-                <BarChart data={channelBreakdown} layout="vertical" margin={{ top: 0, right: 10, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" horizontal={false} />
-                  <XAxis type="number" tick={{ fontSize: 10 }} />
-                  <YAxis type="category" dataKey="name" tick={{ fontSize: 10 }} width={140} />
-                  <Tooltip />
-                  <Bar dataKey="value" name="Key Events" radius={[0, 3, 3, 0]}>
+                <BarChart data={channelBreakdown} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 4 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" horizontal={false} />
+                  <XAxis type="number" tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} />
+                  <YAxis type="category" dataKey="name" tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} width={140} axisLine={false} tickLine={false} />
+                  <Tooltip content={(p) => <TooltipCard {...(p as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
+                  <Bar dataKey="value" name="Key Events" radius={[0, 6, 6, 0]}>
                     {channelBreakdown.map((e, i) => (
                       <Cell key={i} fill={e.fill} />
                     ))}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
-            </div>
+            </ChartCard>
           )}
 
           {/* Webform-name breakdown */}
           {formBreakdown.length > 0 && (
-            <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                Webform Submissions by Form
-              </p>
+            <ChartCard title="Webform Submissions by Form">
               <ResponsiveContainer width="100%" height={Math.max(160, formBreakdown.length * 36)}>
-                <BarChart data={formBreakdown} layout="vertical" margin={{ top: 0, right: 10, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" horizontal={false} />
-                  <XAxis type="number" tick={{ fontSize: 10 }} />
-                  <YAxis type="category" dataKey="name" tick={{ fontSize: 10 }} width={140} />
-                  <Tooltip />
-                  <Bar dataKey="value" name="Submissions" radius={[0, 3, 3, 0]}>
+                <BarChart data={formBreakdown} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 4 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" horizontal={false} />
+                  <XAxis type="number" tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} />
+                  <YAxis type="category" dataKey="name" tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} width={140} axisLine={false} tickLine={false} />
+                  <Tooltip content={(p) => <TooltipCard {...(p as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
+                  <Bar dataKey="value" name="Submissions" radius={[0, 6, 6, 0]}>
                     {formBreakdown.map((e, i) => (
                       <Cell key={i} fill={e.fill} />
                     ))}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
-            </div>
+            </ChartCard>
           )}
 
           {/* Phone calls trend chart */}
-          <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-              Phone Calls Over Time — {modeLabel}
-            </p>
-            {isLoading ? (
-              <Skeleton className="h-80 w-full rounded-md" />
-            ) : (
-              <ResponsiveContainer width="100%" height={320}>
-                <BarChart data={trendData} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                  <XAxis dataKey="label" tick={RotatedTick as never} interval={0} />
-                  <YAxis tick={{ fontSize: 10 }} allowDecimals={false} domain={[0, niceMax(trendData.map((d) => d.phoneCalls))]} />
-                  <Tooltip />
-                  <Bar dataKey="phoneCalls" name="Phone Calls" fill={COLORS[2]} radius={[3, 3, 0, 0]}>
-                    <LabelList dataKey="phoneCalls" position="top"
-                      style={{ fontSize: 9, fill: "hsl(215,16%,47%)" }}
-                      formatter={(v: unknown) => (typeof v === "number" && v > 0) ? fmtNum(v) : ""} />
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </div>
+          <ChartCard title={`Phone Calls Over Time — ${modeLabel}`} loading={isLoading}>
+            <TrendAreaChart
+              data={trendData}
+              dataKey="phoneCalls"
+              name="Phone Calls"
+              color={CHART_COLORS.phone}
+              height={300}
+              valueFormatter={fmtNum}
+            />
+          </ChartCard>
 
           {/* Period summary table */}
           <div className="bg-card border border-border rounded-xl overflow-hidden shadow-sm">
@@ -348,39 +322,32 @@ export default function ClientConversions() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
-                  <thead>
-                    <tr className="bg-muted/50 border-b border-border">
-                      <th className="text-left px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap">Source</th>
+                  <thead className="sticky top-0 z-20">
+                    <tr className="border-b border-border">
+                      <th className="sticky top-0 left-0 z-30 text-left px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap bg-muted/95 backdrop-blur-sm after:content-[''] after:absolute after:top-0 after:right-0 after:h-full after:w-4 after:pointer-events-none after:shadow-[inset_8px_0_8px_-8px_rgba(0,0,0,0.12)]">Source</th>
                       {trendData.map(({ label }, i) => (
-                        <th key={i} className="text-right px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap">{label}</th>
+                        <th key={i} className="sticky top-0 text-right px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap bg-muted/90 backdrop-blur-sm">{label}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    <tr className="border-b border-border hover:bg-muted/20">
-                      <td className="px-4 py-2 font-medium text-foreground">GA4 Conversions</td>
-                      {trendData.map(({ conversions }, i) => (
-                        <td key={i} className="px-4 py-2 text-right text-muted-foreground tabular-nums">
-                          {conversions !== null ? fmtNum(conversions) : "—"}
-                        </td>
-                      ))}
-                    </tr>
-                    <tr className="border-b border-border hover:bg-muted/20">
-                      <td className="px-4 py-2 font-medium text-foreground">Phone Calls</td>
-                      {trendData.map(({ phoneCalls }, i) => (
-                        <td key={i} className="px-4 py-2 text-right text-muted-foreground tabular-nums">
-                          {phoneCalls !== null ? fmtNum(phoneCalls) : "—"}
-                        </td>
-                      ))}
-                    </tr>
-                    <tr className="border-b border-border last:border-0 hover:bg-muted/20">
-                      <td className="px-4 py-2 font-medium text-foreground">Webform Submissions</td>
-                      {trendData.map(({ webforms }, i) => (
-                        <td key={i} className="px-4 py-2 text-right text-muted-foreground tabular-nums">
-                          {webforms !== null ? fmtNum(webforms) : "—"}
-                        </td>
-                      ))}
-                    </tr>
+                    {[
+                      { label: "GA4 Conversions", key: "conversions" as const },
+                      { label: "Phone Calls", key: "phoneCalls" as const },
+                      { label: "Webform Submissions", key: "webforms" as const },
+                    ].map((row) => (
+                      <tr key={row.key} className="group border-b border-border last:border-0">
+                        <td className="sticky left-0 z-10 bg-card group-hover:bg-muted/20 px-4 py-2 font-medium text-foreground after:content-[''] after:absolute after:top-0 after:right-0 after:h-full after:w-4 after:pointer-events-none after:shadow-[inset_8px_0_8px_-8px_rgba(0,0,0,0.12)]">{row.label}</td>
+                        {trendData.map((d, i) => {
+                          const v = d[row.key];
+                          return (
+                            <td key={i} className="px-4 py-2 text-right text-muted-foreground tabular-nums group-hover:bg-muted/20">
+                              {v !== null ? fmtNum(v as number) : "—"}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -389,24 +356,21 @@ export default function ClientConversions() {
 
           {/* Conversions by event type */}
           {eventBarData.length > 0 && (
-            <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                Conversions by Event
-              </p>
+            <ChartCard title="Conversions by Event">
               <ResponsiveContainer width="100%" height={Math.max(160, eventBarData.length * 36)}>
-                <BarChart data={eventBarData} layout="vertical" margin={{ top: 0, right: 10, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" horizontal={false} />
-                  <XAxis type="number" tick={{ fontSize: 10 }} />
-                  <YAxis type="category" dataKey="name" tick={{ fontSize: 10 }} width={140} />
-                  <Tooltip />
-                  <Bar dataKey="value" name="Count" radius={[0, 3, 3, 0]}>
+                <BarChart data={eventBarData} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 4 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" horizontal={false} />
+                  <XAxis type="number" tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} />
+                  <YAxis type="category" dataKey="name" tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} width={140} axisLine={false} tickLine={false} />
+                  <Tooltip content={(p) => <TooltipCard {...(p as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
+                  <Bar dataKey="value" name="Count" radius={[0, 6, 6, 0]}>
                     {eventBarData.map((e, i) => (
                       <Cell key={i} fill={e.fill} />
                     ))}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
-            </div>
+            </ChartCard>
           )}
 
           {/* Webform submissions table */}
@@ -418,21 +382,29 @@ export default function ClientConversions() {
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
-                  <thead>
-                    <tr className="bg-muted/50 border-b border-border">
-                      {["Date", "Form", "Name", "Email", "Phone"].map((h) => (
-                        <th key={h} className="text-left px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap">{h}</th>
+                  <thead className="sticky top-0 z-20">
+                    <tr className="border-b border-border">
+                      {["Date", "Form", "Name", "Email", "Phone"].map((h, idx) => (
+                        <th
+                          key={h}
+                          className={cn(
+                            "text-left px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap bg-muted/95 backdrop-blur-sm sticky top-0",
+                            idx === 0 && "left-0 z-30 after:content-[''] after:absolute after:top-0 after:right-0 after:h-full after:w-4 after:pointer-events-none after:shadow-[inset_8px_0_8px_-8px_rgba(0,0,0,0.12)]",
+                          )}
+                        >
+                          {h}
+                        </th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
                     {latestWebforms.submissions.slice(0, 10).map((s, i) => (
-                      <tr key={i} className="border-b border-border last:border-0 hover:bg-muted/20">
-                        <td className="px-4 py-2 text-muted-foreground whitespace-nowrap">{s.date}</td>
-                        <td className="px-4 py-2 font-medium text-foreground">{s.formName}</td>
-                        <td className="px-4 py-2">{s.contactName}</td>
-                        <td className="px-4 py-2">{s.email}</td>
-                        <td className="px-4 py-2">{s.phone}</td>
+                      <tr key={i} className="group border-b border-border last:border-0">
+                        <td className="sticky left-0 z-10 bg-card group-hover:bg-muted/20 px-4 py-2 text-muted-foreground whitespace-nowrap after:content-[''] after:absolute after:top-0 after:right-0 after:h-full after:w-4 after:pointer-events-none after:shadow-[inset_8px_0_8px_-8px_rgba(0,0,0,0.12)]">{s.date}</td>
+                        <td className="px-4 py-2 font-medium text-foreground group-hover:bg-muted/20">{s.formName}</td>
+                        <td className="px-4 py-2 group-hover:bg-muted/20">{s.contactName}</td>
+                        <td className="px-4 py-2 group-hover:bg-muted/20">{s.email}</td>
+                        <td className="px-4 py-2 group-hover:bg-muted/20">{s.phone}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, RefreshCw, WifiOff } from "lucide-react";
 import {
-  BarChart, Bar, LabelList, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
 import { format, subDays } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -22,9 +22,12 @@ import {
   type OverviewMode,
   MODE_CONFIG,
   buildSlots,
-  niceMax,
   RotatedTick,
   PeriodSelector,
+  ChartCard,
+  TooltipCard,
+  TrendAreaChart,
+  CHART_COLORS,
 } from "@/lib/chart-utils";
 
 function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
@@ -38,8 +41,8 @@ function isPlatformError(d: unknown): d is PlatformError {
 function KpiCard({ label, value, loading }: { label: string; value: string; loading?: boolean }) {
   return (
     <div className="bg-card border border-border rounded-xl p-4 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">{label}</p>
-      {loading ? <Skeleton className="h-6 w-20" /> : <p className="text-xl font-bold text-foreground">{value}</p>}
+      <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">{label}</p>
+      {loading ? <Skeleton className="h-6 w-20" /> : <p className="text-xl font-bold text-foreground tabular-nums">{value}</p>}
     </div>
   );
 }
@@ -147,17 +150,17 @@ export default function ClientGoogleAdsPage() {
         {isLoading && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => <Skeleton key={i} className="h-20 rounded-lg" />)}
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <Skeleton className="h-80 rounded-lg" />
-              <Skeleton className="h-80 rounded-lg" />
+              <Skeleton className="h-80 rounded-xl" />
+              <Skeleton className="h-80 rounded-xl" />
             </div>
           </div>
         )}
 
         {isUnconfigured && (
-          <div className="bg-card border border-border rounded-xl p-10 flex flex-col items-center text-center gap-4">
+          <div className="bg-card border border-border rounded-xl p-10 flex flex-col items-center text-center gap-4 shadow-sm">
             <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
               <WifiOff className="w-5 h-5 text-muted-foreground" />
             </div>
@@ -174,7 +177,7 @@ export default function ClientGoogleAdsPage() {
         )}
 
         {isGenericError && (
-          <div className="bg-muted border border-border rounded-lg p-5 flex items-start gap-3">
+          <div className="bg-muted border border-border rounded-xl p-5 flex items-start gap-3">
             <AlertTriangle className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
             <div>
               <p className="text-sm font-medium">Google Ads unavailable</p>
@@ -185,7 +188,6 @@ export default function ClientGoogleAdsPage() {
 
         {!isLoading && !isUnconfigured && !isGenericError && !!latestAds && (
           <div className="space-y-5">
-            {/* KPI cards from latest slot */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <KpiCard label="Spend" value={fmt$(latestAds.spendUsd)} />
               <KpiCard label="Clicks" value={fmtNum(latestAds.clicks)} />
@@ -197,113 +199,75 @@ export default function ClientGoogleAdsPage() {
               <KpiCard label="CPL" value={latestAds.cpl != null && latestAds.cpl > 0 ? fmt$(latestAds.cpl) : "—"} />
             </div>
 
-            {/* Trend charts: Spend + Clicks + Impressions + Conversions */}
             {trendData.length > 0 && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                      Ad Spend ($) — {modeLabel}
-                    </p>
-                    <ResponsiveContainer width="100%" height={320}>
-                      <BarChart data={trendData} margin={{ top: 20, right: 4, left: -10, bottom: 20 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                        <XAxis dataKey="label" tick={RotatedTick as never} interval={0} />
-                        <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(trendData.map((d) => d.spend))]} />
-                        <Tooltip formatter={(v: number) => fmt$(v)} />
-                        <Bar dataKey="spend" name="Spend" fill="hsl(38,92%,50%)" radius={[3, 3, 0, 0]}>
-                          <LabelList dataKey="spend" position="top"
-                            style={{ fontSize: 9, fill: "hsl(215,16%,47%)" }}
-                            formatter={(v: unknown) => (typeof v === "number" && v > 0) ? fmt$(v) : ""} />
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
+                  <ChartCard title={`Ad Spend ($) — ${modeLabel}`}>
+                    <TrendAreaChart
+                      data={trendData}
+                      dataKey="spend"
+                      name="Spend"
+                      color={CHART_COLORS.googleAds}
+                      height={300}
+                      valueFormatter={fmt$}
+                    />
+                  </ChartCard>
 
-                  <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                      Clicks — {modeLabel}
-                    </p>
-                    <ResponsiveContainer width="100%" height={320}>
-                      <BarChart data={trendData} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                        <XAxis dataKey="label" tick={RotatedTick as never} interval={0} />
-                        <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(trendData.map((d) => d.clicks))]} />
-                        <Tooltip formatter={(v: number) => fmtNum(v)} />
-                        <Bar dataKey="clicks" name="Clicks" fill="hsl(217,91%,60%)" radius={[3, 3, 0, 0]}>
-                          <LabelList dataKey="clicks" position="top"
-                            style={{ fontSize: 9, fill: "hsl(215,16%,47%)" }}
-                            formatter={(v: unknown) => (typeof v === "number" && v > 0) ? fmtNum(v) : ""} />
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
+                  <ChartCard title={`Clicks — ${modeLabel}`}>
+                    <TrendAreaChart
+                      data={trendData}
+                      dataKey="clicks"
+                      name="Clicks"
+                      color={CHART_COLORS.sessions}
+                      height={300}
+                      valueFormatter={fmtNum}
+                    />
+                  </ChartCard>
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                      Impressions — {modeLabel}
-                    </p>
-                    <ResponsiveContainer width="100%" height={320}>
-                      <BarChart data={trendData} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                        <XAxis dataKey="label" tick={RotatedTick as never} interval={0} />
-                        <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(trendData.map((d) => d.impressions))]} />
-                        <Tooltip formatter={(v: number) => fmtNum(v)} />
-                        <Bar dataKey="impressions" name="Impressions" fill="hsl(199,89%,48%)" radius={[3, 3, 0, 0]}>
-                          <LabelList dataKey="impressions" position="top"
-                            style={{ fontSize: 9, fill: "hsl(215,16%,47%)" }}
-                            formatter={(v: unknown) => (typeof v === "number" && v > 0) ? fmtNum(v) : ""} />
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
+                  <ChartCard title={`Impressions — ${modeLabel}`}>
+                    <TrendAreaChart
+                      data={trendData}
+                      dataKey="impressions"
+                      name="Impressions"
+                      color={CHART_COLORS.metaAds}
+                      height={300}
+                      valueFormatter={fmtNum}
+                    />
+                  </ChartCard>
 
-                  <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                      Conversions — {modeLabel}
-                    </p>
-                    <ResponsiveContainer width="100%" height={320}>
-                      <BarChart data={trendData} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                        <XAxis dataKey="label" tick={RotatedTick as never} interval={0} />
-                        <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(trendData.map((d) => d.conversions))]} />
-                        <Tooltip formatter={(v: number) => fmtNum(v)} />
-                        <Bar dataKey="conversions" name="Conversions" fill="hsl(142,71%,45%)" radius={[3, 3, 0, 0]}>
-                          <LabelList dataKey="conversions" position="top"
-                            style={{ fontSize: 9, fill: "hsl(215,16%,47%)" }}
-                            formatter={(v: unknown) => (typeof v === "number" && v > 0) ? fmtNum(v) : ""} />
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
+                  <ChartCard title={`Conversions — ${modeLabel}`}>
+                    <TrendAreaChart
+                      data={trendData}
+                      dataKey="conversions"
+                      name="Conversions"
+                      color={CHART_COLORS.conversions}
+                      height={300}
+                      valueFormatter={fmtNum}
+                    />
+                  </ChartCard>
                 </div>
               </div>
             )}
 
-            {/* Daily spend chart (latest period detail) */}
             {dailySeries.length > 0 && (
-              <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                  Daily Spend &amp; Clicks (latest period)
-                </p>
+              <ChartCard title="Daily Spend & Clicks" subtitle="latest period">
                 <ResponsiveContainer width="100%" height={260}>
-                  <BarChart data={dailySeries} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                    <XAxis dataKey="date" tick={{ fontSize: 9 }} tickFormatter={(v: string) => v.slice(5)} />
-                    <YAxis yAxisId="left" tick={{ fontSize: 10 }} />
-                    <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10 }} />
-                    <Tooltip formatter={(v: number, name: string) => name === "Spend" ? fmt$(v) : fmtNum(v)} />
+                  <BarChart data={dailySeries} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
+                    <XAxis dataKey="date" tick={{ fontSize: 9, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} tickFormatter={(v: string) => v.slice(5)} />
+                    <YAxis yAxisId="left" tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} />
+                    <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} />
+                    <Tooltip content={(p) => <TooltipCard {...(p as Parameters<typeof TooltipCard>[0])} formatter={(v, n) => n === "Spend" ? fmt$(v) : fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
                     <Legend wrapperStyle={{ fontSize: 11 }} />
-                    <Bar yAxisId="left" dataKey="spendUsd" name="Spend" fill="hsl(38,92%,50%)" radius={[3, 3, 0, 0]} />
-                    <Bar yAxisId="right" dataKey="clicks" name="Clicks" fill="hsl(217,91%,60%)" radius={[3, 3, 0, 0]} />
+                    <Bar yAxisId="left" dataKey="spendUsd" name="Spend" fill={CHART_COLORS.googleAds} radius={[6, 6, 0, 0]} />
+                    <Bar yAxisId="right" dataKey="clicks" name="Clicks" fill={CHART_COLORS.sessions} radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
-              </div>
+              </ChartCard>
             )}
 
-            {/* Campaigns table */}
             {campaignList.length > 0 ? (
               <div className="bg-card border border-border rounded-xl overflow-hidden shadow-sm">
                 <div className="px-4 py-3 border-b border-border">
@@ -311,10 +275,16 @@ export default function ClientGoogleAdsPage() {
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs" data-testid="table-campaigns">
-                    <thead>
-                      <tr className="bg-muted/50 border-b border-border">
-                        {["Campaign", "Spend", "Impressions", "Clicks", "CTR", "CPC", "Conv.", "Conv. Rate", "CPL"].map((h) => (
-                          <th key={h} className="text-left px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap">
+                    <thead className="sticky top-0 z-20">
+                      <tr className="border-b border-border">
+                        {["Campaign", "Spend", "Impressions", "Clicks", "CTR", "CPC", "Conv.", "Conv. Rate", "CPL"].map((h, idx) => (
+                          <th
+                            key={h}
+                            className={cn(
+                              "text-left px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap bg-muted/95 backdrop-blur-sm sticky top-0",
+                              idx === 0 && "left-0 z-30 after:content-[''] after:absolute after:top-0 after:right-0 after:h-full after:w-4 after:pointer-events-none after:shadow-[inset_8px_0_8px_-8px_rgba(0,0,0,0.12)]",
+                            )}
+                          >
                             {h}
                           </th>
                         ))}
@@ -322,16 +292,16 @@ export default function ClientGoogleAdsPage() {
                     </thead>
                     <tbody>
                       {campaignList.map((c, i) => (
-                        <tr key={i} className="border-b border-border last:border-0 hover:bg-muted/20">
-                          <td className="px-4 py-2.5 font-medium text-foreground max-w-[200px] truncate">{c.name}</td>
-                          <td className="px-4 py-2.5 text-foreground whitespace-nowrap">{fmt$(c.spendUsd)}</td>
-                          <td className="px-4 py-2.5 text-foreground">{fmtNum(c.impressions)}</td>
-                          <td className="px-4 py-2.5 text-foreground">{fmtNum(c.clicks)}</td>
-                          <td className="px-4 py-2.5 text-foreground">{fmtPct(c.ctr)}</td>
-                          <td className="px-4 py-2.5 text-foreground">{fmt$(c.cpc)}</td>
-                          <td className="px-4 py-2.5 text-foreground">{fmtNum(c.conversions)}</td>
-                          <td className="px-4 py-2.5 text-foreground">{fmtPct(c.conversionRate)}</td>
-                          <td className="px-4 py-2.5 text-foreground">{c.cpl > 0 ? fmt$(c.cpl) : "—"}</td>
+                        <tr key={i} className="group border-b border-border last:border-0">
+                          <td className="sticky left-0 z-10 bg-card group-hover:bg-muted/20 px-4 py-2.5 font-medium text-foreground max-w-[200px] truncate after:content-[''] after:absolute after:top-0 after:right-0 after:h-full after:w-4 after:pointer-events-none after:shadow-[inset_8px_0_8px_-8px_rgba(0,0,0,0.12)]">{c.name}</td>
+                          <td className="px-4 py-2.5 text-foreground whitespace-nowrap tabular-nums group-hover:bg-muted/20">{fmt$(c.spendUsd)}</td>
+                          <td className="px-4 py-2.5 text-foreground tabular-nums group-hover:bg-muted/20">{fmtNum(c.impressions)}</td>
+                          <td className="px-4 py-2.5 text-foreground tabular-nums group-hover:bg-muted/20">{fmtNum(c.clicks)}</td>
+                          <td className="px-4 py-2.5 text-foreground tabular-nums group-hover:bg-muted/20">{fmtPct(c.ctr)}</td>
+                          <td className="px-4 py-2.5 text-foreground tabular-nums group-hover:bg-muted/20">{fmt$(c.cpc)}</td>
+                          <td className="px-4 py-2.5 text-foreground tabular-nums group-hover:bg-muted/20">{fmtNum(c.conversions)}</td>
+                          <td className="px-4 py-2.5 text-foreground tabular-nums group-hover:bg-muted/20">{fmtPct(c.conversionRate)}</td>
+                          <td className="px-4 py-2.5 text-foreground tabular-nums group-hover:bg-muted/20">{c.cpl > 0 ? fmt$(c.cpl) : "—"}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -339,7 +309,7 @@ export default function ClientGoogleAdsPage() {
                 </div>
               </div>
             ) : (
-              <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
+              <div className="bg-card border border-border rounded-xl p-5 shadow-sm">
                 <p className="text-sm font-semibold text-foreground mb-3">Campaigns (latest period)</p>
                 <div className="h-24 flex items-center justify-center text-xs text-muted-foreground border border-dashed border-border rounded-md">
                   No campaign breakdown available for this period.

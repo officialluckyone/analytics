@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, RefreshCw, WifiOff } from "lucide-react";
 import {
-  BarChart, Bar, LabelList, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
 import { format, subDays } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -25,6 +25,11 @@ import {
   niceMax,
   RotatedTick,
   PeriodSelector,
+  ChartCard,
+  TooltipCard,
+  TrendAreaChart,
+  CHART_COLORS,
+  CHANNEL_COLORS,
 } from "@/lib/chart-utils";
 
 function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
@@ -37,16 +42,11 @@ function isPlatformError(d: unknown): d is PlatformError {
 function KpiCard({ label, value, loading }: { label: string; value: string; loading?: boolean }) {
   return (
     <div className="bg-card border border-border rounded-xl p-4 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">{label}</p>
-      {loading ? <Skeleton className="h-6 w-20" /> : <p className="text-xl font-bold text-foreground">{value}</p>}
+      <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">{label}</p>
+      {loading ? <Skeleton className="h-6 w-20" /> : <p className="text-xl font-bold text-foreground tabular-nums">{value}</p>}
     </div>
   );
 }
-
-const CHANNEL_COLORS = [
-  "hsl(217,91%,60%)", "hsl(142,71%,45%)", "hsl(38,92%,50%)",
-  "hsl(199,89%,48%)", "hsl(286,65%,52%)", "hsl(0,72%,51%)", "hsl(330,81%,60%)",
-];
 
 export default function ClientAnalyticsPage() {
   const { id } = useParams<{ id: string }>();
@@ -151,17 +151,17 @@ export default function ClientAnalyticsPage() {
         {isLoading && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {[1, 2, 3, 4, 5, 6].map((i) => <Skeleton key={i} className="h-20 rounded-lg" />)}
+              {[1, 2, 3, 4, 5, 6].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <Skeleton className="h-80 w-full rounded-lg" />
-              <Skeleton className="h-80 w-full rounded-lg" />
+              <Skeleton className="h-80 w-full rounded-xl" />
+              <Skeleton className="h-80 w-full rounded-xl" />
             </div>
           </div>
         )}
 
         {isUnconfigured && (
-          <div className="bg-card border border-border rounded-xl p-10 flex flex-col items-center text-center gap-4">
+          <div className="bg-card border border-border rounded-xl p-10 flex flex-col items-center text-center gap-4 shadow-sm">
             <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
               <WifiOff className="w-5 h-5 text-muted-foreground" />
             </div>
@@ -178,7 +178,7 @@ export default function ClientAnalyticsPage() {
         )}
 
         {isGenericError && (
-          <div className="bg-muted border border-border rounded-lg p-5 flex items-start gap-3">
+          <div className="bg-muted border border-border rounded-xl p-5 flex items-start gap-3">
             <AlertTriangle className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
             <div>
               <p className="text-sm font-medium">Google Analytics unavailable</p>
@@ -200,64 +200,45 @@ export default function ClientAnalyticsPage() {
 
             {trendData.length > 0 && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                    Sessions — {modeLabel}
-                  </p>
-                  <ResponsiveContainer width="100%" height={320}>
-                    <BarChart data={trendData} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                      <XAxis dataKey="label" tick={RotatedTick as never} interval={0} />
-                      <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(trendData.map((d) => d.sessions))]} />
-                      <Tooltip formatter={(v: number) => fmtNum(v)} />
-                      <Bar dataKey="sessions" name="Sessions" fill="hsl(217,91%,60%)" radius={[3, 3, 0, 0]}>
-                        <LabelList dataKey="sessions" position="top"
-                          style={{ fontSize: 9, fill: "hsl(215,16%,47%)" }}
-                          formatter={(v: unknown) => (typeof v === "number" && v > 0) ? fmtNum(v) : ""} />
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
+                <ChartCard title={`Sessions — ${modeLabel}`}>
+                  <TrendAreaChart
+                    data={trendData}
+                    dataKey="sessions"
+                    name="Sessions"
+                    color={CHART_COLORS.sessions}
+                    height={300}
+                    valueFormatter={fmtNum}
+                  />
+                </ChartCard>
 
-                <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                    Conversions — {modeLabel}
-                  </p>
-                  <ResponsiveContainer width="100%" height={320}>
-                    <BarChart data={trendData} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                      <XAxis dataKey="label" tick={RotatedTick as never} interval={0} />
-                      <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(trendData.map((d) => d.conversions))]} />
-                      <Tooltip formatter={(v: number) => fmtNum(v)} />
-                      <Bar dataKey="conversions" name="Conversions" fill="hsl(142,71%,45%)" radius={[3, 3, 0, 0]}>
-                        <LabelList dataKey="conversions" position="top"
-                          style={{ fontSize: 9, fill: "hsl(215,16%,47%)" }}
-                          formatter={(v: unknown) => (typeof v === "number" && v > 0) ? fmtNum(v) : ""} />
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
+                <ChartCard title={`Conversions — ${modeLabel}`}>
+                  <TrendAreaChart
+                    data={trendData}
+                    dataKey="conversions"
+                    name="Conversions"
+                    color={CHART_COLORS.conversions}
+                    height={300}
+                    valueFormatter={fmtNum}
+                  />
+                </ChartCard>
               </div>
             )}
 
             {dailySeries.length > 0 && (
-              <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                  Daily Sessions &amp; Conversions (latest period)
-                </p>
+              <ChartCard title="Daily Sessions & Conversions" subtitle="latest period">
                 <ResponsiveContainer width="100%" height={260}>
-                  <BarChart data={dailySeries} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                    <XAxis dataKey="date" tick={{ fontSize: 9 }} tickFormatter={(v: string) => v.slice(5)} />
-                    <YAxis yAxisId="left" tick={{ fontSize: 10 }} />
-                    <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10 }} />
-                    <Tooltip formatter={(v: number) => fmtNum(v)} />
+                  <BarChart data={dailySeries} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
+                    <XAxis dataKey="date" tick={{ fontSize: 9, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} tickFormatter={(v: string) => v.slice(5)} />
+                    <YAxis yAxisId="left" tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} />
+                    <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} />
+                    <Tooltip content={(p) => <TooltipCard {...(p as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
                     <Legend wrapperStyle={{ fontSize: 11 }} />
-                    <Bar yAxisId="left" dataKey="sessions" name="Sessions" fill="hsl(217,91%,60%)" radius={[3, 3, 0, 0]} />
-                    <Bar yAxisId="right" dataKey="keyEvents" name="Conversions" fill="hsl(142,71%,45%)" radius={[3, 3, 0, 0]} />
+                    <Bar yAxisId="left" dataKey="sessions" name="Sessions" fill={CHART_COLORS.sessions} radius={[6, 6, 0, 0]} />
+                    <Bar yAxisId="right" dataKey="keyEvents" name="Conversions" fill={CHART_COLORS.conversions} radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
-              </div>
+              </ChartCard>
             )}
 
             {channelData.length > 0 && (
@@ -267,10 +248,10 @@ export default function ClientAnalyticsPage() {
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
-                    <thead>
-                      <tr className="bg-muted/50 border-b border-border">
+                    <thead className="sticky top-0 z-20">
+                      <tr className="border-b border-border">
                         {["Channel", "Sessions", "Conversions"].map((h) => (
-                          <th key={h} className="text-left px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap">
+                          <th key={h} className="sticky top-0 text-left px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap bg-muted/95 backdrop-blur-sm">
                             {h}
                           </th>
                         ))}
@@ -286,8 +267,8 @@ export default function ClientAnalyticsPage() {
                             />
                             {row.channel}
                           </td>
-                          <td className="px-4 py-2.5 text-foreground">{fmtNum(row.sessions)}</td>
-                          <td className="px-4 py-2.5 text-foreground">{fmtNum(row.conversions)}</td>
+                          <td className="px-4 py-2.5 text-foreground tabular-nums">{fmtNum(row.sessions)}</td>
+                          <td className="px-4 py-2.5 text-foreground tabular-nums">{fmtNum(row.conversions)}</td>
                         </tr>
                       ))}
                     </tbody>
