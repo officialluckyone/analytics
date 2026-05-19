@@ -29,10 +29,18 @@ export default function PortalSignIn() {
 
     setLoading(true);
     try {
-      const result = await client.signIn.create({
+      let result = await client.signIn.create({
         identifier: `${username.trim()}@${EMAIL_DOMAIN}`,
+        strategy: "password",
         password,
       });
+
+      if (result.status === "needs_first_factor") {
+        result = await result.attemptFirstFactor({
+          strategy: "password",
+          password,
+        });
+      }
 
       if (result.status === "complete") {
         await setActive({ session: result.createdSessionId });
