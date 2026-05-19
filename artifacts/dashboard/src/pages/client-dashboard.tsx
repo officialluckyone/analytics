@@ -233,14 +233,23 @@ export default function ClientDashboard() {
     return entry;
   });
 
+  // Only render channels that actually contributed to the metric across the
+  // selected period — otherwise the legend bloats with always-zero series.
+  const visibleTrafficChannels = allDashChannelNames.filter((ch) =>
+    channelTrafficData.reduce((s, row) => s + (Number(row[ch]) || 0), 0) > 0
+  );
+  const visibleConvChannels = allDashChannelNames.filter((ch) =>
+    channelConvData.reduce((s, row) => s + (Number(row[ch]) || 0), 0) > 0
+  );
+
   const channelTrafficDataWithTotal = channelTrafficData.map((row) => ({
     ...row,
-    __total: allDashChannelNames.reduce((s, ch) => s + (Number(row[ch]) || 0), 0),
+    __total: visibleTrafficChannels.reduce((s, ch) => s + (Number(row[ch]) || 0), 0),
   }));
 
   const channelConvDataWithTotal = channelConvData.map((row) => ({
     ...row,
-    __total: allDashChannelNames.reduce((s, ch) => s + (Number(row[ch]) || 0), 0),
+    __total: visibleConvChannels.reduce((s, ch) => s + (Number(row[ch]) || 0), 0),
   }));
 
   const webformsCallsData = chartData.map(({ label }, i) => {
@@ -441,52 +450,57 @@ export default function ClientDashboard() {
               </ChartCard>
             </div>
 
-            {/* Row 4: Traffic by Channel + Conversions by Channel (conditional) */}
-            {allDashChannelNames.length > 0 && (
+            {/* Row 4: Traffic by Channel + Conversions by Channel
+                (only render charts that have at least one non-zero series). */}
+            {(visibleTrafficChannels.length > 0 || visibleConvChannels.length > 0) && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <ChartCard title="Traffic by Lead Source (Sessions)" loading={allLoading}>
-                  <ResponsiveContainer width="100%" height={300}>
-                    <BarChart data={channelTrafficDataWithTotal} margin={{ top: 16, right: 8, left: -16, bottom: 16 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
-                      <XAxis dataKey="label" tick={RotatedTick} interval={0} axisLine={false} tickLine={false} />
-                      <YAxis tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} domain={[0, niceMax(channelTrafficDataWithTotal.map((r) => r.__total as number))]} />
-                      <Tooltip content={(props) => <TooltipCard {...(props as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
-                      <Legend wrapperStyle={LEGEND_STYLE} />
-                      {allDashChannelNames.map((ch, idx) => (
-                        <Bar
-                          key={ch}
-                          dataKey={ch}
-                          name={ch}
-                          fill={CHANNEL_COLORS[idx % CHANNEL_COLORS.length]}
-                          stackId="ch"
-                          radius={idx === allDashChannelNames.length - 1 ? [6, 6, 0, 0] : [0, 0, 0, 0]}
-                        />
-                      ))}
-                    </BarChart>
-                  </ResponsiveContainer>
-                </ChartCard>
+                {visibleTrafficChannels.length > 0 && (
+                  <ChartCard title="Traffic by Lead Source (Sessions)" loading={allLoading}>
+                    <ResponsiveContainer width="100%" height={300}>
+                      <BarChart data={channelTrafficDataWithTotal} margin={{ top: 16, right: 8, left: -16, bottom: 16 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
+                        <XAxis dataKey="label" tick={RotatedTick} interval={0} axisLine={false} tickLine={false} />
+                        <YAxis tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} domain={[0, niceMax(channelTrafficDataWithTotal.map((r) => r.__total as number))]} />
+                        <Tooltip content={(props) => <TooltipCard {...(props as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
+                        <Legend wrapperStyle={LEGEND_STYLE} />
+                        {visibleTrafficChannels.map((ch, idx) => (
+                          <Bar
+                            key={ch}
+                            dataKey={ch}
+                            name={ch}
+                            fill={CHANNEL_COLORS[idx % CHANNEL_COLORS.length]}
+                            stackId="ch"
+                            radius={idx === visibleTrafficChannels.length - 1 ? [6, 6, 0, 0] : [0, 0, 0, 0]}
+                          />
+                        ))}
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </ChartCard>
+                )}
 
-                <ChartCard title="Conversions by Lead Source" loading={allLoading}>
-                  <ResponsiveContainer width="100%" height={300}>
-                    <BarChart data={channelConvDataWithTotal} margin={{ top: 16, right: 8, left: -16, bottom: 16 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
-                      <XAxis dataKey="label" tick={RotatedTick} interval={0} axisLine={false} tickLine={false} />
-                      <YAxis tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} domain={[0, niceMax(channelConvDataWithTotal.map((r) => r.__total as number))]} />
-                      <Tooltip content={(props) => <TooltipCard {...(props as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
-                      <Legend wrapperStyle={LEGEND_STYLE} />
-                      {allDashChannelNames.map((ch, idx) => (
-                        <Bar
-                          key={ch}
-                          dataKey={ch}
-                          name={ch}
-                          fill={CHANNEL_COLORS[idx % CHANNEL_COLORS.length]}
-                          stackId="ch"
-                          radius={idx === allDashChannelNames.length - 1 ? [6, 6, 0, 0] : [0, 0, 0, 0]}
-                        />
-                      ))}
-                    </BarChart>
-                  </ResponsiveContainer>
-                </ChartCard>
+                {visibleConvChannels.length > 0 && (
+                  <ChartCard title="Conversions by Lead Source" loading={allLoading}>
+                    <ResponsiveContainer width="100%" height={300}>
+                      <BarChart data={channelConvDataWithTotal} margin={{ top: 16, right: 8, left: -16, bottom: 16 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
+                        <XAxis dataKey="label" tick={RotatedTick} interval={0} axisLine={false} tickLine={false} />
+                        <YAxis tick={{ fontSize: 10, fill: "hsl(215,16%,47%)" }} axisLine={false} tickLine={false} domain={[0, niceMax(channelConvDataWithTotal.map((r) => r.__total as number))]} />
+                        <Tooltip content={(props) => <TooltipCard {...(props as Parameters<typeof TooltipCard>[0])} formatter={(v) => fmtNum(v)} />} cursor={{ fill: "hsl(214,32%,91%)", fillOpacity: 0.3 }} />
+                        <Legend wrapperStyle={LEGEND_STYLE} />
+                        {visibleConvChannels.map((ch, idx) => (
+                          <Bar
+                            key={ch}
+                            dataKey={ch}
+                            name={ch}
+                            fill={CHANNEL_COLORS[idx % CHANNEL_COLORS.length]}
+                            stackId="ch"
+                            radius={idx === visibleConvChannels.length - 1 ? [6, 6, 0, 0] : [0, 0, 0, 0]}
+                          />
+                        ))}
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </ChartCard>
+                )}
               </div>
             )}
           </>
