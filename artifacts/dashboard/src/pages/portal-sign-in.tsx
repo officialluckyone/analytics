@@ -114,7 +114,7 @@ export default function PortalSignIn() {
           <Button
             type="submit"
             className="w-full"
-            disabled={loading || !isLoaded}
+            disabled={loading}
             data-testid="portal-sign-in-button"
           >
             {loading ? "Signing in…" : "Sign in"}
