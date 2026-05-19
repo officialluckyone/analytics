@@ -224,6 +224,11 @@ export type PeriodParameter =
 export const PeriodParameter = {
   weekly: "weekly",
   monthly: "monthly",
+  last4weeks: "last4weeks",
+  last12weeks: "last12weeks",
+  last6months: "last6months",
+  last12months: "last12months",
+  custom: "custom",
 } as const;
 
 /**

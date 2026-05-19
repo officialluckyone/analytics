@@ -33,13 +33,16 @@ interface ClientLogoProps {
 }
 
 function ClientLogo({ logoUrl, domain, name, size = 36 }: ClientLogoProps) {
-  const [imgError, setImgError] = useState(false);
-  const [faviconError, setFaviconError] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
+  const [faviconFailed, setFaviconFailed] = useState(false);
 
   const letter = name.charAt(0).toUpperCase();
   const faviconSrc = `https://www.google.com/s2/favicons?domain=${domain}&sz=64`;
 
-  if (imgError && faviconError) {
+  const useUploadedLogo = !!logoUrl && !logoFailed;
+  const useFavicon = !useUploadedLogo && !faviconFailed;
+
+  if (!useUploadedLogo && !useFavicon) {
     return (
       <div
         style={{ width: size, height: size }}
@@ -50,20 +53,15 @@ function ClientLogo({ logoUrl, domain, name, size = 36 }: ClientLogoProps) {
     );
   }
 
-  const src = logoUrl && !imgError ? logoUrl : faviconSrc;
-  const handleError = logoUrl && !imgError
-    ? () => setImgError(true)
-    : () => setFaviconError(true);
-
   return (
     <div
       style={{ width: size, height: size }}
       className="rounded-md bg-muted flex items-center justify-center shrink-0 overflow-hidden"
     >
       <img
-        src={src}
+        src={useUploadedLogo ? logoUrl! : faviconSrc}
         alt={name}
-        onError={handleError}
+        onError={useUploadedLogo ? () => setLogoFailed(true) : () => setFaviconFailed(true)}
         className="w-full h-full object-contain p-1"
       />
     </div>
@@ -107,7 +105,7 @@ function ClientCard({ client }: ClientCardProps) {
   const [hovered, setHovered] = useState(false);
   const configured = isConfigured(client.credentialsConfigured);
 
-  const summaryParams = { period: "last4weeks" as "weekly" };
+  const summaryParams = { period: "last4weeks" as const };
   const { data: summary, isLoading: summaryLoading } = useGetClientSummary(
     client.id,
     summaryParams,
