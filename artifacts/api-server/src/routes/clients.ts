@@ -23,6 +23,7 @@ router.get("/", requireAuth, async (_req, res) => {
         domain: clientsTable.domain,
         gtmId: clientsTable.gtmId,
         metaPixelId: clientsTable.metaPixelId,
+        logoUrl: clientsTable.logoUrl,
         createdAt: clientsTable.createdAt,
         updatedAt: clientsTable.updatedAt,
       })
