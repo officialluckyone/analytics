@@ -12,16 +12,17 @@ import { subDays, format, parseISO, eachDayOfInterval, startOfMonth, endOfMonth,
 import type { RawGA4TrafficRow, RawGA4EventRow, RawGoogleAdsRow, RawMetaAdsRow, RawDataResponse } from "@/lib/extended-types";
 import { cn } from "@/lib/utils";
 
-type DailyMode = "last14" | "last30" | "thismonth" | "prevmonth";
+type DailyMode = "last14" | "last30" | "thismonth" | "prevmonth" | "custom";
 
 const MODE_LABELS: Record<DailyMode, string> = {
   last14: "Last 14 days",
   last30: "Last 30 days",
   thismonth: "This month",
   prevmonth: "Last month",
+  custom: "Custom",
 };
 
-function getModeParams(mode: DailyMode): { startDate: string; endDate: string } {
+function getModeParams(mode: DailyMode, customStart: string, customEnd: string): { startDate: string; endDate: string } {
   const now = new Date();
   if (mode === "last14") {
     return { startDate: format(subDays(now, 13), "yyyy-MM-dd"), endDate: format(now, "yyyy-MM-dd") };
@@ -31,6 +32,9 @@ function getModeParams(mode: DailyMode): { startDate: string; endDate: string } 
   }
   if (mode === "thismonth") {
     return { startDate: format(startOfMonth(now), "yyyy-MM-dd"), endDate: format(endOfMonth(now), "yyyy-MM-dd") };
+  }
+  if (mode === "custom") {
+    return { startDate: customStart, endDate: customEnd };
   }
   const prev = addMonths(now, -1);
   return { startDate: format(startOfMonth(prev), "yyyy-MM-dd"), endDate: format(endOfMonth(prev), "yyyy-MM-dd") };
@@ -47,8 +51,10 @@ export default function ClientDaily() {
   const [mode, setMode] = useState<DailyMode>("last14");
   const [refreshKey, setRefreshKey] = useState(0);
   const [convView, setConvView] = useState<"count" | "rate">("count");
+  const [customStart, setCustomStart] = useState(() => format(subDays(new Date(), 29), "yyyy-MM-dd"));
+  const [customEnd, setCustomEnd] = useState(() => format(new Date(), "yyyy-MM-dd"));
 
-  const { startDate, endDate } = getModeParams(mode);
+  const { startDate, endDate } = getModeParams(mode, customStart, customEnd);
   const periodParam = `custom&startDate=${startDate}&endDate=${endDate}`;
 
   async function fetchRaw<T>(endpoint: string): Promise<RawDataResponse<T>> {
@@ -127,7 +133,7 @@ export default function ClientDaily() {
   }
 
   const sessions = days.map((d) => sumGA4ByDate(format(d, "yyyy-MM-dd"), "sessions"));
-  const users = days.map((d) => sumGA4ByDate(format(d, "yyyy-MM-dd"), "users"));
+  const totalUsers = days.map((d) => sumGA4ByDate(format(d, "yyyy-MM-dd"), "totalUsers"));
   const keyEvents = days.map((d) => sumGA4ByDate(format(d, "yyyy-MM-dd"), "keyEvents"));
 
   const dailyConvRates = sessions.map((s, idx) => {
@@ -164,7 +170,7 @@ export default function ClientDaily() {
       headerTotal: fmtNum(sumArr(sessions)),
       rows: [
         { key: "sessions", label: "Sessions", indent: true, bold: true, values: sessions.map(fmtNum), total: fmtNum(sumArr(sessions)) },
-        { key: "users", label: "Users", indent: true, values: users.map(fmtNum), total: fmtNum(sumArr(users)) },
+        { key: "totalUsers", label: "Total Users", indent: true, values: totalUsers.map(fmtNum), total: fmtNum(sumArr(totalUsers)) },
         { key: "events", label: "Key Events", indent: true, values: keyEvents.map(fmtNum), total: fmtNum(sumArr(keyEvents)) },
       ],
     },
@@ -246,7 +252,7 @@ export default function ClientDaily() {
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <div className="flex items-center rounded-md border border-border overflow-hidden bg-background">
-              {(["last14", "last30", "thismonth", "prevmonth"] as DailyMode[]).map((m) => (
+              {(["last14", "last30", "thismonth", "prevmonth", "custom"] as DailyMode[]).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
@@ -256,6 +262,23 @@ export default function ClientDaily() {
                 </button>
               ))}
             </div>
+            {mode === "custom" && (
+              <div className="flex items-center gap-1.5 text-xs">
+                <input
+                  type="date"
+                  value={customStart}
+                  onChange={(e) => setCustomStart(e.target.value)}
+                  className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+                />
+                <span className="text-muted-foreground">–</span>
+                <input
+                  type="date"
+                  value={customEnd}
+                  onChange={(e) => setCustomEnd(e.target.value)}
+                  className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+                />
+              </div>
+            )}
             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setRefreshKey((k) => k + 1)} disabled={isLoading}>
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
             </Button>

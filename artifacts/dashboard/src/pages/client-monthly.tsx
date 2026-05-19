@@ -15,9 +15,18 @@ import type { GA4Data, GoogleAdsData, MetaAdsData, PlatformError, SheetsData } f
 import type { GA4DataExtended, GoogleAdsDataExtended } from "@/lib/extended-types";
 import { ClientLayout } from "@/components/layout";
 import { PeriodTable, type PeriodTableRowGroup } from "@/components/period-table";
-import { addMonths, format } from "date-fns";
+import { addMonths, format, parseISO } from "date-fns";
 import { downloadCsv } from "@/lib/export";
 import { cn } from "@/lib/utils";
+
+type MonthMode = "6m" | "12m" | "24m" | "custom";
+
+const MODE_LABELS: Record<MonthMode, string> = {
+  "6m": "6 Months",
+  "12m": "12 Months",
+  "24m": "24 Months",
+  custom: "Custom",
+};
 
 function isPlatformError(d: unknown): d is PlatformError {
   return typeof d === "object" && d !== null && "error" in d && (d as PlatformError).error === true;
@@ -33,12 +42,26 @@ function sumOrNull(vals: (number | null)[]): number | null {
   return total;
 }
 
-const MONTH_COUNT = 12;
-
-function buildMonthSlots() {
+function buildMonthSlots(mode: MonthMode, customStart: string, customEnd: string) {
+  if (mode === "custom") {
+    const start = parseISO(customStart + "-01");
+    const end = parseISO(customEnd + "-01");
+    const months: Date[] = [];
+    let cur = start;
+    while (cur <= end) {
+      months.push(cur);
+      cur = addMonths(cur, 1);
+    }
+    return months.map((m) => ({
+      params: { period: "monthly" as const, month: format(m, "yyyy-MM") },
+      label: format(m, "MMM"),
+      sublabel: format(m, "yyyy"),
+    }));
+  }
+  const count = mode === "6m" ? 6 : mode === "24m" ? 24 : 12;
   const now = new Date();
-  return Array.from({ length: MONTH_COUNT }, (_, i) => {
-    const m = addMonths(now, -(MONTH_COUNT - 1 - i));
+  return Array.from({ length: count }, (_, i) => {
+    const m = addMonths(now, -(count - 1 - i));
     return {
       params: { period: "monthly" as const, month: format(m, "yyyy-MM") },
       label: format(m, "MMM"),
@@ -50,7 +73,13 @@ function buildMonthSlots() {
 export default function ClientMonthly() {
   const { id } = useParams<{ id: string }>();
   const clientId = parseInt(id);
-  const slots = buildMonthSlots();
+
+  const [monthMode, setMonthMode] = useState<MonthMode>("12m");
+  const [customStart, setCustomStart] = useState(() => format(addMonths(new Date(), -11), "yyyy-MM"));
+  const [customEnd, setCustomEnd] = useState(() => format(new Date(), "yyyy-MM"));
+
+  const slots = buildMonthSlots(monthMode, customStart, customEnd);
+  const n = slots.length;
 
   const ga4Results = useQueries({
     queries: slots.map(({ params }) => ({
@@ -87,25 +116,23 @@ export default function ClientMonthly() {
   const isLoading = ga4Results.some((r) => r.isLoading);
 
   const getGA4 = (i: number): GA4DataExtended | null => {
-    const d = ga4Results[i].data;
+    const d = ga4Results[i]?.data;
     return d && !isPlatformError(d) ? d as GA4DataExtended : null;
   };
   const getGads = (i: number): GoogleAdsDataExtended | null => {
-    const d = gadsResults[i].data;
+    const d = gadsResults[i]?.data;
     return d && !isPlatformError(d) ? d as GoogleAdsDataExtended : null;
   };
   const getMeta = (i: number): MetaAdsData | null => {
-    const d = metaResults[i].data;
+    const d = metaResults[i]?.data;
     return d && !isPlatformError(d) ? d as MetaAdsData : null;
   };
   const getWebforms = (i: number): SheetsData | null => {
-    const d = webformsResults[i].data;
+    const d = webformsResults[i]?.data;
     return d && !isPlatformError(d) ? d as SheetsData : null;
   };
 
   const [convView, setConvView] = useState<"count" | "rate">("count");
-
-  const n = slots.length;
 
   const sessions = slots.map((_, i) => getGA4(i)?.sessions ?? null);
   const activeUsers = slots.map((_, i) => getGA4(i)?.activeUsers ?? null);
@@ -268,13 +295,50 @@ export default function ClientMonthly() {
     downloadCsv(csv, `client-${clientId}-monthly.csv`);
   }
 
+  const subtitle = monthMode === "custom"
+    ? `${customStart} – ${customEnd}`
+    : `Last ${MODE_LABELS[monthMode].toLowerCase()} of performance data`;
+
   return (
     <ClientLayout>
       <div className="p-6 max-w-full mx-auto">
-        <div className="flex items-center justify-between mb-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div>
             <h1 className="text-xl font-semibold text-foreground">Monthly</h1>
-            <p className="text-xs text-muted-foreground mt-0.5">Last 12 months of performance data</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center rounded-md border border-border overflow-hidden bg-background">
+              {(["6m", "12m", "24m", "custom"] as MonthMode[]).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setMonthMode(m)}
+                  className={cn(
+                    "px-3 py-1.5 text-xs font-medium transition-colors border-r border-border last:border-0",
+                    monthMode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
+                  )}
+                >
+                  {MODE_LABELS[m]}
+                </button>
+              ))}
+            </div>
+            {monthMode === "custom" && (
+              <div className="flex items-center gap-1.5 text-xs">
+                <input
+                  type="month"
+                  value={customStart}
+                  onChange={(e) => setCustomStart(e.target.value)}
+                  className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+                />
+                <span className="text-muted-foreground">–</span>
+                <input
+                  type="month"
+                  value={customEnd}
+                  onChange={(e) => setCustomEnd(e.target.value)}
+                  className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+                />
+              </div>
+            )}
           </div>
         </div>
         <PeriodTable

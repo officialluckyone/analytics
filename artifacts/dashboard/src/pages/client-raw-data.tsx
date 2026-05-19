@@ -183,7 +183,7 @@ const GA4_TRAFFIC_COLS: TableColumn<RawGA4TrafficRow>[] = [
   { key: "channelGroup", label: "Channel Group" },
   { key: "sourceMedium", label: "Source / Medium" },
   { key: "sessions", label: "Sessions", fmt: (v) => fmtNum(v as number), numeric: true },
-  { key: "users", label: "Users", fmt: (v) => fmtNum(v as number), numeric: true },
+  { key: "totalUsers", label: "Total Users", fmt: (v) => fmtNum(v as number), numeric: true },
   { key: "keyEvents", label: "Key Events", fmt: (v) => fmtNum(v as number), numeric: true },
 ];
 
@@ -191,7 +191,7 @@ const GA4_EVENTS_COLS: TableColumn<RawGA4EventRow>[] = [
   { key: "date", label: "Date" },
   { key: "eventName", label: "Event Name" },
   { key: "channelGroup", label: "Channel Group" },
-  { key: "users", label: "Users", fmt: (v) => fmtNum(v as number), numeric: true },
+  { key: "totalUsers", label: "Total Users", fmt: (v) => fmtNum(v as number), numeric: true },
   { key: "keyEvents", label: "Key Events", fmt: (v) => fmtNum(v as number), numeric: true },
 ];
 

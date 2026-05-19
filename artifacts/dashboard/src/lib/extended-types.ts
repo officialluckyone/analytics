@@ -69,7 +69,7 @@ export interface RawGA4TrafficRow {
   channelGroup: string;
   sourceMedium: string;
   sessions: number;
-  users: number;
+  totalUsers: number;
   keyEvents: number;
 }
 
@@ -77,7 +77,7 @@ export interface RawGA4EventRow {
   date: string;
   eventName: string;
   channelGroup: string;
-  users: number;
+  totalUsers: number;
   keyEvents: number;
 }
 

@@ -15,9 +15,18 @@ import type { GA4Data, GoogleAdsData, MetaAdsData, PlatformError, SheetsData } f
 import type { GA4DataExtended, GoogleAdsDataExtended } from "@/lib/extended-types";
 import { ClientLayout } from "@/components/layout";
 import { PeriodTable, type PeriodTableRowGroup } from "@/components/period-table";
-import { addWeeks, addDays, startOfWeek, format } from "date-fns";
+import { addWeeks, addDays, startOfWeek, format, parseISO, subDays } from "date-fns";
 import { downloadCsv } from "@/lib/export";
 import { cn } from "@/lib/utils";
+
+type WeekMode = "4w" | "12w" | "26w" | "custom";
+
+const MODE_LABELS: Record<WeekMode, string> = {
+  "4w": "4 Weeks",
+  "12w": "12 Weeks",
+  "26w": "26 Weeks",
+  custom: "Custom",
+};
 
 function isPlatformError(d: unknown): d is PlatformError {
   return typeof d === "object" && d !== null && "error" in d && (d as PlatformError).error === true;
@@ -33,12 +42,27 @@ function sumOrNull(vals: (number | null)[]): number | null {
   return total;
 }
 
-const WEEK_COUNT = 12;
-
-function buildWeekSlots() {
+function buildWeekSlots(mode: WeekMode, customStart: string, customEnd: string) {
+  if (mode === "custom") {
+    const start = startOfWeek(parseISO(customStart), { weekStartsOn: 1 });
+    const end = parseISO(customEnd);
+    const weeks = [];
+    let cur = start;
+    while (cur <= end) {
+      const we = addDays(cur, 6);
+      weeks.push({
+        params: { period: "weekly" as const, date: format(cur, "yyyy-MM-dd") },
+        label: format(cur, "d MMM"),
+        sublabel: "–" + format(we, "d MMM"),
+      });
+      cur = addWeeks(cur, 1);
+    }
+    return weeks;
+  }
+  const count = mode === "4w" ? 4 : mode === "26w" ? 26 : 12;
   const now = new Date();
-  return Array.from({ length: WEEK_COUNT }, (_, i) => {
-    const ws = startOfWeek(addWeeks(now, -(WEEK_COUNT - 1 - i)), { weekStartsOn: 1 });
+  return Array.from({ length: count }, (_, i) => {
+    const ws = startOfWeek(addWeeks(now, -(count - 1 - i)), { weekStartsOn: 1 });
     const we = addDays(ws, 6);
     return {
       params: { period: "weekly" as const, date: format(ws, "yyyy-MM-dd") },
@@ -51,7 +75,13 @@ function buildWeekSlots() {
 export default function ClientWeekly() {
   const { id } = useParams<{ id: string }>();
   const clientId = parseInt(id);
-  const slots = buildWeekSlots();
+
+  const [weekMode, setWeekMode] = useState<WeekMode>("12w");
+  const [customStart, setCustomStart] = useState(() => format(subDays(new Date(), 83), "yyyy-MM-dd"));
+  const [customEnd, setCustomEnd] = useState(() => format(new Date(), "yyyy-MM-dd"));
+
+  const slots = buildWeekSlots(weekMode, customStart, customEnd);
+  const n = slots.length;
 
   const ga4Results = useQueries({
     queries: slots.map(({ params }) => ({
@@ -86,13 +116,12 @@ export default function ClientWeekly() {
   });
 
   const isLoading = ga4Results.some((r) => r.isLoading);
-  const n = slots.length;
   const [convView, setConvView] = useState<"count" | "rate">("count");
 
-  const getGA4 = (i: number): GA4DataExtended | null => { const d = ga4Results[i].data; return d && !isPlatformError(d) ? d as GA4DataExtended : null; };
-  const getGads = (i: number): GoogleAdsDataExtended | null => { const d = gadsResults[i].data; return d && !isPlatformError(d) ? d as GoogleAdsDataExtended : null; };
-  const getMeta = (i: number): MetaAdsData | null => { const d = metaResults[i].data; return d && !isPlatformError(d) ? d as MetaAdsData : null; };
-  const getWebforms = (i: number): SheetsData | null => { const d = webformsResults[i].data; return d && !isPlatformError(d) ? d as SheetsData : null; };
+  const getGA4 = (i: number): GA4DataExtended | null => { const d = ga4Results[i]?.data; return d && !isPlatformError(d) ? d as GA4DataExtended : null; };
+  const getGads = (i: number): GoogleAdsDataExtended | null => { const d = gadsResults[i]?.data; return d && !isPlatformError(d) ? d as GoogleAdsDataExtended : null; };
+  const getMeta = (i: number): MetaAdsData | null => { const d = metaResults[i]?.data; return d && !isPlatformError(d) ? d as MetaAdsData : null; };
+  const getWebforms = (i: number): SheetsData | null => { const d = webformsResults[i]?.data; return d && !isPlatformError(d) ? d as SheetsData : null; };
 
   const sessions = slots.map((_, i) => getGA4(i)?.sessions ?? null);
   const activeUsers = slots.map((_, i) => getGA4(i)?.activeUsers ?? null);
@@ -239,13 +268,50 @@ export default function ClientWeekly() {
     downloadCsv(csv, `client-${clientId}-weekly.csv`);
   }
 
+  const subtitle = weekMode === "custom"
+    ? `${customStart} – ${customEnd}`
+    : `Last ${MODE_LABELS[weekMode].toLowerCase()} of performance data`;
+
   return (
     <ClientLayout>
       <div className="p-6 max-w-full mx-auto">
-        <div className="flex items-center justify-between mb-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div>
             <h1 className="text-xl font-semibold text-foreground">Weekly</h1>
-            <p className="text-xs text-muted-foreground mt-0.5">Last 12 weeks of performance data</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center rounded-md border border-border overflow-hidden bg-background">
+              {(["4w", "12w", "26w", "custom"] as WeekMode[]).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setWeekMode(m)}
+                  className={cn(
+                    "px-3 py-1.5 text-xs font-medium transition-colors border-r border-border last:border-0",
+                    weekMode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
+                  )}
+                >
+                  {MODE_LABELS[m]}
+                </button>
+              ))}
+            </div>
+            {weekMode === "custom" && (
+              <div className="flex items-center gap-1.5 text-xs">
+                <input
+                  type="date"
+                  value={customStart}
+                  onChange={(e) => setCustomStart(e.target.value)}
+                  className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+                />
+                <span className="text-muted-foreground">–</span>
+                <input
+                  type="date"
+                  value={customEnd}
+                  onChange={(e) => setCustomEnd(e.target.value)}
+                  className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+                />
+              </div>
+            )}
           </div>
         </div>
         <PeriodTable
