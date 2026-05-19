@@ -252,6 +252,7 @@ router.get("/google-ads", requireAuth, async (req, res): Promise<void> => {
     analyticsCache.set(key, data);
     res.json(data);
   } catch (err) {
+    req.log.error({ err, clientId, customerId: credentials.googleAdsCustomerId }, "google-ads fetch failed");
     res.status(502).json(platformError("google-ads", err));
   }
 });
