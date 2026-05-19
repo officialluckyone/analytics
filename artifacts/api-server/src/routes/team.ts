@@ -140,6 +140,7 @@ router.post("/users", async (req, res): Promise<void> => {
     const clerkUser = await clerkClient.users.createUser({
       username,
       password,
+      emailAddress: [`${username}@users.datalens.local`],
       skipPasswordChecks: true,
     });
     clerkUserId = clerkUser.id;
