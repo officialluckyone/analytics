@@ -19,6 +19,8 @@ export interface GA4DataExtended extends GA4Data {
   dailySeries?: DailySeriesPoint[];
   phoneCalls?: number;
   webformConversions?: number;
+  newUsers?: number;
+  bounceRate?: number;
 }
 
 export interface CampaignRow {

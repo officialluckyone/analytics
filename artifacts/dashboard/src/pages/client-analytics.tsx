@@ -130,7 +130,7 @@ export default function ClientAnalyticsPage() {
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <KpiCard label="Sessions" value={fmtNum(ga4.sessions)} loading={isLoading} />
               <KpiCard label="Users" value={fmtNum(ga4.activeUsers)} loading={isLoading} />
-              <KpiCard label="New Users" value={fmtNum(ga4.newUsers)} loading={isLoading} />
+              <KpiCard label="New Users" value={ga4.newUsers != null ? fmtNum(ga4.newUsers) : "—"} loading={isLoading} />
               <KpiCard label="Conversions" value={fmtNum(ga4.conversions)} loading={isLoading} />
               <KpiCard label="Conv. Rate" value={fmtPct(ga4.conversionRate)} loading={isLoading} />
               <KpiCard label="Bounce Rate" value={ga4.bounceRate != null ? fmtPct(ga4.bounceRate) : "—"} loading={isLoading} />
