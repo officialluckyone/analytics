@@ -101,7 +101,7 @@ export default function ClientConversions() {
 
   const isLoading = isCustom
     ? (customGA4.isLoading || customWebforms.isLoading)
-    : ga4Results.some((r) => r.isLoading);
+    : ga4Results.some((r) => r.isLoading) || webformsResults.some((r) => r.isLoading);
 
   const getGA4 = (i: number): GA4DataExtended | null => {
     const d = ga4Results[i]?.data;
