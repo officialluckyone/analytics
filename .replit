@@ -40,5 +40,8 @@ externalPort = 3001
 [userenv.development]
 APP_URL = "https://a1ad82b3-544b-4e5c-9676-b2026a43c695-00-f0afcgg8wf20.sisko.replit.dev"
 
+[userenv.production]
+APP_URL = "https://datalens.brandbee.co"
+
 [nix]
 channel = "stable-25_05"
