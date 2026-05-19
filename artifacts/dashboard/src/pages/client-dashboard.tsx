@@ -244,7 +244,9 @@ export default function ClientDashboard() {
     const ga4 = chartGA4[i];
     const entry: Record<string, number | string> = { label };
     for (const ch of allDashChannelNames) {
-      entry[ch] = ga4?.dailyByChannel?.find((c) => c.channel === ch)?.sessions ?? 0;
+      entry[ch] = (ga4?.dailyByChannel ?? [])
+        .filter((c) => c.channel === ch)
+        .reduce((sum, c) => sum + c.sessions, 0);
     }
     return entry;
   });
@@ -253,7 +255,9 @@ export default function ClientDashboard() {
     const ga4 = chartGA4[i];
     const entry: Record<string, number | string> = { label };
     for (const ch of allDashChannelNames) {
-      entry[ch] = ga4?.dailyByChannel?.find((c) => c.channel === ch)?.keyEvents ?? 0;
+      entry[ch] = (ga4?.dailyByChannel ?? [])
+        .filter((c) => c.channel === ch)
+        .reduce((sum, c) => sum + (c.conversions ?? 0), 0);
     }
     return entry;
   });

@@ -58,7 +58,18 @@ export default function ClientAnalyticsPage() {
   const isGenericError = isError && !isUnconfigured;
 
   const dailySeries: DailySeriesPoint[] = ga4?.dailySeries ?? [];
-  const channelData: ChannelData[] = ga4?.dailyByChannel ?? [];
+  const channelData = (() => {
+    const rawRows: ChannelData[] = ga4?.dailyByChannel ?? [];
+    const agg = new Map<string, { sessions: number; conversions: number }>();
+    for (const r of rawRows) {
+      const e = agg.get(r.channel);
+      if (e) { e.sessions += r.sessions; e.conversions += (r.conversions ?? 0); }
+      else agg.set(r.channel, { sessions: r.sessions, conversions: r.conversions ?? 0 });
+    }
+    return Array.from(agg.entries())
+      .map(([channel, v]) => ({ channel, sessions: v.sessions, conversions: v.conversions }))
+      .sort((a, b) => b.sessions - a.sessions);
+  })();
 
   return (
     <ClientLayout>
@@ -165,7 +176,7 @@ export default function ClientAnalyticsPage() {
                   <table className="w-full text-xs">
                     <thead>
                       <tr className="bg-muted/50 border-b border-border">
-                        {["Channel", "Sessions", "Users", "Conversions"].map((h) => (
+                        {["Channel", "Sessions", "Conversions"].map((h) => (
                           <th key={h} className="text-left px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap">
                             {h}
                           </th>
@@ -183,8 +194,7 @@ export default function ClientAnalyticsPage() {
                             {row.channel}
                           </td>
                           <td className="px-4 py-2.5 text-foreground">{fmtNum(row.sessions)}</td>
-                          <td className="px-4 py-2.5 text-foreground">{fmtNum(row.users)}</td>
-                          <td className="px-4 py-2.5 text-foreground">{fmtNum(row.keyEvents)}</td>
+                          <td className="px-4 py-2.5 text-foreground">{fmtNum(row.conversions)}</td>
                         </tr>
                       ))}
                     </tbody>

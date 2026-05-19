@@ -1,10 +1,12 @@
 import type { GA4Data, GoogleAdsData, MetaAdsData } from "@workspace/api-client-react";
 
 export interface ChannelData {
+  date?: string;
   channel: string;
   sessions: number;
-  users: number;
-  keyEvents: number;
+  conversions?: number;
+  users?: number;
+  keyEvents?: number;
 }
 
 export interface DailySeriesPoint {

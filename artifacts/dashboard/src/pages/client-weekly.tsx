@@ -184,7 +184,10 @@ export default function ClientWeekly() {
         { key: "sessions", label: "Sessions", indent: true, bold: true, values: fmtVals(sessions), total: makeTotal(sessions) },
         { key: "users", label: "Active Users", indent: true, values: fmtVals(activeUsers), total: makeTotal(activeUsers) },
         ...allChannelNames.map((ch) => {
-          const vals = slots.map((_, i) => getGA4(i)?.dailyByChannel?.find((c) => c.channel === ch)?.sessions ?? null);
+          const vals = slots.map((_, i) => {
+            const rows = (getGA4(i)?.dailyByChannel ?? []).filter((c) => c.channel === ch);
+            return rows.length ? rows.reduce((sum, c) => sum + c.sessions, 0) : null;
+          });
           return { key: `ch_${ch}`, label: ch, indent: true, values: fmtVals(vals), total: makeTotal(vals) };
         }),
       ],

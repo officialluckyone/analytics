@@ -115,10 +115,14 @@ export default function ClientConversions() {
   const channelBreakdown: { name: string; value: number; fill: string }[] = (() => {
     const channels = latestGA4?.dailyByChannel;
     if (!channels?.length) return [];
-    return channels
-      .filter((c) => c.keyEvents > 0)
-      .sort((a, b) => b.keyEvents - a.keyEvents)
-      .map((c, i) => ({ name: c.channel, value: c.keyEvents, fill: COLORS[i % COLORS.length] }));
+    const agg = new Map<string, number>();
+    for (const c of channels) {
+      agg.set(c.channel, (agg.get(c.channel) ?? 0) + (c.conversions ?? 0));
+    }
+    return Array.from(agg.entries())
+      .filter(([, v]) => v > 0)
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, value], i) => ({ name, value, fill: COLORS[i % COLORS.length] }));
   })();
 
   const trendData = slots.map(({ label }, i) => {
