@@ -203,12 +203,14 @@ router.get("/meta-ads", requireAuth, async (req, res): Promise<void> => {
   const { client, credentials } = await getClientWithCreds(clientId);
   if (!client) { res.status(404).json({ error: "Client not found" }); return; }
 
-  if (!credentials?.metaAccessToken || !credentials?.metaAdsAccountId) {
+  // Per-client token takes priority; fall back to shared server-wide secret
+  const metaToken = credentials?.metaAccessToken || process.env.META_ACCESS_TOKEN;
+  if (!metaToken || !credentials?.metaAdsAccountId) {
     res.status(422).json(
       platformError(
         "meta-ads",
         "Meta Ads access token or account ID not configured. " +
-          "See integration docs: PUT /api/clients/:id credentials.metaAccessToken + credentials.metaAdsAccountId",
+          "Set the META_ACCESS_TOKEN secret or add a token in Client Settings.",
       ),
     );
     return;
@@ -216,7 +218,7 @@ router.get("/meta-ads", requireAuth, async (req, res): Promise<void> => {
 
   try {
     const data = await fetchMetaAdsData(
-      credentials.metaAccessToken,
+      metaToken,
       credentials.metaAdsAccountId,
       period,
     );
@@ -316,11 +318,12 @@ router.get("/summary", requireAuth, async (req, res): Promise<void> => {
       ? Promise.reject(new Error("Google Ads customer ID not configured"))
       : fetchGoogleAdsData(auth!, credentials.googleAdsCustomerId, period);
 
-  // Meta Ads never uses Google OAuth — always attempted independently
+  // Meta Ads: per-client token takes priority; fall back to shared server-wide secret
+  const metaTokenForSummary = credentials?.metaAccessToken || process.env.META_ACCESS_TOKEN;
   const metaAdsPromise: Promise<MetaAdsData> =
-    !credentials?.metaAccessToken || !credentials?.metaAdsAccountId
+    !metaTokenForSummary || !credentials?.metaAdsAccountId
       ? Promise.reject(new Error("Meta Ads token or account ID not configured"))
-      : fetchMetaAdsData(credentials.metaAccessToken, credentials.metaAdsAccountId, period);
+      : fetchMetaAdsData(metaTokenForSummary, credentials.metaAdsAccountId, period);
 
   const sheetsPromise: Promise<SheetsData> = googleOAuthError
     ? Promise.reject(new Error(googleOAuthError.message))
