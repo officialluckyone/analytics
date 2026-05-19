@@ -54,6 +54,13 @@ export interface DailyChannelRow {
   conversions: number;
 }
 
+/** One row per date, summed across all channels. */
+export interface GA4DailyRow {
+  date: string;        // YYYY-MM-DD
+  sessions: number;
+  conversions: number;
+}
+
 export interface GA4Data {
   sessions: number;
   activeUsers: number;
@@ -62,7 +69,8 @@ export interface GA4Data {
   webformConversions: number; // conversions minus phone calls
   conversionRate: number;    // 0–100 (percent), based on total conversions
   conversionsByEvent: ConversionByEvent[];
-  dailyByChannel: DailyChannelRow[];
+  dailyByChannel: DailyChannelRow[]; // one row per date×channel
+  dailySeries: GA4DailyRow[];        // one row per date (aggregated across channels)
   period: DateRange;
 }
 
@@ -189,6 +197,21 @@ export async function fetchGA4Data(
     }
   }
 
+  // Aggregate dailyByChannel across channels → one row per date
+  const dailyMap = new Map<string, { sessions: number; conversions: number }>();
+  for (const r of dailyByChannel) {
+    const existing = dailyMap.get(r.date);
+    if (existing) {
+      existing.sessions += r.sessions;
+      existing.conversions += r.conversions;
+    } else {
+      dailyMap.set(r.date, { sessions: r.sessions, conversions: r.conversions });
+    }
+  }
+  const dailySeries: GA4DailyRow[] = Array.from(dailyMap.entries())
+    .map(([date, v]) => ({ date, sessions: v.sessions, conversions: v.conversions }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
   return {
     sessions: Math.round(sessions),
     activeUsers: Math.round(activeUsers),
@@ -198,6 +221,7 @@ export async function fetchGA4Data(
     conversionRate: parseFloat(conversionRate.toFixed(2)),
     conversionsByEvent,
     dailyByChannel,
+    dailySeries,
     period,
   };
 }

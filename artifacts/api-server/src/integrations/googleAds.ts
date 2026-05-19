@@ -41,6 +41,12 @@ export interface GoogleAdsDailyRow {
   costPerConversion: number;
 }
 
+/** Simplified daily spend row matching the original spec contract. */
+export interface GoogleAdsDailySpend {
+  date: string;
+  spendUsd: number;
+}
+
 export interface GoogleAdsData {
   clicks: number;
   impressions: number;
@@ -53,7 +59,8 @@ export interface GoogleAdsData {
   costPerConversion: number;
   campaigns: number;           // total campaign count (backward compat)
   campaignList: GoogleAdsCampaign[]; // per-campaign breakdown array
-  dailySeries: GoogleAdsDailyRow[];
+  dailySeries: GoogleAdsDailyRow[];  // full daily metrics
+  dailySpend: GoogleAdsDailySpend[]; // spec-aligned alias (date + spendUsd only)
   period: DateRange;
 }
 
@@ -270,6 +277,7 @@ export async function fetchGoogleAdsData(
     campaigns: campaignList.length,
     campaignList,
     dailySeries,
+    dailySpend: dailySeries.map((r) => ({ date: r.date, spendUsd: r.spendUsd })),
     period,
   };
 }

@@ -78,6 +78,9 @@ export function parsePeriod(
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e)) {
       throw new Error(`Invalid endDate: "${e}". Expected YYYY-MM-DD.`);
     }
+    if (s > e) {
+      throw new Error(`startDate "${s}" must not be after endDate "${e}".`);
+    }
     return { startDate: s, endDate: e, label: `${s} – ${e}` };
   }
 
