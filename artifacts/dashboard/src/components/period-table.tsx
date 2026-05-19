@@ -72,13 +72,13 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
       )}
       <div className="overflow-x-auto">
         <table className="w-full text-sm min-w-[600px]">
-          <thead>
+          <thead className="sticky top-0 z-20">
             <tr className="border-b border-border">
               <th
                 className={cn(
                   "text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap w-48",
-                  "bg-muted/60",
-                  STICKY_LEFT_BASE,
+                  "bg-muted/95 backdrop-blur-sm",
+                  "sticky top-0 left-0 z-30 after:content-[''] after:absolute after:top-0 after:right-0 after:h-full after:w-4 after:pointer-events-none after:shadow-[inset_8px_0_8px_-8px_rgba(0,0,0,0.12)]",
                 )}
               >
                 Metric
@@ -86,7 +86,7 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
               {periods.map((p, i) => (
                 <th
                   key={i}
-                  className="text-right px-3 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap min-w-[90px] bg-muted/40"
+                  className="sticky top-0 z-20 text-right px-3 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap min-w-[90px] bg-muted/90 backdrop-blur-sm"
                 >
                   <div>{p.label}</div>
                   {p.sublabel && (
@@ -99,8 +99,8 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
               <th
                 className={cn(
                   "text-right px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap min-w-[90px]",
-                  "bg-muted/70",
-                  STICKY_RIGHT_BASE,
+                  "bg-muted/95 backdrop-blur-sm",
+                  "sticky top-0 right-0 z-30 before:content-[''] before:absolute before:top-0 before:left-0 before:h-full before:w-4 before:pointer-events-none before:shadow-[inset_-8px_0_8px_-8px_rgba(0,0,0,0.12)]",
                 )}
               >
                 Total

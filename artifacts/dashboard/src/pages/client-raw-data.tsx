@@ -127,14 +127,14 @@ function DataTable<T extends Record<string, unknown>>({
       )}
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
-          <thead>
+          <thead className="sticky top-0 z-20">
             <tr className="border-b border-border">
               {columns.map((col, idx) => (
                 <th
                   key={String(col.key)}
                   className={cn(
-                    "text-left px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap cursor-pointer hover:text-foreground select-none bg-muted/50",
-                    idx === 0 && "sticky left-0 z-10 after:content-[''] after:absolute after:top-0 after:right-0 after:h-full after:w-4 after:pointer-events-none after:shadow-[inset_8px_0_8px_-8px_rgba(0,0,0,0.12)]",
+                    "text-left px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap cursor-pointer hover:text-foreground select-none bg-muted/95 backdrop-blur-sm sticky top-0",
+                    idx === 0 && "left-0 z-30 after:content-[''] after:absolute after:top-0 after:right-0 after:h-full after:w-4 after:pointer-events-none after:shadow-[inset_8px_0_8px_-8px_rgba(0,0,0,0.12)]",
                   )}
                   onClick={() => handleSort(String(col.key))}
                 >

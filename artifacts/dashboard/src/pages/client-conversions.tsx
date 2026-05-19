@@ -37,7 +37,7 @@ function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
 
 function KpiCard({ label, value, sub, loading }: { label: string; value: string; sub?: string; loading?: boolean }) {
   return (
-    <div className="bg-card border border-border rounded-lg p-4">
+    <div className="bg-card border border-border rounded-xl p-4 shadow-sm transition-all hover:shadow-md hover:border-border/80">
       <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">{label}</p>
       {loading ? <Skeleton className="h-7 w-24" /> : <p className="text-2xl font-bold text-foreground">{value}</p>}
       {sub && !loading && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
@@ -210,7 +210,7 @@ export default function ClientConversions() {
         {(isGA4NotConfigured || isWebformsNotConfigured) && (
           <div className="space-y-2 mb-5">
             {isGA4NotConfigured && (
-              <div className="bg-card border border-border rounded-lg p-4 flex items-center gap-3">
+              <div className="bg-card border border-border rounded-xl p-4 shadow-sm transition-all hover:shadow-md hover:border-border/80 flex items-center gap-3">
                 <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center shrink-0">
                   <WifiOff className="w-4 h-4 text-muted-foreground" />
                 </div>
@@ -224,7 +224,7 @@ export default function ClientConversions() {
               </div>
             )}
             {isWebformsNotConfigured && (
-              <div className="bg-card border border-border rounded-lg p-4 flex items-center gap-3">
+              <div className="bg-card border border-border rounded-xl p-4 shadow-sm transition-all hover:shadow-md hover:border-border/80 flex items-center gap-3">
                 <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center shrink-0">
                   <WifiOff className="w-4 h-4 text-muted-foreground" />
                 </div>
@@ -242,7 +242,7 @@ export default function ClientConversions() {
 
         <div className="space-y-5">
           {/* Conversion volume over time */}
-          <div className="bg-card border border-border rounded-lg p-5">
+          <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
               Conversion Volume Over Time — {modeLabel}
             </p>
@@ -270,7 +270,7 @@ export default function ClientConversions() {
 
           {/* Lead source: conversions by channel */}
           {channelBreakdown.length > 0 && (
-            <div className="bg-card border border-border rounded-lg p-5">
+            <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
                 Conversions by Lead Source (Channel)
               </p>
@@ -292,7 +292,7 @@ export default function ClientConversions() {
 
           {/* Webform-name breakdown */}
           {formBreakdown.length > 0 && (
-            <div className="bg-card border border-border rounded-lg p-5">
+            <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
                 Webform Submissions by Form
               </p>
@@ -313,7 +313,7 @@ export default function ClientConversions() {
           )}
 
           {/* Phone calls trend chart */}
-          <div className="bg-card border border-border rounded-lg p-5">
+          <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
               Phone Calls Over Time — {modeLabel}
             </p>
@@ -337,7 +337,7 @@ export default function ClientConversions() {
           </div>
 
           {/* Period summary table */}
-          <div className="bg-card border border-border rounded-lg overflow-hidden">
+          <div className="bg-card border border-border rounded-xl overflow-hidden shadow-sm">
             <div className="px-4 py-3 border-b border-border">
               <p className="text-sm font-semibold">Conversions by Period</p>
             </div>
@@ -389,7 +389,7 @@ export default function ClientConversions() {
 
           {/* Conversions by event type */}
           {eventBarData.length > 0 && (
-            <div className="bg-card border border-border rounded-lg p-5">
+            <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
                 Conversions by Event
               </p>
@@ -411,7 +411,7 @@ export default function ClientConversions() {
 
           {/* Webform submissions table */}
           {latestWebforms && latestWebforms.submissions.length > 0 && (
-            <div className="bg-card border border-border rounded-lg overflow-hidden">
+            <div className="bg-card border border-border rounded-xl overflow-hidden shadow-sm">
               <div className="px-4 py-3 border-b border-border flex items-center justify-between">
                 <p className="text-sm font-semibold">Recent Webform Submissions</p>
                 <p className="text-xs text-muted-foreground">{fmtNum(latestWebforms.total)} total</p>

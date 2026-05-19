@@ -36,7 +36,7 @@ function isPlatformError(d: unknown): d is PlatformError {
 
 function KpiCard({ label, value, loading }: { label: string; value: string; loading?: boolean }) {
   return (
-    <div className="bg-card border border-border rounded-lg p-4">
+    <div className="bg-card border border-border rounded-xl p-4 shadow-sm transition-all hover:shadow-md hover:border-border/80">
       <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">{label}</p>
       {loading ? <Skeleton className="h-6 w-20" /> : <p className="text-xl font-bold text-foreground">{value}</p>}
     </div>
@@ -200,7 +200,7 @@ export default function ClientAnalyticsPage() {
 
             {trendData.length > 0 && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="bg-card border border-border rounded-lg p-5">
+                <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
                     Sessions — {modeLabel}
                   </p>
@@ -219,7 +219,7 @@ export default function ClientAnalyticsPage() {
                   </ResponsiveContainer>
                 </div>
 
-                <div className="bg-card border border-border rounded-lg p-5">
+                <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
                     Conversions — {modeLabel}
                   </p>
@@ -241,7 +241,7 @@ export default function ClientAnalyticsPage() {
             )}
 
             {dailySeries.length > 0 && (
-              <div className="bg-card border border-border rounded-lg p-5">
+              <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
                   Daily Sessions &amp; Conversions (latest period)
                 </p>
@@ -261,7 +261,7 @@ export default function ClientAnalyticsPage() {
             )}
 
             {channelData.length > 0 && (
-              <div className="bg-card border border-border rounded-lg overflow-hidden">
+              <div className="bg-card border border-border rounded-xl overflow-hidden shadow-sm">
                 <div className="px-4 py-3 border-b border-border">
                   <p className="text-sm font-semibold text-foreground">Traffic by Channel (latest period)</p>
                 </div>

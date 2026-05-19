@@ -37,7 +37,7 @@ function isPlatformError(d: unknown): d is PlatformError {
 
 function KpiCard({ label, value, loading }: { label: string; value: string; loading?: boolean }) {
   return (
-    <div className="bg-card border border-border rounded-lg p-4">
+    <div className="bg-card border border-border rounded-xl p-4 shadow-sm transition-all hover:shadow-md hover:border-border/80">
       <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">{label}</p>
       {loading ? <Skeleton className="h-6 w-20" /> : <p className="text-xl font-bold text-foreground">{value}</p>}
     </div>
@@ -203,7 +203,7 @@ export default function ClientMetaAdsPage() {
             {trendData.length > 0 && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <div className="bg-card border border-border rounded-lg p-5">
+                  <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
                       Ad Spend ($) — {modeLabel}
                     </p>
@@ -222,7 +222,7 @@ export default function ClientMetaAdsPage() {
                     </ResponsiveContainer>
                   </div>
 
-                  <div className="bg-card border border-border rounded-lg p-5">
+                  <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
                       Impressions — {modeLabel}
                     </p>
@@ -243,7 +243,7 @@ export default function ClientMetaAdsPage() {
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <div className="bg-card border border-border rounded-lg p-5">
+                  <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
                       Reach — {modeLabel}
                     </p>
@@ -262,7 +262,7 @@ export default function ClientMetaAdsPage() {
                     </ResponsiveContainer>
                   </div>
 
-                  <div className="bg-card border border-border rounded-lg p-5">
+                  <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
                       Clicks — {modeLabel}
                     </p>
@@ -282,7 +282,7 @@ export default function ClientMetaAdsPage() {
                   </div>
                 </div>
 
-                <div className="bg-card border border-border rounded-lg p-5">
+                <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
                     Leads / Conversions — {modeLabel}
                   </p>
@@ -306,7 +306,7 @@ export default function ClientMetaAdsPage() {
             {/* Daily detail charts (latest period) */}
             {dailySeries.length > 0 && (
               <div className="space-y-4">
-                <div className="bg-card border border-border rounded-lg p-5">
+                <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
                     Daily Spend &amp; Impressions (latest period)
                   </p>
@@ -324,7 +324,7 @@ export default function ClientMetaAdsPage() {
                   </ResponsiveContainer>
                 </div>
 
-                <div className="bg-card border border-border rounded-lg p-5">
+                <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
                     Daily Clicks &amp; Leads (latest period)
                   </p>

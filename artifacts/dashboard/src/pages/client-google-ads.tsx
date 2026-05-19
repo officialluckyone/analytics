@@ -37,7 +37,7 @@ function isPlatformError(d: unknown): d is PlatformError {
 
 function KpiCard({ label, value, loading }: { label: string; value: string; loading?: boolean }) {
   return (
-    <div className="bg-card border border-border rounded-lg p-4">
+    <div className="bg-card border border-border rounded-xl p-4 shadow-sm transition-all hover:shadow-md hover:border-border/80">
       <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">{label}</p>
       {loading ? <Skeleton className="h-6 w-20" /> : <p className="text-xl font-bold text-foreground">{value}</p>}
     </div>
@@ -201,7 +201,7 @@ export default function ClientGoogleAdsPage() {
             {trendData.length > 0 && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <div className="bg-card border border-border rounded-lg p-5">
+                  <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
                       Ad Spend ($) — {modeLabel}
                     </p>
@@ -220,7 +220,7 @@ export default function ClientGoogleAdsPage() {
                     </ResponsiveContainer>
                   </div>
 
-                  <div className="bg-card border border-border rounded-lg p-5">
+                  <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
                       Clicks — {modeLabel}
                     </p>
@@ -241,7 +241,7 @@ export default function ClientGoogleAdsPage() {
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <div className="bg-card border border-border rounded-lg p-5">
+                  <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
                       Impressions — {modeLabel}
                     </p>
@@ -260,7 +260,7 @@ export default function ClientGoogleAdsPage() {
                     </ResponsiveContainer>
                   </div>
 
-                  <div className="bg-card border border-border rounded-lg p-5">
+                  <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
                       Conversions — {modeLabel}
                     </p>
@@ -284,7 +284,7 @@ export default function ClientGoogleAdsPage() {
 
             {/* Daily spend chart (latest period detail) */}
             {dailySeries.length > 0 && (
-              <div className="bg-card border border-border rounded-lg p-5">
+              <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
                   Daily Spend &amp; Clicks (latest period)
                 </p>
@@ -305,7 +305,7 @@ export default function ClientGoogleAdsPage() {
 
             {/* Campaigns table */}
             {campaignList.length > 0 ? (
-              <div className="bg-card border border-border rounded-lg overflow-hidden">
+              <div className="bg-card border border-border rounded-xl overflow-hidden shadow-sm">
                 <div className="px-4 py-3 border-b border-border">
                   <p className="text-sm font-semibold text-foreground">Campaigns (latest period)</p>
                 </div>
@@ -339,7 +339,7 @@ export default function ClientGoogleAdsPage() {
                 </div>
               </div>
             ) : (
-              <div className="bg-card border border-border rounded-lg p-5">
+              <div className="bg-card border border-border rounded-xl p-5 shadow-sm transition-all hover:shadow-md hover:border-border/80">
                 <p className="text-sm font-semibold text-foreground mb-3">Campaigns (latest period)</p>
                 <div className="h-24 flex items-center justify-center text-xs text-muted-foreground border border-dashed border-border rounded-md">
                   No campaign breakdown available for this period.

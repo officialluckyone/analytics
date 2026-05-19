@@ -76,19 +76,25 @@ export function PeriodSelector({
 }) {
   return (
     <div className="flex items-center gap-2 flex-wrap">
-      <div className="flex items-center rounded-md border border-border overflow-hidden bg-background shadow-sm">
-        {(["4w", "12w", "6m", "12m", "custom"] as OverviewMode[]).map((m) => (
-          <button
-            key={m}
-            onClick={() => setMode(m)}
-            className={cn(
-              "px-3 py-1.5 text-xs font-medium transition-colors border-r border-border last:border-0",
-              mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
-            )}
-          >
-            {m === "custom" ? "Custom" : MODE_CONFIG[m].label}
-          </button>
-        ))}
+      <div className="inline-flex items-center gap-0.5 rounded-full border border-border bg-muted/50 p-1 shadow-sm">
+        {(["4w", "12w", "6m", "12m", "custom"] as OverviewMode[]).map((m) => {
+          const active = mode === m;
+          return (
+            <button
+              key={m}
+              data-testid={`period-${m}`}
+              onClick={() => setMode(m)}
+              className={cn(
+                "relative px-3 py-1 text-xs font-medium rounded-full transition-all duration-200 ease-out",
+                active
+                  ? "bg-background text-foreground shadow-sm ring-1 ring-border/60"
+                  : "text-muted-foreground hover:text-foreground hover:bg-background/40"
+              )}
+            >
+              {m === "custom" ? "Custom" : MODE_CONFIG[m].label}
+            </button>
+          );
+        })}
       </div>
       {mode === "custom" && (
         <div className="flex items-center gap-1.5 text-xs">
