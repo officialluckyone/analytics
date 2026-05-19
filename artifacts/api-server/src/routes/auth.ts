@@ -41,11 +41,6 @@ router.get("/google", requireAuth, (req, res) => {
     prompt: "consent",
     state,
   });
-  const redirectUri = process.env.GOOGLE_REDIRECT_URI ||
-    `${process.env.APP_URL || ""}/api/auth/google/callback`;
-  console.log(`[google-oauth] redirect_uri sent to Google: ${redirectUri}`);
-  console.log(`[google-oauth] auth URL: ${url}`);
-
   if (req.headers.accept?.includes("application/json")) {
     res.json({ url });
   } else {
@@ -121,6 +116,17 @@ router.get("/google/callback", async (req, res): Promise<void> => {
 });
 
 router.get("/google/status", requireAuth, async (req, res) => {
+  // If a shared refresh token is configured server-side, report as connected
+  if (process.env.GOOGLE_REFRESH_TOKEN) {
+    res.json({
+      connected: true,
+      scope: "analytics.readonly spreadsheets.readonly adwords userinfo.email",
+      updatedAt: null,
+      via: "server_refresh_token",
+    });
+    return;
+  }
+
   const userId = (req as AuthenticatedRequest).userId;
   try {
     const [tokens] = await db
@@ -155,10 +161,25 @@ router.delete("/google", requireAuth, async (req, res) => {
 });
 
 /**
- * Helper for Task #2: returns a configured OAuth2 client with decrypted tokens
- * for a given Clerk userId. Handles token refresh automatically.
+ * Returns a configured OAuth2 client for Google API calls.
+ *
+ * Priority:
+ *   1. GOOGLE_REFRESH_TOKEN env secret — shared server credential, no OAuth
+ *      redirect flow required. Used when the secret is present (recommended
+ *      approach when service-account keys are blocked by org policy).
+ *   2. Per-user DB tokens — stored after a user completes the OAuth redirect
+ *      flow via /api/auth/google. Legacy / fallback path.
  */
 export async function getAuthenticatedOAuth2Client(userId: string) {
+  const sharedRefreshToken = process.env.GOOGLE_REFRESH_TOKEN;
+
+  if (sharedRefreshToken) {
+    const oauth2Client = getOAuth2Client();
+    oauth2Client.setCredentials({ refresh_token: sharedRefreshToken });
+    return oauth2Client;
+  }
+
+  // Fall back to per-user tokens stored after OAuth redirect flow
   const [tokenRow] = await db
     .select()
     .from(googleTokensTable)
@@ -166,7 +187,9 @@ export async function getAuthenticatedOAuth2Client(userId: string) {
     .limit(1);
 
   if (!tokenRow) {
-    throw new Error(`No Google tokens found for user ${userId}`);
+    throw new Error(
+      "Google account not connected. Add a GOOGLE_REFRESH_TOKEN secret or connect your Google account in Settings.",
+    );
   }
 
   const oauth2Client = getOAuth2Client();

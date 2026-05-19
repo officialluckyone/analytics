@@ -139,6 +139,7 @@ router.get("/analytics", requireAuth, async (req, res): Promise<void> => {
     analyticsCache.set(key, data);
     res.json(data);
   } catch (err) {
+    console.error("[ga4] fetchGA4Data error:", err instanceof Error ? err.message : err);
     res.status(502).json(platformError("ga4", err));
   }
 });

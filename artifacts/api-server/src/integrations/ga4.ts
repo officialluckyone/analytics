@@ -76,8 +76,8 @@ export async function fetchGA4Data(
           { name: "sessions" },
           { name: "activeUsers" },
           { name: "keyEvents" },
-          { name: "keyEventRate" },
         ],
+        metricAggregations: ["TOTAL"],
       },
     }),
     analyticsdata.properties.runReport({
@@ -106,11 +106,11 @@ export async function fetchGA4Data(
   let conversions = 0;
   let conversionRate = 0;
 
-  if (totals && totals.length >= 4) {
+  if (totals && totals.length >= 3) {
     sessions = parseFloat(totals[0]?.value ?? "0") || 0;
     activeUsers = parseFloat(totals[1]?.value ?? "0") || 0;
     conversions = parseFloat(totals[2]?.value ?? "0") || 0;
-    conversionRate = parseFloat(totals[3]?.value ?? "0") * 100 || 0;
+    conversionRate = sessions > 0 ? (conversions / sessions) * 100 : 0;
   } else if (rows.length > 0) {
     for (const row of rows) {
       const vals = row.metricValues ?? [];
