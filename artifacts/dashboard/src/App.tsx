@@ -17,6 +17,7 @@ const ClientDashboard = lazy(() => import("@/pages/client-dashboard"));
 const ClientMonthly = lazy(() => import("@/pages/client-monthly"));
 const ClientWeekly = lazy(() => import("@/pages/client-weekly"));
 const ClientDaily = lazy(() => import("@/pages/client-daily"));
+const ClientAnalyticsPage = lazy(() => import("@/pages/client-analytics"));
 const ClientGoogleAdsPage = lazy(() => import("@/pages/client-google-ads"));
 const ClientMetaAdsPage = lazy(() => import("@/pages/client-meta-ads"));
 const ClientConversions = lazy(() => import("@/pages/client-conversions"));
@@ -204,6 +205,9 @@ function Router() {
       </Route>
       <Route path="/clients/:id/daily">
         <ProtectedRoute><ClientDaily /></ProtectedRoute>
+      </Route>
+      <Route path="/clients/:id/analytics">
+        <ProtectedRoute><ClientAnalyticsPage /></ProtectedRoute>
       </Route>
       <Route path="/clients/:id/google-ads">
         <ProtectedRoute><ClientGoogleAdsPage /></ProtectedRoute>

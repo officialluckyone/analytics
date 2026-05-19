@@ -17,6 +17,7 @@ import {
   TrendingUp,
   Database,
   Globe,
+  LineChart,
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -137,6 +138,7 @@ const CLIENT_NAV = (id: number) => [
   { href: `/clients/${id}/monthly`, label: "Monthly", icon: CalendarRange },
   { href: `/clients/${id}/weekly`, label: "Weekly", icon: CalendarDays },
   { href: `/clients/${id}/daily`, label: "Daily", icon: CalendarClock },
+  { href: `/clients/${id}/analytics`, label: "Google Analytics", icon: LineChart },
   { href: `/clients/${id}/google-ads`, label: "Google Ads", icon: Search },
   { href: `/clients/${id}/meta-ads`, label: "Meta Ads", icon: Share2 },
   { href: `/clients/${id}/conversions`, label: "Conversions", icon: TrendingUp },
