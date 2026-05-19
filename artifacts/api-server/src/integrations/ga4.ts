@@ -2,21 +2,18 @@
  * GA4 Data API integration using the `analyticsdata` v1beta client via googleapis.
  *
  * Requires:
- *  - Google OAuth tokens stored for the requesting user (via Task #1 OAuth flow)
+ *  - Google OAuth tokens / GOOGLE_REFRESH_TOKEN secret
  *  - `ga4PropertyId` set in client_credentials (numeric property ID, e.g. "123456789")
  *    NOT the measurement ID (G-XXXXXXX). Find it in GA4 Admin → Property Settings.
  *
- * Metrics returned:
- *  - sessions
- *  - activeUsers
- *  - conversions (key events / goal completions)
- *  - conversionRate (conversions / sessions, expressed as percentage 0–100)
- *  - conversionsByEvent: breakdown of key events by eventName, mapped to human-readable labels
+ * phone_call_click events are separated from webform conversions in all totals.
  */
 
 import { google } from "googleapis";
 import type { OAuth2Client } from "google-auth-library";
 import type { DateRange } from "../lib/dateRange";
+
+const PHONE_CALL_EVENT = "phone_call_click";
 
 /** Maps GA4 event names to human-readable conversion type labels. */
 const EVENT_LABELS: Record<string, string> = {
@@ -35,6 +32,8 @@ const EVENT_LABELS: Record<string, string> = {
   page_view: "Page View",
   session_start: "Session Start",
   first_visit: "First Visit",
+  phone_call_click: "Phone Call",
+  webform_lead: "Web Form Lead",
 };
 
 function labelForEvent(eventName: string): string {
@@ -45,54 +44,88 @@ export interface ConversionByEvent {
   eventName: string;
   label: string;
   count: number;
+  isPhoneCall: boolean;
+}
+
+export interface DailyChannelRow {
+  date: string;        // YYYY-MM-DD
+  channel: string;     // GA4 sessionDefaultChannelGroup value
+  sessions: number;
+  conversions: number;
 }
 
 export interface GA4Data {
   sessions: number;
   activeUsers: number;
-  conversions: number;
-  conversionRate: number; // 0–100 (percent)
+  conversions: number;       // total key events
+  phoneCalls: number;        // key events where eventName = phone_call_click
+  webformConversions: number; // conversions minus phone calls
+  conversionRate: number;    // 0–100 (percent), based on total conversions
   conversionsByEvent: ConversionByEvent[];
+  dailyByChannel: DailyChannelRow[];
   period: DateRange;
 }
+
+// ── Raw data types ────────────────────────────────────────────────────────────
+
+export interface GA4TrafficRow {
+  date: string;
+  channelGroup: string;
+  sourceMedium: string;
+  sessions: number;
+  totalUsers: number;
+  keyEvents: number;
+}
+
+export interface GA4EventRow {
+  date: string;
+  eventName: string;
+  channelGroup: string;
+  totalUsers: number;
+  keyEvents: number;
+}
+
+// ── Main fetch ────────────────────────────────────────────────────────────────
 
 export async function fetchGA4Data(
   auth: OAuth2Client,
   ga4PropertyId: string,
   period: DateRange,
 ): Promise<GA4Data> {
-  const analyticsdata = google.analyticsdata({
-    version: "v1beta",
-    auth,
-  });
+  const analyticsdata = google.analyticsdata({ version: "v1beta", auth });
+  const property = `properties/${ga4PropertyId}`;
+  const dateRanges = [{ startDate: period.startDate, endDate: period.endDate }];
 
-  // Two parallel requests: totals report + per-event breakdown
-  const [totalsResponse, eventsResponse] = await Promise.all([
+  const [totalsResponse, eventsResponse, dailyChannelResponse] = await Promise.all([
+    // 1. Aggregate totals
     analyticsdata.properties.runReport({
-      property: `properties/${ga4PropertyId}`,
+      property,
       requestBody: {
-        dateRanges: [{ startDate: period.startDate, endDate: period.endDate }],
-        metrics: [
-          { name: "sessions" },
-          { name: "activeUsers" },
-          { name: "keyEvents" },
-        ],
+        dateRanges,
+        metrics: [{ name: "sessions" }, { name: "activeUsers" }, { name: "keyEvents" }],
         metricAggregations: ["TOTAL"],
       },
     }),
+    // 2. Per-event breakdown (key events only)
     analyticsdata.properties.runReport({
-      property: `properties/${ga4PropertyId}`,
+      property,
       requestBody: {
-        dateRanges: [{ startDate: period.startDate, endDate: period.endDate }],
+        dateRanges,
         dimensions: [{ name: "eventName" }],
         metrics: [{ name: "keyEvents" }],
-        // Only include rows where keyEvents > 0
         dimensionFilter: {
-          filter: {
-            fieldName: "isKeyEvent",
-            stringFilter: { value: "true" },
-          },
+          filter: { fieldName: "isKeyEvent", stringFilter: { value: "true" } },
         },
+      },
+    }),
+    // 3. Daily breakdown by channel group
+    analyticsdata.properties.runReport({
+      property,
+      requestBody: {
+        dateRanges,
+        dimensions: [{ name: "date" }, { name: "sessionDefaultChannelGroup" }],
+        metrics: [{ name: "sessions" }, { name: "keyEvents" }],
+        orderBys: [{ dimension: { dimensionName: "date" } }],
       },
     }),
   ]);
@@ -104,13 +137,11 @@ export async function fetchGA4Data(
   let sessions = 0;
   let activeUsers = 0;
   let conversions = 0;
-  let conversionRate = 0;
 
   if (totals && totals.length >= 3) {
     sessions = parseFloat(totals[0]?.value ?? "0") || 0;
     activeUsers = parseFloat(totals[1]?.value ?? "0") || 0;
     conversions = parseFloat(totals[2]?.value ?? "0") || 0;
-    conversionRate = sessions > 0 ? (conversions / sessions) * 100 : 0;
   } else if (rows.length > 0) {
     for (const row of rows) {
       const vals = row.metricValues ?? [];
@@ -118,27 +149,143 @@ export async function fetchGA4Data(
       activeUsers += parseFloat(vals[1]?.value ?? "0") || 0;
       conversions += parseFloat(vals[2]?.value ?? "0") || 0;
     }
-    conversionRate = sessions > 0 ? (conversions / sessions) * 100 : 0;
   }
 
-  // ── Per-event breakdown ──
+  const conversionRate = sessions > 0 ? (conversions / sessions) * 100 : 0;
+
+  // ── Per-event breakdown + phone/webform split ──
   const conversionsByEvent: ConversionByEvent[] = [];
+  let phoneCalls = 0;
+
   for (const row of eventsResponse.data.rows ?? []) {
     const eventName = row.dimensionValues?.[0]?.value ?? "";
     const count = parseFloat(row.metricValues?.[0]?.value ?? "0") || 0;
     if (eventName && count > 0) {
-      conversionsByEvent.push({ eventName, label: labelForEvent(eventName), count: Math.round(count) });
+      const isPhoneCall = eventName === PHONE_CALL_EVENT;
+      if (isPhoneCall) phoneCalls += Math.round(count);
+      conversionsByEvent.push({
+        eventName,
+        label: labelForEvent(eventName),
+        count: Math.round(count),
+        isPhoneCall,
+      });
     }
   }
-  // Sort descending by count
   conversionsByEvent.sort((a, b) => b.count - a.count);
+
+  // ── Daily by channel ──
+  const dailyByChannel: DailyChannelRow[] = [];
+  for (const row of dailyChannelResponse.data.rows ?? []) {
+    const rawDate = row.dimensionValues?.[0]?.value ?? "";
+    const channel = row.dimensionValues?.[1]?.value ?? "Unassigned";
+    const rowSessions = parseFloat(row.metricValues?.[0]?.value ?? "0") || 0;
+    const rowConversions = parseFloat(row.metricValues?.[1]?.value ?? "0") || 0;
+    // GA4 date format is YYYYMMDD — convert to YYYY-MM-DD
+    const date = rawDate.length === 8
+      ? `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}`
+      : rawDate;
+    if (rowSessions > 0 || rowConversions > 0) {
+      dailyByChannel.push({ date, channel, sessions: Math.round(rowSessions), conversions: Math.round(rowConversions) });
+    }
+  }
 
   return {
     sessions: Math.round(sessions),
     activeUsers: Math.round(activeUsers),
     conversions: Math.round(conversions),
+    phoneCalls,
+    webformConversions: Math.max(0, Math.round(conversions) - phoneCalls),
     conversionRate: parseFloat(conversionRate.toFixed(2)),
     conversionsByEvent,
+    dailyByChannel,
     period,
   };
+}
+
+// ── Raw data fetchers ─────────────────────────────────────────────────────────
+
+export async function fetchGA4TrafficRaw(
+  auth: OAuth2Client,
+  ga4PropertyId: string,
+  period: DateRange,
+): Promise<GA4TrafficRow[]> {
+  const analyticsdata = google.analyticsdata({ version: "v1beta", auth });
+  const property = `properties/${ga4PropertyId}`;
+
+  const response = await analyticsdata.properties.runReport({
+    property,
+    requestBody: {
+      dateRanges: [{ startDate: period.startDate, endDate: period.endDate }],
+      dimensions: [
+        { name: "date" },
+        { name: "sessionDefaultChannelGroup" },
+        { name: "sessionSourceMedium" },
+      ],
+      metrics: [{ name: "sessions" }, { name: "totalUsers" }, { name: "keyEvents" }],
+      orderBys: [
+        { dimension: { dimensionName: "date" }, desc: true },
+        { metric: { metricName: "sessions" }, desc: true },
+      ],
+    },
+  });
+
+  return (response.data.rows ?? []).map((row) => {
+    const rawDate = row.dimensionValues?.[0]?.value ?? "";
+    const date = rawDate.length === 8
+      ? `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}`
+      : rawDate;
+    return {
+      date,
+      channelGroup: row.dimensionValues?.[1]?.value ?? "",
+      sourceMedium: row.dimensionValues?.[2]?.value ?? "",
+      sessions: parseInt(row.metricValues?.[0]?.value ?? "0", 10) || 0,
+      totalUsers: parseInt(row.metricValues?.[1]?.value ?? "0", 10) || 0,
+      keyEvents: parseInt(row.metricValues?.[2]?.value ?? "0", 10) || 0,
+    };
+  });
+}
+
+export async function fetchGA4EventsRaw(
+  auth: OAuth2Client,
+  ga4PropertyId: string,
+  period: DateRange,
+): Promise<GA4EventRow[]> {
+  const analyticsdata = google.analyticsdata({ version: "v1beta", auth });
+  const property = `properties/${ga4PropertyId}`;
+
+  const response = await analyticsdata.properties.runReport({
+    property,
+    requestBody: {
+      dateRanges: [{ startDate: period.startDate, endDate: period.endDate }],
+      dimensions: [
+        { name: "date" },
+        { name: "eventName" },
+        { name: "sessionDefaultChannelGroup" },
+      ],
+      metrics: [{ name: "totalUsers" }, { name: "keyEvents" }],
+      dimensionFilter: {
+        filter: { fieldName: "isKeyEvent", stringFilter: { value: "true" } },
+      },
+      orderBys: [
+        { dimension: { dimensionName: "date" }, desc: true },
+        { metric: { metricName: "keyEvents" }, desc: true },
+      ],
+    },
+  });
+
+  return (response.data.rows ?? [])
+    .map((row) => {
+      const rawDate = row.dimensionValues?.[0]?.value ?? "";
+      const date = rawDate.length === 8
+        ? `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}`
+        : rawDate;
+      return {
+        date,
+        eventName: row.dimensionValues?.[1]?.value ?? "",
+        channelGroup: row.dimensionValues?.[2]?.value ?? "",
+        totalUsers: parseInt(row.metricValues?.[0]?.value ?? "0", 10) || 0,
+        keyEvents: parseInt(row.metricValues?.[1]?.value ?? "0", 10) || 0,
+      };
+    })
+    .filter((r) => r.keyEvents > 0);
 }
