@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { useParams } from "wouter";
+import { useParams, Link } from "wouter";
 import { useAuth } from "@clerk/react";
 import { useQuery } from "@tanstack/react-query";
 import { ClientLayout } from "@/components/layout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, Download, RefreshCw } from "lucide-react";
+import { AlertTriangle, Download, RefreshCw, WifiOff } from "lucide-react";
 import { PeriodTable, type PeriodTableRowGroup } from "@/components/period-table";
 import { downloadCsv } from "@/lib/export";
 import { subDays, format, parseISO, eachDayOfInterval, startOfMonth, endOfMonth, addMonths } from "date-fns";
@@ -95,6 +95,8 @@ export default function ClientDaily() {
 
   const isLoading = ga4Query.isLoading || gadsQuery.isLoading || metaQuery.isLoading || ga4EventsQuery.isLoading;
   const hasError = ga4Query.isError && gadsQuery.isError && metaQuery.isError;
+  const isGadsNotConfigured = !gadsQuery.isLoading && gadsQuery.isError && (gadsQuery.error as Error)?.message === "HTTP 422";
+  const isMetaNotConfigured = !metaQuery.isLoading && metaQuery.isError && (metaQuery.error as Error)?.message === "HTTP 422";
 
   const days = eachDayOfInterval({ start: parseISO(startDate), end: parseISO(endDate) });
 
@@ -210,21 +212,33 @@ export default function ClientDaily() {
     {
       key: "google_ads", label: "Google Ads", collapsible: true,
       headerValues: gadsSpend.map((v) => v !== null ? fmt$(v) : null),
-      headerTotal: fmt$(sumArr(gadsSpend)),
+      headerTotal: isGadsNotConfigured ? null : fmt$(sumArr(gadsSpend)),
+      headerAction: isGadsNotConfigured ? (
+        <Link href={`/clients/${clientId}/settings`} onClick={(e) => e.stopPropagation()} className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground transition-colors ml-2">
+          <WifiOff className="w-3 h-3" />
+          Not connected · Settings
+        </Link>
+      ) : undefined,
       rows: [
-        { key: "gads_spend", label: "Spend ($)", indent: true, bold: true, values: gadsSpend.map((v) => v !== null ? fmt$(v) : null), total: fmt$(sumArr(gadsSpend)) },
-        { key: "gads_clicks", label: "Clicks", indent: true, values: gadsClicks.map((v) => v !== null ? fmtNum(v) : null), total: fmtNum(sumArr(gadsClicks)) },
-        { key: "gads_conv", label: "Conversions", indent: true, values: gadsConv.map((v) => v !== null ? fmtNum(v) : null), total: fmtNum(sumArr(gadsConv)) },
+        { key: "gads_spend", label: "Spend ($)", indent: true, bold: true, values: gadsSpend.map((v) => v !== null ? fmt$(v) : null), total: isGadsNotConfigured ? null : fmt$(sumArr(gadsSpend)) },
+        { key: "gads_clicks", label: "Clicks", indent: true, values: gadsClicks.map((v) => v !== null ? fmtNum(v) : null), total: isGadsNotConfigured ? null : fmtNum(sumArr(gadsClicks)) },
+        { key: "gads_conv", label: "Conversions", indent: true, values: gadsConv.map((v) => v !== null ? fmtNum(v) : null), total: isGadsNotConfigured ? null : fmtNum(sumArr(gadsConv)) },
       ],
     },
     {
       key: "meta_ads", label: "Meta Ads", collapsible: true,
       headerValues: metaSpend.map((v) => v !== null ? fmt$(v) : null),
-      headerTotal: fmt$(sumArr(metaSpend)),
+      headerTotal: isMetaNotConfigured ? null : fmt$(sumArr(metaSpend)),
+      headerAction: isMetaNotConfigured ? (
+        <Link href={`/clients/${clientId}/settings`} onClick={(e) => e.stopPropagation()} className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground transition-colors ml-2">
+          <WifiOff className="w-3 h-3" />
+          Not connected · Settings
+        </Link>
+      ) : undefined,
       rows: [
-        { key: "meta_spend", label: "Spend ($)", indent: true, bold: true, values: metaSpend.map((v) => v !== null ? fmt$(v) : null), total: fmt$(sumArr(metaSpend)) },
-        { key: "meta_clicks", label: "Clicks", indent: true, values: metaClicks.map((v) => v !== null ? fmtNum(v) : null), total: fmtNum(sumArr(metaClicks)) },
-        { key: "meta_leads", label: "Leads", indent: true, values: metaLeads.map((v) => v !== null ? fmtNum(v) : null), total: fmtNum(sumArr(metaLeads)) },
+        { key: "meta_spend", label: "Spend ($)", indent: true, bold: true, values: metaSpend.map((v) => v !== null ? fmt$(v) : null), total: isMetaNotConfigured ? null : fmt$(sumArr(metaSpend)) },
+        { key: "meta_clicks", label: "Clicks", indent: true, values: metaClicks.map((v) => v !== null ? fmtNum(v) : null), total: isMetaNotConfigured ? null : fmtNum(sumArr(metaClicks)) },
+        { key: "meta_leads", label: "Leads", indent: true, values: metaLeads.map((v) => v !== null ? fmtNum(v) : null), total: isMetaNotConfigured ? null : fmtNum(sumArr(metaLeads)) },
       ],
     },
   ];

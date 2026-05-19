@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams } from "wouter";
+import { useParams, Link } from "wouter";
 import { useQueries } from "@tanstack/react-query";
 import {
   getClientAnalytics,
@@ -12,6 +12,8 @@ import {
   getGetClientWebformsQueryKey,
 } from "@workspace/api-client-react";
 import type { GA4Data, GoogleAdsData, MetaAdsData, PlatformError, SheetsData } from "@workspace/api-client-react";
+import { ApiError } from "@workspace/api-client-react";
+import { WifiOff } from "lucide-react";
 import type { GA4DataExtended, GoogleAdsDataExtended } from "@/lib/extended-types";
 import { ClientLayout } from "@/components/layout";
 import { PeriodTable, type PeriodTableRowGroup } from "@/components/period-table";
@@ -156,6 +158,9 @@ export default function ClientMonthly() {
     slots.flatMap((_, i) => getWebforms(i)?.submissions?.map((s) => s.formName) ?? [])
   )).sort();
 
+  const isGadsNotConfigured = !isLoading && gadsResults.some((r) => r.isError && (r.error as ApiError)?.status === 422);
+  const isMetaNotConfigured = !isLoading && metaResults.some((r) => r.isError && (r.error as ApiError)?.status === 422);
+
   const gadsSpend = slots.map((_, i) => getGads(i)?.spendUsd ?? null);
   const gadsClicks = slots.map((_, i) => getGads(i)?.clicks ?? null);
   const gadsImpressions = slots.map((_, i) => getGads(i)?.impressions ?? null);
@@ -251,7 +256,13 @@ export default function ClientMonthly() {
       label: "Google Ads",
       collapsible: true,
       headerValues: gadsSpend.map((v) => v !== null ? fmt$(v) : null),
-      headerTotal: makeTotalDollars(gadsSpend),
+      headerTotal: isGadsNotConfigured ? null : makeTotalDollars(gadsSpend),
+      headerAction: isGadsNotConfigured ? (
+        <Link href={`/clients/${clientId}/settings`} onClick={(e) => e.stopPropagation()} className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground transition-colors ml-2">
+          <WifiOff className="w-3 h-3" />
+          Not connected · Settings
+        </Link>
+      ) : undefined,
       rows: [
         { key: "gads_spend", label: "Spend ($)", indent: true, bold: true, values: gadsSpend.map((v) => v !== null ? fmt$(v) : null), total: makeTotalDollars(gadsSpend) },
         { key: "gads_clicks", label: "Clicks", indent: true, values: formatValues(gadsClicks), total: makeTotal(gadsClicks) },
@@ -269,7 +280,13 @@ export default function ClientMonthly() {
       label: "Meta Ads",
       collapsible: true,
       headerValues: metaSpend.map((v) => v !== null ? fmt$(v) : null),
-      headerTotal: makeTotalDollars(metaSpend),
+      headerTotal: isMetaNotConfigured ? null : makeTotalDollars(metaSpend),
+      headerAction: isMetaNotConfigured ? (
+        <Link href={`/clients/${clientId}/settings`} onClick={(e) => e.stopPropagation()} className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground transition-colors ml-2">
+          <WifiOff className="w-3 h-3" />
+          Not connected · Settings
+        </Link>
+      ) : undefined,
       rows: [
         { key: "meta_spend", label: "Spend ($)", indent: true, bold: true, values: metaSpend.map((v) => v !== null ? fmt$(v) : null), total: makeTotalDollars(metaSpend) },
         { key: "meta_impressions", label: "Impressions", indent: true, values: formatValues(metaImpressions), total: makeTotal(metaImpressions) },

@@ -8,10 +8,11 @@ import {
   getGetClientWebformsQueryKey,
 } from "@workspace/api-client-react";
 import type { GA4Data, PlatformError, SheetsData, ConversionByEvent } from "@workspace/api-client-react";
+import { ApiError } from "@workspace/api-client-react";
 import { ClientLayout } from "@/components/layout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangle, RefreshCw, WifiOff } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell,
 } from "recharts";
@@ -90,6 +91,11 @@ export default function ClientConversions() {
   const latestGA4 = getGA4(slots.length - 1) as GA4DataExtended | null;
   const latestWebforms = getWebforms(slots.length - 1);
 
+  const latestGA4Result = ga4Results[slots.length - 1];
+  const isGA4NotConfigured = !isLoading && latestGA4Result?.isError && (latestGA4Result.error as ApiError)?.status === 422;
+  const latestWebformsResult = webformsResults[slots.length - 1];
+  const isWebformsNotConfigured = !isLoading && latestWebformsResult?.isError && (latestWebformsResult.error as ApiError)?.status === 422;
+
   const totalConversions = latestGA4?.conversions ?? 0;
   const phoneCallCount = latestGA4?.phoneCalls ??
     (latestGA4?.conversionsByEvent ?? []).find((e) => e.eventName === "phone_call_click")?.count ?? 0;
@@ -154,6 +160,39 @@ export default function ClientConversions() {
           <KpiCard label="Phone Call Clicks" value={isLoading ? "—" : fmtNum(phoneCallCount)} sub="click_to_call events" loading={isLoading} />
           <KpiCard label="Webform Submissions" value={isLoading ? "—" : fmtNum(webformCount)} sub="From Google Sheets" loading={isLoading} />
         </div>
+
+        {(isGA4NotConfigured || isWebformsNotConfigured) && (
+          <div className="space-y-2 mb-5">
+            {isGA4NotConfigured && (
+              <div className="bg-card border border-border rounded-lg p-4 flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center shrink-0">
+                  <WifiOff className="w-4 h-4 text-muted-foreground" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-foreground">GA4 not connected</p>
+                  <p className="text-xs text-muted-foreground">Conversion and traffic data requires a GA4 property ID.</p>
+                </div>
+                <Link href={`/clients/${clientId}/settings`}>
+                  <Button size="sm" variant="outline" className="shrink-0">Go to Settings</Button>
+                </Link>
+              </div>
+            )}
+            {isWebformsNotConfigured && (
+              <div className="bg-card border border-border rounded-lg p-4 flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center shrink-0">
+                  <WifiOff className="w-4 h-4 text-muted-foreground" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-foreground">Webforms not connected</p>
+                  <p className="text-xs text-muted-foreground">Webform submission data requires a Google Sheet ID.</p>
+                </div>
+                <Link href={`/clients/${clientId}/settings`}>
+                  <Button size="sm" variant="outline" className="shrink-0">Go to Settings</Button>
+                </Link>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="space-y-5">
           {/* Conversion volume over time */}

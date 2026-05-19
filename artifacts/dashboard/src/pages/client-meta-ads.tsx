@@ -1,14 +1,15 @@
 import { useState } from "react";
-import { useParams } from "wouter";
+import { useParams, Link } from "wouter";
 import {
   useGetClientMetaAds,
   getGetClientMetaAdsQueryKey,
 } from "@workspace/api-client-react";
-import type { MetaAdsData, PlatformError } from "@workspace/api-client-react";
+import type { MetaAdsData } from "@workspace/api-client-react";
+import { ApiError } from "@workspace/api-client-react";
 import { ClientLayout } from "@/components/layout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangle, RefreshCw, WifiOff } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
@@ -17,10 +18,6 @@ import { cn } from "@/lib/utils";
 import type { MetaAdsDataExtended, MetaDailyPoint } from "@/lib/extended-types";
 
 type PeriodMode = "weekly" | "monthly";
-
-function isPlatformError(d: unknown): d is PlatformError {
-  return typeof d === "object" && d !== null && "error" in d && (d as PlatformError).error === true;
-}
 
 function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
 function fmt$(n: number) { return "$" + n.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -49,12 +46,13 @@ export default function ClientMetaAdsPage() {
   const [mode, setMode] = useState<PeriodMode>("weekly");
 
   const params = getParams(mode);
-  const { data, isLoading, refetch } = useGetClientMetaAds(clientId, params, {
+  const { data, isLoading, isError, error, refetch } = useGetClientMetaAds(clientId, params, {
     query: { enabled: !!clientId, queryKey: getGetClientMetaAdsQueryKey(clientId, params) },
   });
 
-  const meta = data && !isPlatformError(data) ? data as MetaAdsDataExtended : null;
-  const isError = data && isPlatformError(data);
+  const meta = !isError ? data as MetaAdsDataExtended | undefined : undefined;
+  const isUnconfigured = isError && (error as ApiError)?.status === 422;
+  const isGenericError = isError && !isUnconfigured;
   const dailySeries: MetaDailyPoint[] = meta?.dailySeries ?? [];
 
   return (
@@ -90,12 +88,29 @@ export default function ClientMetaAdsPage() {
           </div>
         )}
 
-        {isError && (
+        {isUnconfigured && (
+          <div className="bg-card border border-border rounded-xl p-10 flex flex-col items-center text-center gap-4">
+            <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
+              <WifiOff className="w-5 h-5 text-muted-foreground" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-foreground">Meta Ads not connected</p>
+              <p className="text-xs text-muted-foreground mt-1 max-w-xs">
+                No Meta Ads account has been configured for this client. Add the account ID and access token in Settings to start seeing data here.
+              </p>
+            </div>
+            <Link href={`/clients/${clientId}/settings`}>
+              <Button size="sm" variant="outline">Go to Settings</Button>
+            </Link>
+          </div>
+        )}
+
+        {isGenericError && (
           <div className="bg-muted border border-border rounded-lg p-5 flex items-start gap-3">
             <AlertTriangle className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
             <div>
               <p className="text-sm font-medium">Meta Ads unavailable</p>
-              <p className="text-xs text-muted-foreground mt-0.5">{(data as PlatformError).message}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{(error as ApiError)?.message}</p>
             </div>
           </div>
         )}

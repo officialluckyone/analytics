@@ -1,14 +1,15 @@
 import { useState } from "react";
-import { useParams } from "wouter";
+import { useParams, Link } from "wouter";
 import {
   useGetClientGoogleAds,
   getGetClientGoogleAdsQueryKey,
 } from "@workspace/api-client-react";
-import type { GoogleAdsData, PlatformError } from "@workspace/api-client-react";
+import type { GoogleAdsData } from "@workspace/api-client-react";
+import { ApiError } from "@workspace/api-client-react";
 import { ClientLayout } from "@/components/layout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangle, RefreshCw, WifiOff } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
@@ -17,10 +18,6 @@ import { cn } from "@/lib/utils";
 import type { GoogleAdsDataExtended, CampaignRow, GoogleAdsDailyPoint } from "@/lib/extended-types";
 
 type PeriodMode = "weekly" | "monthly";
-
-function isPlatformError(d: unknown): d is PlatformError {
-  return typeof d === "object" && d !== null && "error" in d && (d as PlatformError).error === true;
-}
 
 function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
 function fmt$(n: number) { return "$" + n.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -51,12 +48,13 @@ export default function ClientGoogleAdsPage() {
 
   const params = getDefaultPeriodParams(mode);
 
-  const { data, isLoading, refetch } = useGetClientGoogleAds(clientId, params, {
+  const { data, isLoading, isError, error, refetch } = useGetClientGoogleAds(clientId, params, {
     query: { enabled: !!clientId, queryKey: getGetClientGoogleAdsQueryKey(clientId, params) },
   });
 
-  const ads = data && !isPlatformError(data) ? data as GoogleAdsDataExtended : null;
-  const isError = data && isPlatformError(data);
+  const ads = !isError ? data as GoogleAdsDataExtended | undefined : undefined;
+  const isUnconfigured = isError && (error as ApiError)?.status === 422;
+  const isGenericError = isError && !isUnconfigured;
 
   const dailySeries: GoogleAdsDailyPoint[] = ads?.dailySeries ?? [];
   const campaignList: CampaignRow[] = ads?.campaignList ?? [];
@@ -99,12 +97,29 @@ export default function ClientGoogleAdsPage() {
           </div>
         )}
 
-        {isError && (
+        {isUnconfigured && (
+          <div className="bg-card border border-border rounded-xl p-10 flex flex-col items-center text-center gap-4">
+            <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
+              <WifiOff className="w-5 h-5 text-muted-foreground" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-foreground">Google Ads not connected</p>
+              <p className="text-xs text-muted-foreground mt-1 max-w-xs">
+                No Google Ads account has been configured for this client. Add the customer ID in Settings to start seeing data here.
+              </p>
+            </div>
+            <Link href={`/clients/${clientId}/settings`}>
+              <Button size="sm" variant="outline">Go to Settings</Button>
+            </Link>
+          </div>
+        )}
+
+        {isGenericError && (
           <div className="bg-muted border border-border rounded-lg p-5 flex items-start gap-3">
             <AlertTriangle className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
             <div>
               <p className="text-sm font-medium">Google Ads unavailable</p>
-              <p className="text-xs text-muted-foreground mt-0.5">{(data as PlatformError).message}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{(error as ApiError)?.message}</p>
             </div>
           </div>
         )}
