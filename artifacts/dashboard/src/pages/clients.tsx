@@ -107,10 +107,11 @@ function ClientCard({ client }: ClientCardProps) {
   const [hovered, setHovered] = useState(false);
   const configured = isConfigured(client.credentialsConfigured);
 
+  const summaryParams = { period: "last4weeks" as "weekly" };
   const { data: summary, isLoading: summaryLoading } = useGetClientSummary(
     client.id,
-    {},
-    { query: { enabled: hovered, queryKey: getGetClientSummaryQueryKey(client.id, {}) } },
+    summaryParams,
+    { query: { enabled: hovered && configured, queryKey: getGetClientSummaryQueryKey(client.id, summaryParams) } },
   );
 
   return (
@@ -168,26 +169,26 @@ function ClientCard({ client }: ClientCardProps) {
         <div className="mt-3 pt-3 border-t border-border flex items-center justify-between gap-2">
           <InsightChip
             label="Sessions"
-            value={summary ? fmtNum(summary.totalTraffic) : "—"}
-            loading={summaryLoading && !summary}
+            value={!configured ? "—" : summary ? fmtNum(summary.totalTraffic) : "—"}
+            loading={configured && summaryLoading && !summary}
           />
           <div className="w-px h-6 bg-border shrink-0" />
           <InsightChip
             label="Leads"
-            value={summary ? fmtNum(summary.totalConversions) : "—"}
-            loading={summaryLoading && !summary}
+            value={!configured ? "—" : summary ? fmtNum(summary.totalConversions) : "—"}
+            loading={configured && summaryLoading && !summary}
           />
           <div className="w-px h-6 bg-border shrink-0" />
           <InsightChip
             label="Ad Spend"
-            value={summary ? fmtUsd(summary.totalAdSpend) : "—"}
-            loading={summaryLoading && !summary}
+            value={!configured ? "—" : summary ? (summary.totalAdSpend > 0 ? fmtUsd(summary.totalAdSpend) : "—") : "—"}
+            loading={configured && summaryLoading && !summary}
           />
           <div className="w-px h-6 bg-border shrink-0" />
           <InsightChip
             label="CPL"
-            value={summary ? (summary.costPerLead > 0 ? fmtUsd(summary.costPerLead) : "—") : "—"}
-            loading={summaryLoading && !summary}
+            value={!configured ? "—" : summary ? (summary.costPerLead > 0 ? fmtUsd(summary.costPerLead) : "—") : "—"}
+            loading={configured && summaryLoading && !summary}
           />
         </div>
       </div>
