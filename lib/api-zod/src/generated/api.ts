@@ -72,6 +72,22 @@ export const GetClientResponse = zod
             googleAdsCustomerId: zod.string().nullish(),
             googleSheetId: zod.string().nullish(),
             metaAdsAccountId: zod.string().nullish(),
+            allowedCountries: zod
+              .array(zod.string())
+              .optional()
+              .describe(
+                'ISO 3166-1 alpha-2 country codes (e.g. [\"AU\",\"NZ\"]). Empty = allow all.',
+              ),
+            selfReferralDomains: zod
+              .array(zod.string())
+              .optional()
+              .describe(
+                'Domains (or wildcard patterns like \"\*.replit.dev\") that should NOT count as referral traffic.',
+              ),
+            conversionEventMap: zod
+              .record(zod.string(), zod.enum(["webform", "phone", "ignore"]))
+              .optional()
+              .describe("Per-client mapping of GA4 event name to category."),
           }),
           zod.null(),
         ])
@@ -100,6 +116,11 @@ export const UpdateClientBody = zod.object({
       googleSheetId: zod.string().nullish(),
       metaAdsAccountId: zod.string().nullish(),
       metaAccessToken: zod.string().nullish(),
+      allowedCountries: zod.array(zod.string()).optional(),
+      selfReferralDomains: zod.array(zod.string()).optional(),
+      conversionEventMap: zod
+        .record(zod.string(), zod.enum(["webform", "phone", "ignore"]))
+        .optional(),
     })
     .optional(),
 });
@@ -128,6 +149,22 @@ export const UpdateClientResponse = zod
             googleAdsCustomerId: zod.string().nullish(),
             googleSheetId: zod.string().nullish(),
             metaAdsAccountId: zod.string().nullish(),
+            allowedCountries: zod
+              .array(zod.string())
+              .optional()
+              .describe(
+                'ISO 3166-1 alpha-2 country codes (e.g. [\"AU\",\"NZ\"]). Empty = allow all.',
+              ),
+            selfReferralDomains: zod
+              .array(zod.string())
+              .optional()
+              .describe(
+                'Domains (or wildcard patterns like \"\*.replit.dev\") that should NOT count as referral traffic.',
+              ),
+            conversionEventMap: zod
+              .record(zod.string(), zod.enum(["webform", "phone", "ignore"]))
+              .optional()
+              .describe("Per-client mapping of GA4 event name to category."),
           }),
           zod.null(),
         ])
@@ -147,9 +184,19 @@ export const getClientAnalyticsQueryMonthRegExp = new RegExp("^\\d{4}-\\d{2}$");
 
 export const GetClientAnalyticsQueryParams = zod.object({
   period: zod
-    .enum(["weekly", "monthly", "last4weeks", "last12weeks", "last6months", "last12months", "custom"])
+    .enum([
+      "weekly",
+      "monthly",
+      "last4weeks",
+      "last12weeks",
+      "last6months",
+      "last12months",
+      "custom",
+    ])
     .default(getClientAnalyticsQueryPeriodDefault)
-    .describe("Time granularity: weekly (Mon–Sun) or monthly"),
+    .describe(
+      "Time granularity: weekly (Mon–Sun), monthly, or rolling window (last4weeks, last12weeks, last6months, last12months, custom)",
+    ),
   date: zod
     .date()
     .optional()
@@ -207,9 +254,19 @@ export const getClientGoogleAdsQueryMonthRegExp = new RegExp("^\\d{4}-\\d{2}$");
 
 export const GetClientGoogleAdsQueryParams = zod.object({
   period: zod
-    .enum(["weekly", "monthly", "last4weeks", "last12weeks", "last6months", "last12months", "custom"])
+    .enum([
+      "weekly",
+      "monthly",
+      "last4weeks",
+      "last12weeks",
+      "last6months",
+      "last12months",
+      "custom",
+    ])
     .default(getClientGoogleAdsQueryPeriodDefault)
-    .describe("Time granularity: weekly (Mon–Sun) or monthly"),
+    .describe(
+      "Time granularity: weekly (Mon–Sun), monthly, or rolling window (last4weeks, last12weeks, last6months, last12months, custom)",
+    ),
   date: zod
     .date()
     .optional()
@@ -259,9 +316,19 @@ export const getClientMetaAdsQueryMonthRegExp = new RegExp("^\\d{4}-\\d{2}$");
 
 export const GetClientMetaAdsQueryParams = zod.object({
   period: zod
-    .enum(["weekly", "monthly", "last4weeks", "last12weeks", "last6months", "last12months", "custom"])
+    .enum([
+      "weekly",
+      "monthly",
+      "last4weeks",
+      "last12weeks",
+      "last6months",
+      "last12months",
+      "custom",
+    ])
     .default(getClientMetaAdsQueryPeriodDefault)
-    .describe("Time granularity: weekly (Mon–Sun) or monthly"),
+    .describe(
+      "Time granularity: weekly (Mon–Sun), monthly, or rolling window (last4weeks, last12weeks, last6months, last12months, custom)",
+    ),
   date: zod
     .date()
     .optional()
@@ -307,9 +374,19 @@ export const getClientWebformsQueryMonthRegExp = new RegExp("^\\d{4}-\\d{2}$");
 
 export const GetClientWebformsQueryParams = zod.object({
   period: zod
-    .enum(["weekly", "monthly", "last4weeks", "last12weeks", "last6months", "last12months", "custom"])
+    .enum([
+      "weekly",
+      "monthly",
+      "last4weeks",
+      "last12weeks",
+      "last6months",
+      "last12months",
+      "custom",
+    ])
     .default(getClientWebformsQueryPeriodDefault)
-    .describe("Time granularity: weekly (Mon–Sun) or monthly"),
+    .describe(
+      "Time granularity: weekly (Mon–Sun), monthly, or rolling window (last4weeks, last12weeks, last6months, last12months, custom)",
+    ),
   date: zod
     .date()
     .optional()
@@ -348,6 +425,19 @@ export const GetClientWebformsResponse = zod.object({
 });
 
 /**
+ * Returns the list of distinct GA4 key/conversion event names reported for this client in the last 90 days. Used to populate the per-client conversion event mapping UI.
+
+ * @summary List GA4 conversion event names for a client
+ */
+export const GetClientGa4EventsParams = zod.object({
+  id: zod.coerce.number().describe("Client ID"),
+});
+
+export const GetClientGa4EventsResponse = zod.object({
+  events: zod.array(zod.string()),
+});
+
+/**
  * Fetches all four data sources (GA4, Google Ads, Meta Ads, Sheets) in parallel and returns key metrics: traffic, conversions, conversion rate, total ad spend, and cost per lead. Individual platform failures are included inline rather than crashing the whole response.
 
  * @summary Aggregated cross-platform summary for a client
@@ -361,9 +451,19 @@ export const getClientSummaryQueryMonthRegExp = new RegExp("^\\d{4}-\\d{2}$");
 
 export const GetClientSummaryQueryParams = zod.object({
   period: zod
-    .enum(["weekly", "monthly", "last4weeks", "last12weeks", "last6months", "last12months", "custom"])
+    .enum([
+      "weekly",
+      "monthly",
+      "last4weeks",
+      "last12weeks",
+      "last6months",
+      "last12months",
+      "custom",
+    ])
     .default(getClientSummaryQueryPeriodDefault)
-    .describe("Time granularity: weekly (Mon–Sun) or monthly"),
+    .describe(
+      "Time granularity: weekly (Mon–Sun), monthly, or rolling window (last4weeks, last12weeks, last6months, last12months, custom)",
+    ),
   date: zod
     .date()
     .optional()

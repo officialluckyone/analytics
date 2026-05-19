@@ -23,6 +23,7 @@ import type {
   CreateClientInput,
   DisconnectGoogle200,
   ErrorEnvelope,
+  GA4ConversionEvents,
   GA4Data,
   GetClientAnalyticsParams,
   GetClientGoogleAdsParams,
@@ -967,6 +968,110 @@ export function useGetClientWebforms<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetClientWebformsQueryOptions(id, params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Returns the list of distinct GA4 key/conversion event names reported for this client in the last 90 days. Used to populate the per-client conversion event mapping UI.
+
+ * @summary List GA4 conversion event names for a client
+ */
+export const getGetClientGa4EventsUrl = (id: number) => {
+  return `/api/clients/${id}/ga4-events`;
+};
+
+export const getClientGa4Events = async (
+  id: number,
+  options?: RequestInit,
+): Promise<GA4ConversionEvents> => {
+  return customFetch<GA4ConversionEvents>(getGetClientGa4EventsUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetClientGa4EventsQueryKey = (id: number) => {
+  return [`/api/clients/${id}/ga4-events`] as const;
+};
+
+export const getGetClientGa4EventsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getClientGa4Events>>,
+  TError = ErrorType<
+    | UnauthorizedResponse
+    | NotFoundResponse
+    | PlatformNotConfiguredResponse
+    | PlatformErrorResponse
+  >,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getClientGa4Events>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetClientGa4EventsQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getClientGa4Events>>
+  > = ({ signal }) => getClientGa4Events(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getClientGa4Events>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetClientGa4EventsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getClientGa4Events>>
+>;
+export type GetClientGa4EventsQueryError = ErrorType<
+  | UnauthorizedResponse
+  | NotFoundResponse
+  | PlatformNotConfiguredResponse
+  | PlatformErrorResponse
+>;
+
+/**
+ * @summary List GA4 conversion event names for a client
+ */
+
+export function useGetClientGa4Events<
+  TData = Awaited<ReturnType<typeof getClientGa4Events>>,
+  TError = ErrorType<
+    | UnauthorizedResponse
+    | NotFoundResponse
+    | PlatformNotConfiguredResponse
+    | PlatformErrorResponse
+  >,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getClientGa4Events>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetClientGa4EventsQueryOptions(id, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

@@ -1,12 +1,14 @@
 import { useParams, useLocation, Link } from "wouter";
-import { useForm } from "react-hook-form";
+import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useGetClient,
   useUpdateClient,
+  useGetClientGa4Events,
   getGetClientQueryKey,
+  getGetClientGa4EventsQueryKey,
   getListClientsQueryKey,
 } from "@workspace/api-client-react";
 import { queryClient } from "@/lib/queryClient";
@@ -15,9 +17,24 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowLeft, Upload, X } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { ArrowLeft, Upload, X, Plus, Check, ChevronDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useUpload } from "@workspace/object-storage-web";
+import { COUNTRIES } from "@/lib/countries";
+
+type EventCategory = "webform" | "phone" | "ignore";
 
 const schema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -30,9 +47,298 @@ const schema = z.object({
   metaAdsAccountId: z.string().optional(),
   metaAccessToken: z.string().optional(),
   googleSheetId: z.string().optional(),
+  allowedCountries: z.array(z.string()).default([]),
+  selfReferralDomains: z.array(z.string()).default([]),
+  conversionEventMap: z.record(z.string(), z.enum(["webform", "phone", "ignore"])).default({}),
 });
 
 type FormValues = z.infer<typeof schema>;
+
+// ─── Inline subcomponents ─────────────────────────────────────────────────────
+
+function CountryMultiSelect({
+  value,
+  onChange,
+}: {
+  value: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return COUNTRIES;
+    return COUNTRIES.filter(
+      (c) => c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q),
+    );
+  }, [query]);
+
+  const selectedSet = new Set(value);
+
+  function toggle(code: string) {
+    if (selectedSet.has(code)) onChange(value.filter((c) => c !== code));
+    else onChange([...value, code]);
+  }
+
+  function remove(code: string) {
+    onChange(value.filter((c) => c !== code));
+  }
+
+  const selectedNames = value
+    .map((code) => COUNTRIES.find((c) => c.code === code))
+    .filter((c): c is { code: string; name: string } => !!c);
+
+  return (
+    <div className="space-y-2">
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className="flex w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm hover:bg-accent/30"
+            data-testid="country-select-trigger"
+          >
+            <span className="text-muted-foreground">
+              {value.length === 0
+                ? "All countries (no filter)"
+                : `${value.length} ${value.length === 1 ? "country" : "countries"} selected`}
+            </span>
+            <ChevronDown className="h-4 w-4 opacity-50" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+          <div className="border-b border-border p-2">
+            <Input
+              autoFocus
+              placeholder="Search countries…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              data-testid="country-search-input"
+              className="h-8 text-sm"
+            />
+          </div>
+          <div className="max-h-64 overflow-y-auto py-1">
+            {filtered.length === 0 ? (
+              <p className="px-3 py-4 text-center text-xs text-muted-foreground">
+                No countries match "{query}"
+              </p>
+            ) : (
+              filtered.map((c) => {
+                const isSelected = selectedSet.has(c.code);
+                return (
+                  <button
+                    key={c.code}
+                    type="button"
+                    onClick={() => toggle(c.code)}
+                    className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-sm hover:bg-accent"
+                    data-testid={`country-option-${c.code}`}
+                  >
+                    <span className="flex-1 truncate">
+                      <span className="font-mono text-xs text-muted-foreground mr-2">{c.code}</span>
+                      {c.name}
+                    </span>
+                    {isSelected && <Check className="h-4 w-4 text-primary" />}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </PopoverContent>
+      </Popover>
+
+      {selectedNames.length > 0 && (
+        <div className="flex flex-wrap gap-1.5" data-testid="country-selected-list">
+          {selectedNames.map((c) => (
+            <span
+              key={c.code}
+              className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs"
+            >
+              <span className="font-mono opacity-60">{c.code}</span>
+              {c.name}
+              <button
+                type="button"
+                onClick={() => remove(c.code)}
+                className="ml-0.5 text-muted-foreground hover:text-destructive"
+                aria-label={`Remove ${c.name}`}
+                data-testid={`country-remove-${c.code}`}
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DomainListEditor({
+  value,
+  onChange,
+}: {
+  value: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const [draft, setDraft] = useState("");
+
+  function add() {
+    const v = draft.trim().toLowerCase();
+    if (!v) return;
+    if (value.includes(v)) {
+      setDraft("");
+      return;
+    }
+    onChange([...value, v]);
+    setDraft("");
+  }
+
+  function remove(domain: string) {
+    onChange(value.filter((d) => d !== domain));
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="flex gap-2">
+        <Input
+          placeholder="staging.example.com or *.replit.dev"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add();
+            }
+          }}
+          data-testid="self-referral-input"
+        />
+        <Button type="button" variant="outline" onClick={add} data-testid="self-referral-add">
+          <Plus className="h-4 w-4" />
+          Add
+        </Button>
+      </div>
+      {value.length > 0 ? (
+        <ul className="space-y-1" data-testid="self-referral-list">
+          {value.map((d) => (
+            <li
+              key={d}
+              className="flex items-center justify-between rounded-md border border-border bg-muted/30 px-3 py-1.5 text-sm"
+            >
+              <span className="font-mono text-xs">{d}</span>
+              <button
+                type="button"
+                onClick={() => remove(d)}
+                className="text-muted-foreground hover:text-destructive"
+                aria-label={`Remove ${d}`}
+                data-testid={`self-referral-remove-${d}`}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          No self-referral domains. Add one above to exclude that source from the Referral channel.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ConversionEventsEditor({
+  clientId,
+  value,
+  onChange,
+}: {
+  clientId: number;
+  value: Record<string, EventCategory>;
+  onChange: (next: Record<string, EventCategory>) => void;
+}) {
+  const { data, isLoading, isError, error } = useGetClientGa4Events(clientId, {
+    query: {
+      enabled: !!clientId,
+      retry: false,
+      queryKey: getGetClientGa4EventsQueryKey(clientId),
+    },
+  });
+
+  // Merge fetched events with any keys already in the saved mapping so users can
+  // re-classify previously-mapped events even if they no longer appear in GA4.
+  const events = useMemo(() => {
+    const set = new Set<string>([...(data?.events ?? []), ...Object.keys(value)]);
+    return Array.from(set).sort();
+  }, [data?.events, value]);
+
+  function setCategory(eventName: string, category: EventCategory | "default") {
+    const next = { ...value };
+    if (category === "default") delete next[eventName];
+    else next[eventName] = category;
+    onChange(next);
+  }
+
+  if (isLoading) {
+    return (
+      <div className="space-y-2">
+        <Skeleton className="h-9 w-full" />
+        <Skeleton className="h-9 w-full" />
+        <Skeleton className="h-9 w-full" />
+      </div>
+    );
+  }
+
+  if (isError) {
+    const msg = error instanceof Error ? error.message : "Could not load GA4 events.";
+    return (
+      <p className="text-xs text-muted-foreground" data-testid="ga4-events-error">
+        Could not load GA4 events: {msg}
+      </p>
+    );
+  }
+
+  if (events.length === 0) {
+    return (
+      <p className="text-xs text-muted-foreground" data-testid="ga4-events-empty">
+        No conversion events found in GA4 yet — connect GA4 (set a Property ID) to see events here.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-2" data-testid="ga4-events-list">
+      {events.map((eventName) => {
+        const current = value[eventName] ?? "default";
+        return (
+          <div
+            key={eventName}
+            className="flex items-center justify-between gap-3 rounded-md border border-border bg-muted/30 px-3 py-2"
+          >
+            <span className="flex-1 truncate font-mono text-xs" title={eventName}>
+              {eventName}
+            </span>
+            <Select
+              value={current}
+              onValueChange={(v) => setCategory(eventName, v as EventCategory | "default")}
+            >
+              <SelectTrigger
+                className="h-8 w-36 text-xs"
+                data-testid={`event-category-${eventName}`}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="default">Default</SelectItem>
+                <SelectItem value="webform">Webform</SelectItem>
+                <SelectItem value="phone">Phone</SelectItem>
+                <SelectItem value="ignore">Ignore</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function ClientSettings() {
   const { id } = useParams<{ id: string }>();
@@ -74,6 +380,9 @@ export default function ClientSettings() {
       metaAdsAccountId: "",
       metaAccessToken: "",
       googleSheetId: "",
+      allowedCountries: [],
+      selfReferralDomains: [],
+      conversionEventMap: {},
     },
   });
 
@@ -90,6 +399,10 @@ export default function ClientSettings() {
         metaAdsAccountId: client.credentials?.metaAdsAccountId ?? "",
         metaAccessToken: "",
         googleSheetId: client.credentials?.googleSheetId ?? "",
+        allowedCountries: client.credentials?.allowedCountries ?? [],
+        selfReferralDomains: client.credentials?.selfReferralDomains ?? [],
+        conversionEventMap:
+          (client.credentials?.conversionEventMap as Record<string, EventCategory> | undefined) ?? {},
       });
       setLogoUrl(client.logoUrl ?? null);
     }
@@ -113,6 +426,9 @@ export default function ClientSettings() {
             metaAdsAccountId: values.metaAdsAccountId || null,
             ...(newToken ? { metaAccessToken: newToken } : {}),
             googleSheetId: values.googleSheetId || null,
+            allowedCountries: values.allowedCountries,
+            selfReferralDomains: values.selfReferralDomains,
+            conversionEventMap: values.conversionEventMap,
           },
         },
       },
@@ -321,6 +637,65 @@ export default function ClientSettings() {
                 <Label htmlFor="ga4MeasurementId">GA4 Measurement ID</Label>
                 <Input id="ga4MeasurementId" placeholder="G-XXXXXXXXXX" data-testid="input-ga4-measurement-id" {...form.register("ga4MeasurementId")} />
               </div>
+            </div>
+
+            <div className="bg-card border border-border rounded-lg p-5 space-y-4">
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">Data Filters</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Restrict the GA4 data shown for this client. Filters apply on the next data fetch.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Allowed countries</Label>
+                <p className="text-xs text-muted-foreground">
+                  Only count sessions, users and conversions from these countries. Leave empty to allow all.
+                </p>
+                <Controller
+                  control={form.control}
+                  name="allowedCountries"
+                  render={({ field }) => (
+                    <CountryMultiSelect value={field.value ?? []} onChange={field.onChange} />
+                  )}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Self-referral domains</Label>
+                <p className="text-xs text-muted-foreground">
+                  Sessions coming from these sources roll into Direct instead of appearing in the Referral channel.
+                  Use a leading <code>*.</code> for wildcards (e.g. <code>*.replit.dev</code>).
+                </p>
+                <Controller
+                  control={form.control}
+                  name="selfReferralDomains"
+                  render={({ field }) => (
+                    <DomainListEditor value={field.value ?? []} onChange={field.onChange} />
+                  )}
+                />
+              </div>
+            </div>
+
+            <div className="bg-card border border-border rounded-lg p-5 space-y-4">
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">Conversion Events (GA4)</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Tag each GA4 conversion event as a webform lead, phone call, or ignore it.
+                  Default uses the built-in mapping (<code>phone_call_click</code> → Phone, everything else → Webform).
+                </p>
+              </div>
+              <Controller
+                control={form.control}
+                name="conversionEventMap"
+                render={({ field }) => (
+                  <ConversionEventsEditor
+                    clientId={clientId}
+                    value={(field.value ?? {}) as Record<string, EventCategory>}
+                    onChange={field.onChange}
+                  />
+                )}
+              />
             </div>
 
             <div className="bg-card border border-border rounded-lg p-5 space-y-4">

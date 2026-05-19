@@ -250,6 +250,35 @@ paths:
         "502":
           $ref: "#/components/responses/PlatformError"
 
+  /clients/{id}/ga4-events:
+    get:
+      operationId: getClientGa4Events
+      tags: [analytics]
+      summary: List GA4 conversion event names for a client
+      description: >
+        Returns the list of distinct GA4 key/conversion event names reported for this
+        client in the last 90 days. Used to populate the per-client conversion event
+        mapping UI.
+      security:
+        - clerkAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ClientId"
+      responses:
+        "200":
+          description: List of conversion event names
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GA4ConversionEvents"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/PlatformNotConfigured"
+        "502":
+          $ref: "#/components/responses/PlatformError"
+
   /clients/{id}/summary:
     get:
       operationId: getClientSummary
@@ -530,6 +559,22 @@ components:
         metaAdsAccountId:
           type: string
           nullable: true
+        allowedCountries:
+          type: array
+          items:
+            type: string
+          description: ISO 3166-1 alpha-2 country codes (e.g. ["AU","NZ"]). Empty = allow all.
+        selfReferralDomains:
+          type: array
+          items:
+            type: string
+          description: Domains (or wildcard patterns like "*.replit.dev") that should NOT count as referral traffic.
+        conversionEventMap:
+          type: object
+          additionalProperties:
+            type: string
+            enum: [webform, phone, ignore]
+          description: Per-client mapping of GA4 event name to category.
       required:
         - id
         - clientId
@@ -598,6 +643,19 @@ components:
             metaAccessToken:
               type: string
               nullable: true
+            allowedCountries:
+              type: array
+              items:
+                type: string
+            selfReferralDomains:
+              type: array
+              items:
+                type: string
+            conversionEventMap:
+              type: object
+              additionalProperties:
+                type: string
+                enum: [webform, phone, ignore]
 
     GoogleAuthStatus:
       type: object
@@ -629,6 +687,16 @@ components:
         - startDate
         - endDate
         - label
+
+    GA4ConversionEvents:
+      type: object
+      properties:
+        events:
+          type: array
+          items:
+            type: string
+      required:
+        - events
 
     ConversionByEvent:
       type: object

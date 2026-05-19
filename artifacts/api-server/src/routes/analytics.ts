@@ -41,7 +41,10 @@ import {
   fetchGA4Data,
   fetchGA4TrafficRaw,
   fetchGA4EventsRaw,
+  fetchGA4ConversionEventNames,
   type GA4Data,
+  type GA4Settings,
+  type ConversionCategory,
 } from "../integrations/ga4";
 import {
   fetchGoogleAdsData,
@@ -131,6 +134,49 @@ function resolveMetaToken(credentials: { metaAccessToken?: string | null } | nul
   return credentials?.metaAccessToken || process.env.META_ACCESS_TOKEN || null;
 }
 
+function resolveGa4Settings(
+  credentials: {
+    allowedCountries?: unknown;
+    selfReferralDomains?: unknown;
+    conversionEventMap?: unknown;
+  } | null,
+): GA4Settings {
+  if (!credentials) return {};
+  const ac = credentials.allowedCountries;
+  const sr = credentials.selfReferralDomains;
+  const cm = credentials.conversionEventMap;
+  return {
+    allowedCountries: Array.isArray(ac) ? (ac as string[]) : [],
+    selfReferralDomains: Array.isArray(sr) ? (sr as string[]) : [],
+    conversionEventMap:
+      cm && typeof cm === "object" && !Array.isArray(cm)
+        ? (cm as Record<string, ConversionCategory>)
+        : {},
+  };
+}
+
+/**
+ * Short stable hash of the per-client GA4 settings so cached payloads are
+ * scoped to the settings that produced them. When a user updates Allowed
+ * Countries / Self-referral domains / Conversion event map, the next request
+ * automatically misses the cache instead of returning a stale 15-minute-old
+ * payload computed under the previous filters.
+ */
+function settingsHash(settings: GA4Settings): string {
+  const ac = [...(settings.allowedCountries ?? [])].sort().join(",");
+  const sr = [...(settings.selfReferralDomains ?? [])].sort().join(",");
+  const cmEntries = Object.entries(settings.conversionEventMap ?? {})
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}=${v}`)
+    .join(",");
+  const raw = `c:${ac}|s:${sr}|m:${cmEntries}`;
+  // Tiny non-cryptographic hash (djb2) — collision risk is negligible at
+  // this scale and we just need stable cache-key segmentation.
+  let h = 5381;
+  for (let i = 0; i < raw.length; i++) h = ((h << 5) + h + raw.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+
 // ─── GET /analytics ──────────────────────────────────────────────────────────
 
 router.get("/analytics", requireAuth, async (req, res): Promise<void> => {
@@ -141,12 +187,6 @@ router.get("/analytics", requireAuth, async (req, res): Promise<void> => {
   try { period = parsePeriodFromQuery(req.query as Record<string, string>); }
   catch (e) { res.status(400).json({ error: (e as Error).message }); return; }
 
-  const key = cacheKey("analytics", clientId, period.startDate, period.endDate);
-  if (!shouldRefresh(req.query as Record<string, string>)) {
-    const cached = analyticsCache.get(key);
-    if (cached) { res.json(withCachedFlag(cached)); return; }
-  }
-
   const { client, credentials } = await getClientWithCreds(clientId);
   if (!client) { res.status(404).json({ error: "Client not found" }); return; }
 
@@ -155,12 +195,22 @@ router.get("/analytics", requireAuth, async (req, res): Promise<void> => {
     return;
   }
 
+  const settings = resolveGa4Settings(credentials);
+  // Settings hash is part of the cache key so changing Allowed Countries /
+  // Self-referral domains / Conversion event map invalidates cached results
+  // automatically on the next request.
+  const key = cacheKey("analytics", clientId, period.startDate, period.endDate, settingsHash(settings));
+  if (!shouldRefresh(req.query as Record<string, string>)) {
+    const cached = analyticsCache.get(key);
+    if (cached) { res.json(withCachedFlag(cached)); return; }
+  }
+
   const userId = (req as AuthenticatedRequest).userId;
   const authResult = await tryGetAuth(userId);
   if ("authError" in authResult) { res.status(502).json(authResult.authError); return; }
 
   try {
-    const data = await fetchGA4Data(authResult.auth, credentials.ga4PropertyId, period);
+    const data = await fetchGA4Data(authResult.auth, credentials.ga4PropertyId, period, settings);
     analyticsCache.set(key, data);
     res.json(data);
   } catch (err) {
@@ -289,14 +339,16 @@ router.get("/summary", requireAuth, async (req, res): Promise<void> => {
   try { period = parsePeriodFromQuery(req.query as Record<string, string>); }
   catch (e) { res.status(400).json({ error: (e as Error).message }); return; }
 
-  const key = cacheKey("summary", clientId, period.startDate, period.endDate);
+  const { client, credentials } = await getClientWithCreds(clientId);
+  if (!client) { res.status(404).json({ error: "Client not found" }); return; }
+
+  const settings = resolveGa4Settings(credentials);
+  // Settings hash segments the cache so settings changes invalidate immediately.
+  const key = cacheKey("summary", clientId, period.startDate, period.endDate, settingsHash(settings));
   if (!shouldRefresh(req.query as Record<string, string>)) {
     const cached = analyticsCache.get(key);
     if (cached) { res.json(withCachedFlag(cached)); return; }
   }
-
-  const { client, credentials } = await getClientWithCreds(clientId);
-  if (!client) { res.status(404).json({ error: "Client not found" }); return; }
 
   const userId = (req as AuthenticatedRequest).userId;
   const authResult = await tryGetAuth(userId);
@@ -308,7 +360,7 @@ router.get("/summary", requireAuth, async (req, res): Promise<void> => {
     ? Promise.reject(new Error(googleOAuthError.message))
     : !credentials?.ga4PropertyId
       ? Promise.reject(new Error("GA4 property ID not configured"))
-      : fetchGA4Data(auth!, credentials.ga4PropertyId, period);
+      : fetchGA4Data(auth!, credentials.ga4PropertyId, period, settings);
 
   const googleAdsPromise: Promise<GoogleAdsData> = googleOAuthError
     ? Promise.reject(new Error(googleOAuthError.message))
@@ -369,6 +421,33 @@ router.get("/summary", requireAuth, async (req, res): Promise<void> => {
   res.json(summary);
 });
 
+// ─── GET /ga4-events ──────────────────────────────────────────────────────────
+// Returns the list of distinct GA4 conversion (key) event names reported in the
+// last 90 days for this client. Used to populate the per-client event mapping UI.
+
+router.get("/ga4-events", requireAuth, async (req, res): Promise<void> => {
+  const clientId = parseClientId(req.params.id as string);
+  if (!clientId) { res.status(400).json({ error: "Invalid client ID" }); return; }
+
+  const { client, credentials } = await getClientWithCreds(clientId);
+  if (!client) { res.status(404).json({ error: "Client not found" }); return; }
+  if (!credentials?.ga4PropertyId) {
+    res.status(422).json(platformError("ga4", "GA4 property ID not configured for this client."));
+    return;
+  }
+
+  const userId = (req as AuthenticatedRequest).userId;
+  const authResult = await tryGetAuth(userId);
+  if ("authError" in authResult) { res.status(502).json(authResult.authError); return; }
+
+  try {
+    const events = await fetchGA4ConversionEventNames(authResult.auth, credentials.ga4PropertyId);
+    res.json({ events });
+  } catch (err) {
+    res.status(502).json(platformError("ga4", err));
+  }
+});
+
 // ─── Raw Data Endpoints ───────────────────────────────────────────────────────
 
 router.get("/raw/ga4-traffic", requireAuth, async (req, res): Promise<void> => {
@@ -390,7 +469,7 @@ router.get("/raw/ga4-traffic", requireAuth, async (req, res): Promise<void> => {
   if ("authError" in authResult) { res.status(502).json(authResult.authError); return; }
 
   try {
-    const rows = await fetchGA4TrafficRaw(authResult.auth, credentials.ga4PropertyId, period);
+    const rows = await fetchGA4TrafficRaw(authResult.auth, credentials.ga4PropertyId, period, resolveGa4Settings(credentials));
     res.json({ rows, period });
   } catch (err) {
     res.status(502).json(platformError("ga4", err));
@@ -416,7 +495,7 @@ router.get("/raw/ga4-events", requireAuth, async (req, res): Promise<void> => {
   if ("authError" in authResult) { res.status(502).json(authResult.authError); return; }
 
   try {
-    const rows = await fetchGA4EventsRaw(authResult.auth, credentials.ga4PropertyId, period);
+    const rows = await fetchGA4EventsRaw(authResult.auth, credentials.ga4PropertyId, period, resolveGa4Settings(credentials));
     res.json({ rows, period });
   } catch (err) {
     res.status(502).json(platformError("ga4", err));

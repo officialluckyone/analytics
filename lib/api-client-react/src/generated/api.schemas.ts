@@ -21,6 +21,13 @@ export interface Client {
   updatedAt: string;
 }
 
+/**
+ * Per-client mapping of GA4 event name to category.
+ */
+export type ClientCredentialsConversionEventMap = {
+  [key: string]: "webform" | "phone" | "ignore";
+};
+
 export interface ClientCredentials {
   id: number;
   clientId: number;
@@ -29,6 +36,12 @@ export interface ClientCredentials {
   googleAdsCustomerId?: string | null;
   googleSheetId?: string | null;
   metaAdsAccountId?: string | null;
+  /** ISO 3166-1 alpha-2 country codes (e.g. ["AU","NZ"]). Empty = allow all. */
+  allowedCountries?: string[];
+  /** Domains (or wildcard patterns like "*.replit.dev") that should NOT count as referral traffic. */
+  selfReferralDomains?: string[];
+  /** Per-client mapping of GA4 event name to category. */
+  conversionEventMap?: ClientCredentialsConversionEventMap;
 }
 
 export type ClientWithCredentials = Client & {
@@ -42,6 +55,10 @@ export interface CreateClientInput {
   metaPixelId?: string | null;
 }
 
+export type UpdateClientInputCredentialsConversionEventMap = {
+  [key: string]: "webform" | "phone" | "ignore";
+};
+
 export type UpdateClientInputCredentials = {
   ga4MeasurementId?: string | null;
   ga4PropertyId?: string | null;
@@ -49,6 +66,9 @@ export type UpdateClientInputCredentials = {
   googleSheetId?: string | null;
   metaAdsAccountId?: string | null;
   metaAccessToken?: string | null;
+  allowedCountries?: string[];
+  selfReferralDomains?: string[];
+  conversionEventMap?: UpdateClientInputCredentialsConversionEventMap;
 };
 
 export interface UpdateClientInput {
@@ -70,6 +90,10 @@ export interface DateRange {
   startDate: string;
   endDate: string;
   label: string;
+}
+
+export interface GA4ConversionEvents {
+  events: string[];
 }
 
 export interface ConversionByEvent {
@@ -250,7 +274,7 @@ export const RefreshParameter = {
 
 export type GetClientAnalyticsParams = {
   /**
-   * Time granularity: weekly (Mon–Sun) or monthly
+   * Time granularity: weekly (Mon–Sun), monthly, or rolling window (last4weeks, last12weeks, last6months, last12months, custom)
    */
   period?: PeriodParameter;
   /**
@@ -270,7 +294,7 @@ export type GetClientAnalyticsParams = {
 
 export type GetClientGoogleAdsParams = {
   /**
-   * Time granularity: weekly (Mon–Sun) or monthly
+   * Time granularity: weekly (Mon–Sun), monthly, or rolling window (last4weeks, last12weeks, last6months, last12months, custom)
    */
   period?: PeriodParameter;
   /**
@@ -290,7 +314,7 @@ export type GetClientGoogleAdsParams = {
 
 export type GetClientMetaAdsParams = {
   /**
-   * Time granularity: weekly (Mon–Sun) or monthly
+   * Time granularity: weekly (Mon–Sun), monthly, or rolling window (last4weeks, last12weeks, last6months, last12months, custom)
    */
   period?: PeriodParameter;
   /**
@@ -310,7 +334,7 @@ export type GetClientMetaAdsParams = {
 
 export type GetClientWebformsParams = {
   /**
-   * Time granularity: weekly (Mon–Sun) or monthly
+   * Time granularity: weekly (Mon–Sun), monthly, or rolling window (last4weeks, last12weeks, last6months, last12months, custom)
    */
   period?: PeriodParameter;
   /**
@@ -330,7 +354,7 @@ export type GetClientWebformsParams = {
 
 export type GetClientSummaryParams = {
   /**
-   * Time granularity: weekly (Mon–Sun) or monthly
+   * Time granularity: weekly (Mon–Sun), monthly, or rolling window (last4weeks, last12weeks, last6months, last12months, custom)
    */
   period?: PeriodParameter;
   /**
