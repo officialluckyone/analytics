@@ -157,7 +157,7 @@ export default function ClientConversions() {
         {/* KPI Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
           <KpiCard label="Total Conversions" value={isLoading ? "—" : fmtNum(totalConversions)} sub="GA4 key events" loading={isLoading} />
-          <KpiCard label="Phone Call Clicks" value={isLoading ? "—" : fmtNum(phoneCallCount)} sub="click_to_call events" loading={isLoading} />
+          <KpiCard label="Phone Calls" value={isLoading ? "—" : fmtNum(phoneCallCount)} sub="click_to_call events" loading={isLoading} />
           <KpiCard label="Webform Submissions" value={isLoading ? "—" : fmtNum(webformCount)} sub="From Google Sheets" loading={isLoading} />
         </div>
 
@@ -261,6 +261,77 @@ export default function ClientConversions() {
               </ResponsiveContainer>
             </div>
           )}
+
+          {/* Phone calls trend chart */}
+          <div className="bg-card border border-border rounded-lg p-5">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
+              Phone Calls Over Time
+            </p>
+            {isLoading ? (
+              <Skeleton className="h-52 w-full rounded-md" />
+            ) : (
+              <ResponsiveContainer width="100%" height={220}>
+                <BarChart data={trendData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                  <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                  <YAxis tick={{ fontSize: 10 }} allowDecimals={false} />
+                  <Tooltip />
+                  <Bar dataKey="phoneCalls" name="Phone Calls" fill={COLORS[2]} radius={[3, 3, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+
+          {/* Period summary table */}
+          <div className="bg-card border border-border rounded-lg overflow-hidden">
+            <div className="px-4 py-3 border-b border-border">
+              <p className="text-sm font-semibold">Conversions by Period</p>
+            </div>
+            {isLoading ? (
+              <div className="p-4">
+                <Skeleton className="h-32 w-full rounded-md" />
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-muted/50 border-b border-border">
+                      <th className="text-left px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap">Source</th>
+                      {slots.map(({ label }, i) => (
+                        <th key={i} className="text-right px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap">{label}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="border-b border-border hover:bg-muted/20">
+                      <td className="px-4 py-2 font-medium text-foreground">GA4 Conversions</td>
+                      {trendData.map(({ conversions }, i) => (
+                        <td key={i} className="px-4 py-2 text-right text-muted-foreground tabular-nums">
+                          {conversions !== null ? fmtNum(conversions) : "—"}
+                        </td>
+                      ))}
+                    </tr>
+                    <tr className="border-b border-border hover:bg-muted/20">
+                      <td className="px-4 py-2 font-medium text-foreground">Phone Calls</td>
+                      {trendData.map(({ phoneCalls }, i) => (
+                        <td key={i} className="px-4 py-2 text-right text-muted-foreground tabular-nums">
+                          {phoneCalls !== null ? fmtNum(phoneCalls) : "—"}
+                        </td>
+                      ))}
+                    </tr>
+                    <tr className="border-b border-border last:border-0 hover:bg-muted/20">
+                      <td className="px-4 py-2 font-medium text-foreground">Webform Submissions</td>
+                      {trendData.map(({ webforms }, i) => (
+                        <td key={i} className="px-4 py-2 text-right text-muted-foreground tabular-nums">
+                          {webforms !== null ? fmtNum(webforms) : "—"}
+                        </td>
+                      ))}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
 
           {/* Conversions by event type */}
           {eventBarData.length > 0 && (
