@@ -441,7 +441,7 @@ export default function ClientDashboard() {
                     <BarChart data={webformsCallsData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
                       <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                      <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(webformsCallsData.map((d) => (d.phoneCalls ?? 0) + (d.webformConversions ?? 0)))]} />
+                      <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(webformsCallsData.flatMap((d) => [d.phoneCalls ?? 0, d.webformConversions ?? 0]))]} />
                       <Tooltip formatter={(v: number) => fmtNum(v)} />
                       <Legend wrapperStyle={{ fontSize: 11 }} />
                       <Bar dataKey="webformConversions" name="Webform Submissions" fill={COLORS.sessions} radius={[3, 3, 0, 0]} />
