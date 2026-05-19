@@ -120,7 +120,7 @@ function ClientCard({ client }: ClientCardProps) {
       onKeyDown={(e) => e.key === "Enter" && navigate(`/clients/${client.id}`)}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="bg-card border border-border rounded-lg p-5 hover:border-primary/40 hover:shadow-md transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group relative bg-card border border-border rounded-lg p-5 hover:border-primary/40 hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       data-testid={`card-client-${client.id}`}
     >
       <div className="flex items-start justify-between mb-3">
@@ -157,38 +157,57 @@ function ClientCard({ client }: ClientCardProps) {
         {formatDistanceToNow(parseISO(client.updatedAt), { addSuffix: true })}
       </div>
 
-      {/* Slide-up insight panel */}
+      {/* Hover overlay — covers card content with key insights without changing card size */}
       <div
+        aria-hidden={!hovered}
         className={cn(
-          "overflow-hidden transition-all duration-300 ease-in-out",
-          hovered ? "max-h-20 opacity-100" : "max-h-0 opacity-0",
+          "absolute inset-0 rounded-lg bg-card p-5 flex flex-col transition-all duration-200 ease-out",
+          hovered
+            ? "opacity-100 translate-y-0 pointer-events-auto"
+            : "opacity-0 translate-y-1 pointer-events-none",
         )}
       >
-        <div className="mt-3 pt-3 border-t border-border flex items-center justify-between gap-2">
-          <InsightChip
-            label="Sessions"
-            value={!configured ? "—" : summary ? fmtNum(summary.totalTraffic) : "—"}
-            loading={configured && summaryLoading && !summary}
-          />
-          <div className="w-px h-6 bg-border shrink-0" />
-          <InsightChip
-            label="Leads"
-            value={!configured ? "—" : summary ? fmtNum(summary.totalConversions) : "—"}
-            loading={configured && summaryLoading && !summary}
-          />
-          <div className="w-px h-6 bg-border shrink-0" />
-          <InsightChip
-            label="Ad Spend"
-            value={!configured ? "—" : summary ? (summary.totalAdSpend > 0 ? fmtUsd(summary.totalAdSpend) : "—") : "—"}
-            loading={configured && summaryLoading && !summary}
-          />
-          <div className="w-px h-6 bg-border shrink-0" />
-          <InsightChip
-            label="CPL"
-            value={!configured ? "—" : summary ? (summary.costPerLead > 0 ? fmtUsd(summary.costPerLead) : "—") : "—"}
-            loading={configured && summaryLoading && !summary}
-          />
+        <div className="flex items-center gap-3 mb-4">
+          <ClientLogo logoUrl={client.logoUrl} domain={client.domain} name={client.name} size={32} />
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold text-foreground text-sm truncate leading-tight">{client.name}</p>
+            <p className="text-[11px] text-muted-foreground uppercase tracking-wide leading-tight mt-0.5">
+              Last 4 weeks
+            </p>
+          </div>
         </div>
+
+        <div className="flex-1 flex items-center">
+          <div className="w-full flex items-center justify-between gap-2">
+            <InsightChip
+              label="Sessions"
+              value={!configured ? "—" : summary ? fmtNum(summary.totalTraffic) : "—"}
+              loading={configured && summaryLoading && !summary}
+            />
+            <div className="w-px h-7 bg-border shrink-0" />
+            <InsightChip
+              label="Leads"
+              value={!configured ? "—" : summary ? fmtNum(summary.totalConversions) : "—"}
+              loading={configured && summaryLoading && !summary}
+            />
+            <div className="w-px h-7 bg-border shrink-0" />
+            <InsightChip
+              label="Ad Spend"
+              value={!configured ? "—" : summary ? (summary.totalAdSpend > 0 ? fmtUsd(summary.totalAdSpend) : "—") : "—"}
+              loading={configured && summaryLoading && !summary}
+            />
+            <div className="w-px h-7 bg-border shrink-0" />
+            <InsightChip
+              label="CPL"
+              value={!configured ? "—" : summary ? (summary.costPerLead > 0 ? fmtUsd(summary.costPerLead) : "—") : "—"}
+              loading={configured && summaryLoading && !summary}
+            />
+          </div>
+        </div>
+
+        <p className="text-[11px] text-muted-foreground text-center mt-3">
+          Click to open dashboard →
+        </p>
       </div>
     </div>
   );
