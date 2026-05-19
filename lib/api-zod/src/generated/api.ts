@@ -147,7 +147,7 @@ export const getClientAnalyticsQueryMonthRegExp = new RegExp("^\\d{4}-\\d{2}$");
 
 export const GetClientAnalyticsQueryParams = zod.object({
   period: zod
-    .enum(["weekly", "monthly"])
+    .enum(["weekly", "monthly", "last4weeks", "last12weeks", "last6months", "last12months", "custom"])
     .default(getClientAnalyticsQueryPeriodDefault)
     .describe("Time granularity: weekly (Mon–Sun) or monthly"),
   date: zod
@@ -207,7 +207,7 @@ export const getClientGoogleAdsQueryMonthRegExp = new RegExp("^\\d{4}-\\d{2}$");
 
 export const GetClientGoogleAdsQueryParams = zod.object({
   period: zod
-    .enum(["weekly", "monthly"])
+    .enum(["weekly", "monthly", "last4weeks", "last12weeks", "last6months", "last12months", "custom"])
     .default(getClientGoogleAdsQueryPeriodDefault)
     .describe("Time granularity: weekly (Mon–Sun) or monthly"),
   date: zod
@@ -259,7 +259,7 @@ export const getClientMetaAdsQueryMonthRegExp = new RegExp("^\\d{4}-\\d{2}$");
 
 export const GetClientMetaAdsQueryParams = zod.object({
   period: zod
-    .enum(["weekly", "monthly"])
+    .enum(["weekly", "monthly", "last4weeks", "last12weeks", "last6months", "last12months", "custom"])
     .default(getClientMetaAdsQueryPeriodDefault)
     .describe("Time granularity: weekly (Mon–Sun) or monthly"),
   date: zod
@@ -307,7 +307,7 @@ export const getClientWebformsQueryMonthRegExp = new RegExp("^\\d{4}-\\d{2}$");
 
 export const GetClientWebformsQueryParams = zod.object({
   period: zod
-    .enum(["weekly", "monthly"])
+    .enum(["weekly", "monthly", "last4weeks", "last12weeks", "last6months", "last12months", "custom"])
     .default(getClientWebformsQueryPeriodDefault)
     .describe("Time granularity: weekly (Mon–Sun) or monthly"),
   date: zod
@@ -361,7 +361,7 @@ export const getClientSummaryQueryMonthRegExp = new RegExp("^\\d{4}-\\d{2}$");
 
 export const GetClientSummaryQueryParams = zod.object({
   period: zod
-    .enum(["weekly", "monthly"])
+    .enum(["weekly", "monthly", "last4weeks", "last12weeks", "last6months", "last12months", "custom"])
     .default(getClientSummaryQueryPeriodDefault)
     .describe("Time granularity: weekly (Mon–Sun) or monthly"),
   date: zod

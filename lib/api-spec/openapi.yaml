@@ -432,9 +432,9 @@ components:
       required: false
       schema:
         type: string
-        enum: [weekly, monthly]
+        enum: [weekly, monthly, last4weeks, last12weeks, last6months, last12months, custom]
         default: weekly
-      description: "Time granularity: weekly (Mon–Sun) or monthly"
+      description: "Time granularity: weekly (Mon–Sun), monthly, or rolling window (last4weeks, last12weeks, last6months, last12months, custom)"
     DateParam:
       name: date
       in: query
