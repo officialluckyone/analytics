@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useParams, Link } from "wouter";
-import { useQueries } from "@tanstack/react-query";
+import { useAuth } from "@clerk/react";
+import { useQuery, useQueries } from "@tanstack/react-query";
 import {
   useGetClientSummary,
   getClientAnalytics,
@@ -34,12 +35,12 @@ import {
   Legend,
 } from "recharts";
 import { cn } from "@/lib/utils";
-import { addWeeks, addMonths, startOfWeek, format } from "date-fns";
+import { addWeeks, addMonths, startOfWeek, format, subDays } from "date-fns";
 import { queryClient as qc } from "@/lib/queryClient";
 
-type OverviewMode = "4w" | "12w" | "6m" | "12m";
+type OverviewMode = "4w" | "12w" | "6m" | "12m" | "custom";
 
-const MODE_CONFIG: Record<OverviewMode, { count: number; periodMode: "weekly" | "monthly"; label: string }> = {
+const MODE_CONFIG: Record<Exclude<OverviewMode, "custom">, { count: number; periodMode: "weekly" | "monthly"; label: string }> = {
   "4w": { count: 4, periodMode: "weekly", label: "4 Weeks" },
   "12w": { count: 12, periodMode: "weekly", label: "12 Weeks" },
   "6m": { count: 6, periodMode: "monthly", label: "6 Months" },
@@ -54,7 +55,7 @@ function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
 function fmt$(n: number) { return "$" + n.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 function fmtPct(n: number) { return n.toFixed(1) + "%"; }
 
-function buildSlots(mode: OverviewMode) {
+function buildSlots(mode: Exclude<OverviewMode, "custom">) {
   const { count, periodMode } = MODE_CONFIG[mode];
   const now = new Date();
   return Array.from({ length: count }, (_, i) => {
@@ -88,9 +89,40 @@ const COLORS = {
 export default function ClientDashboard() {
   const { id } = useParams<{ id: string }>();
   const clientId = parseInt(id);
+  const { getToken } = useAuth();
   const [mode, setMode] = useState<OverviewMode>("12w");
+  const [customStart, setCustomStart] = useState(() => format(subDays(new Date(), 29), "yyyy-MM-dd"));
+  const [customEnd, setCustomEnd] = useState(() => format(new Date(), "yyyy-MM-dd"));
 
-  const slots = buildSlots(mode);
+  const isCustom = mode === "custom";
+  const slots = isCustom ? [] : buildSlots(mode as Exclude<OverviewMode, "custom">);
+
+  async function fetchCustomPlatform(platform: string) {
+    const token = await getToken();
+    const url = `/api/clients/${clientId}/${platform}?period=custom&startDate=${customStart}&endDate=${customEnd}`;
+    const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  const customGA4 = useQuery({
+    queryKey: ["custom-ov", "ga4", clientId, customStart, customEnd],
+    queryFn: () => fetchCustomPlatform("analytics"),
+    enabled: isCustom && !!clientId,
+    retry: 0,
+  });
+  const customGads = useQuery({
+    queryKey: ["custom-ov", "gads", clientId, customStart, customEnd],
+    queryFn: () => fetchCustomPlatform("google-ads"),
+    enabled: isCustom && !!clientId,
+    retry: 0,
+  });
+  const customMeta = useQuery({
+    queryKey: ["custom-ov", "meta", clientId, customStart, customEnd],
+    queryFn: () => fetchCustomPlatform("meta-ads"),
+    enabled: isCustom && !!clientId,
+    retry: 0,
+  });
 
   const ga4Results = useQueries({
     queries: slots.map(({ params }) => ({
@@ -124,7 +156,9 @@ export default function ClientDashboard() {
     query: { enabled: !!clientId, queryKey: getGetClientSummaryQueryKey(clientId, summaryParams) },
   });
 
-  const allLoading = ga4Results.some((r) => r.isLoading);
+  const allLoading = isCustom
+    ? (customGA4.isLoading || customGads.isLoading || customMeta.isLoading)
+    : ga4Results.some((r) => r.isLoading);
 
   const periodData = slots.map(({ label }, i) => {
     const ga4Raw = ga4Results[i].data;
@@ -147,7 +181,15 @@ export default function ClientDashboard() {
     };
   });
 
-  const totals = {
+  const customGA4Data = !isPlatformError(customGA4.data) ? customGA4.data as GA4Data : null;
+  const customGadsData = !isPlatformError(customGads.data) ? customGads.data as GoogleAdsData : null;
+  const customMetaData = !isPlatformError(customMeta.data) ? customMeta.data as MetaAdsData : null;
+
+  const totals = isCustom ? {
+    sessions: customGA4Data?.sessions ?? 0,
+    conversions: customGA4Data?.conversions ?? 0,
+    spend: parseFloat(((customGadsData?.spendUsd ?? 0) + (customMetaData?.spendUsd ?? 0)).toFixed(2)),
+  } : {
     sessions: periodData.reduce((a, d) => a + (d.sessions ?? 0), 0),
     conversions: periodData.reduce((a, d) => a + d.conversions, 0),
     spend: periodData.reduce((a, d) => a + d.totalSpend, 0),
@@ -155,17 +197,17 @@ export default function ClientDashboard() {
   const totConvRate = totals.sessions > 0 ? (totals.conversions / totals.sessions) * 100 : 0;
   const totCpl = totals.conversions > 0 ? totals.spend / totals.conversions : null;
 
+  const modeLabel = isCustom ? `${customStart} – ${customEnd}` : MODE_CONFIG[mode as Exclude<OverviewMode, "custom">].label;
+
   function handleExportCsv() {
     if (!summary) return;
-    const label = MODE_CONFIG[mode].label;
-    downloadCsv(buildCsvExport(summary as SummaryData), buildExportFilename(`client-${clientId}`, label));
+    downloadCsv(buildCsvExport(summary as SummaryData), buildExportFilename(`client-${clientId}`, modeLabel));
   }
 
   async function handleExportPdf() {
     if (!summary) return;
-    const label = MODE_CONFIG[mode].label;
-    const doc = await buildPdfExport(summary as SummaryData, `Client ${clientId}`, label, null);
-    downloadPdf(doc, buildPdfExportFilename(`client-${clientId}`, label));
+    const doc = await buildPdfExport(summary as SummaryData, `Client ${clientId}`, modeLabel, null);
+    downloadPdf(doc, buildPdfExportFilename(`client-${clientId}`, modeLabel));
   }
 
   function handleRefresh() {
@@ -186,7 +228,7 @@ export default function ClientDashboard() {
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <div className="flex items-center rounded-md border border-border overflow-hidden bg-background" data-testid="overview-period-selector">
-              {(["4w", "12w", "6m", "12m"] as OverviewMode[]).map((m) => (
+              {(["4w", "12w", "6m", "12m", "custom"] as OverviewMode[]).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
@@ -196,10 +238,27 @@ export default function ClientDashboard() {
                     mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
                   )}
                 >
-                  {MODE_CONFIG[m].label}
+                  {m === "custom" ? "Custom" : MODE_CONFIG[m].label}
                 </button>
               ))}
             </div>
+            {isCustom && (
+              <div className="flex items-center gap-1.5 text-xs">
+                <input
+                  type="date"
+                  value={customStart}
+                  onChange={(e) => setCustomStart(e.target.value)}
+                  className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+                />
+                <span className="text-muted-foreground">–</span>
+                <input
+                  type="date"
+                  value={customEnd}
+                  onChange={(e) => setCustomEnd(e.target.value)}
+                  className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+                />
+              </div>
+            )}
             <Button
               variant="ghost"
               size="icon"
@@ -239,91 +298,120 @@ export default function ClientDashboard() {
         </div>
 
         <div className="space-y-4">
-          {/* Traffic & Conversions chart */}
-          <div className="bg-card border border-border rounded-lg p-5">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-              Traffic &amp; Conversions — {MODE_CONFIG[mode].label}
-            </p>
-            {allLoading ? (
-              <Skeleton className="h-52 w-full rounded-md" />
-            ) : (
-              <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={periodData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                  <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                  <YAxis tick={{ fontSize: 10 }} />
-                  <Tooltip formatter={(v: number) => fmtNum(v)} />
-                  <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar dataKey="sessions" name="Sessions" fill={COLORS.sessions} radius={[3, 3, 0, 0]} />
-                  <Bar dataKey="conversions" name="Conversions" fill={COLORS.conversions} radius={[3, 3, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-
-          {/* Ad Spend by platform */}
-          <div className="bg-card border border-border rounded-lg p-5">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-              Ad Spend by Platform ($) — {MODE_CONFIG[mode].label}
-            </p>
-            {allLoading ? (
-              <Skeleton className="h-52 w-full rounded-md" />
-            ) : (
-              <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={periodData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                  <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                  <YAxis tick={{ fontSize: 10 }} />
-                  <Tooltip formatter={(v: number) => fmt$(v)} />
-                  <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar dataKey="googleSpend" name="Google Ads" fill={COLORS.googleAds} stackId="spend" />
-                  <Bar dataKey="metaSpend" name="Meta Ads" fill={COLORS.metaAds} stackId="spend" radius={[3, 3, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* Conversion Rate chart */}
+          {isCustom ? (
+            /* Custom range: single-period KPI summary panel (no multi-bar charts) */
             <div className="bg-card border border-border rounded-lg p-5">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                Conversion Rate (%)
+                Custom Range Summary — {modeLabel}
               </p>
               {allLoading ? (
-                <Skeleton className="h-40 w-full rounded-md" />
+                <Skeleton className="h-24 w-full rounded-md" />
               ) : (
-                <ResponsiveContainer width="100%" height={170}>
-                  <BarChart data={periodData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                    <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                    <YAxis tick={{ fontSize: 10 }} unit="%" />
-                    <Tooltip formatter={(v: number) => fmtPct(v)} />
-                    <Bar dataKey="convRate" name="Conv. Rate" fill={COLORS.conversions} radius={[3, 3, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+                  {[
+                    { label: "Sessions", value: fmtNum(totals.sessions) },
+                    { label: "Conversions", value: fmtNum(totals.conversions) },
+                    { label: "Conv. Rate", value: fmtPct(totConvRate) },
+                    { label: "Google Spend", value: fmt$(customGadsData?.spendUsd ?? 0) },
+                    { label: "Meta Spend", value: fmt$(customMetaData?.spendUsd ?? 0) },
+                  ].map(({ label, value }) => (
+                    <div key={label} className="text-center">
+                      <p className="text-xs text-muted-foreground mb-1">{label}</p>
+                      <p className="text-lg font-bold text-foreground">{value}</p>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
+          ) : (
+            <>
+              {/* Traffic & Conversions chart */}
+              <div className="bg-card border border-border rounded-lg p-5">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
+                  Traffic &amp; Conversions — {modeLabel}
+                </p>
+                {allLoading ? (
+                  <Skeleton className="h-52 w-full rounded-md" />
+                ) : (
+                  <ResponsiveContainer width="100%" height={220}>
+                    <BarChart data={periodData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                      <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                      <YAxis tick={{ fontSize: 10 }} />
+                      <Tooltip formatter={(v: number) => fmtNum(v)} />
+                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                      <Bar dataKey="sessions" name="Sessions" fill={COLORS.sessions} radius={[3, 3, 0, 0]} />
+                      <Bar dataKey="conversions" name="Conversions" fill={COLORS.conversions} radius={[3, 3, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
+              </div>
 
-            {/* CPL chart */}
-            <div className="bg-card border border-border rounded-lg p-5">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                Cost per Lead ($)
-              </p>
-              {allLoading ? (
-                <Skeleton className="h-40 w-full rounded-md" />
-              ) : (
-                <ResponsiveContainer width="100%" height={170}>
-                  <BarChart data={periodData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                    <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                    <YAxis tick={{ fontSize: 10 }} />
-                    <Tooltip formatter={(v: number) => fmt$(v)} />
-                    <Bar dataKey="cpl" name="CPL" fill={COLORS.cpl} radius={[3, 3, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              )}
-            </div>
-          </div>
+              {/* Ad Spend by platform */}
+              <div className="bg-card border border-border rounded-lg p-5">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
+                  Ad Spend by Platform ($) — {modeLabel}
+                </p>
+                {allLoading ? (
+                  <Skeleton className="h-52 w-full rounded-md" />
+                ) : (
+                  <ResponsiveContainer width="100%" height={220}>
+                    <BarChart data={periodData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                      <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                      <YAxis tick={{ fontSize: 10 }} />
+                      <Tooltip formatter={(v: number) => fmt$(v)} />
+                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                      <Bar dataKey="googleSpend" name="Google Ads" fill={COLORS.googleAds} stackId="spend" />
+                      <Bar dataKey="metaSpend" name="Meta Ads" fill={COLORS.metaAds} stackId="spend" radius={[3, 3, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {/* Conversion Rate chart */}
+                <div className="bg-card border border-border rounded-lg p-5">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
+                    Conversion Rate (%)
+                  </p>
+                  {allLoading ? (
+                    <Skeleton className="h-40 w-full rounded-md" />
+                  ) : (
+                    <ResponsiveContainer width="100%" height={170}>
+                      <BarChart data={periodData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                        <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                        <YAxis tick={{ fontSize: 10 }} unit="%" />
+                        <Tooltip formatter={(v: number) => fmtPct(v)} />
+                        <Bar dataKey="convRate" name="Conv. Rate" fill={COLORS.conversions} radius={[3, 3, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
+
+                {/* CPL chart */}
+                <div className="bg-card border border-border rounded-lg p-5">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
+                    Cost per Lead ($)
+                  </p>
+                  {allLoading ? (
+                    <Skeleton className="h-40 w-full rounded-md" />
+                  ) : (
+                    <ResponsiveContainer width="100%" height={170}>
+                      <BarChart data={periodData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                        <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                        <YAxis tick={{ fontSize: 10 }} />
+                        <Tooltip formatter={(v: number) => fmt$(v)} />
+                        <Bar dataKey="cpl" name="CPL" fill={COLORS.cpl} radius={[3, 3, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
 
           {/* Period summary table */}
           <div className="bg-card border border-border rounded-lg overflow-hidden">

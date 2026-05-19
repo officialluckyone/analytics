@@ -87,15 +87,33 @@ export default function ClientConversions() {
     return d && !isPlatformError(d) ? d as SheetsData : null;
   };
 
-  const latestGA4 = getGA4(slots.length - 1);
+  const latestGA4 = getGA4(slots.length - 1) as GA4DataExtended | null;
   const latestWebforms = getWebforms(slots.length - 1);
 
   const totalConversions = latestGA4?.conversions ?? 0;
   const phoneCallCount = latestGA4?.phoneCalls ??
-    (latestGA4?.conversionsByEvent ?? [])
-      .filter((e) => e.eventName.toLowerCase().includes("phone") || e.eventName.toLowerCase().includes("call"))
-      .reduce((a, e) => a + e.count, 0);
+    (latestGA4?.conversionsByEvent ?? []).find((e) => e.eventName === "phone_call_click")?.count ?? 0;
   const webformCount = latestWebforms?.total ?? 0;
+
+  const formBreakdown: { name: string; value: number; fill: string }[] = (() => {
+    if (!latestWebforms?.submissions?.length) return [];
+    const counts: Record<string, number> = {};
+    for (const s of latestWebforms.submissions) {
+      counts[s.formName] = (counts[s.formName] ?? 0) + 1;
+    }
+    return Object.entries(counts)
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, count], i) => ({ name, value: count, fill: COLORS[i % COLORS.length] }));
+  })();
+
+  const channelBreakdown: { name: string; value: number; fill: string }[] = (() => {
+    const channels = latestGA4?.dailyByChannel;
+    if (!channels?.length) return [];
+    return channels
+      .filter((c) => c.keyEvents > 0)
+      .sort((a, b) => b.keyEvents - a.keyEvents)
+      .map((c, i) => ({ name: c.channel, value: c.keyEvents, fill: COLORS[i % COLORS.length] }));
+  })();
 
   const trendData = slots.map(({ label }, i) => {
     const ga4 = getGA4(i);
@@ -109,7 +127,7 @@ export default function ClientConversions() {
   });
 
   const eventBreakdown: ConversionByEvent[] = latestGA4?.conversionsByEvent ?? [];
-  const sourceBreakdown = eventBreakdown.map((e, i) => ({ name: e.label || e.eventName, value: e.count, fill: COLORS[i % COLORS.length] }));
+  const eventBarData = eventBreakdown.map((e, i) => ({ name: e.label || e.eventName, value: e.count, fill: COLORS[i % COLORS.length] }));
 
   return (
     <ClientLayout>
@@ -161,20 +179,64 @@ export default function ClientConversions() {
             )}
           </div>
 
-          {/* Event breakdown */}
-          {sourceBreakdown.length > 0 && (
+          {/* Lead source: conversions by channel */}
+          {channelBreakdown.length > 0 && (
+            <div className="bg-card border border-border rounded-lg p-5">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
+                Conversions by Lead Source (Channel)
+              </p>
+              <ResponsiveContainer width="100%" height={Math.max(180, channelBreakdown.length * 36)}>
+                <BarChart data={channelBreakdown} layout="vertical" margin={{ top: 0, right: 10, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" horizontal={false} />
+                  <XAxis type="number" tick={{ fontSize: 10 }} />
+                  <YAxis type="category" dataKey="name" tick={{ fontSize: 10 }} width={140} />
+                  <Tooltip />
+                  <Bar dataKey="value" name="Key Events" radius={[0, 3, 3, 0]}>
+                    {channelBreakdown.map((e, i) => (
+                      <Cell key={i} fill={e.fill} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          {/* Webform-name breakdown */}
+          {formBreakdown.length > 0 && (
+            <div className="bg-card border border-border rounded-lg p-5">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
+                Webform Submissions by Form
+              </p>
+              <ResponsiveContainer width="100%" height={Math.max(160, formBreakdown.length * 36)}>
+                <BarChart data={formBreakdown} layout="vertical" margin={{ top: 0, right: 10, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" horizontal={false} />
+                  <XAxis type="number" tick={{ fontSize: 10 }} />
+                  <YAxis type="category" dataKey="name" tick={{ fontSize: 10 }} width={140} />
+                  <Tooltip />
+                  <Bar dataKey="value" name="Submissions" radius={[0, 3, 3, 0]}>
+                    {formBreakdown.map((e, i) => (
+                      <Cell key={i} fill={e.fill} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          {/* Conversions by event type */}
+          {eventBarData.length > 0 && (
             <div className="bg-card border border-border rounded-lg p-5">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
                 Conversions by Event
               </p>
-              <ResponsiveContainer width="100%" height={200}>
-                <BarChart data={sourceBreakdown} layout="vertical" margin={{ top: 0, right: 10, left: 0, bottom: 0 }}>
+              <ResponsiveContainer width="100%" height={Math.max(160, eventBarData.length * 36)}>
+                <BarChart data={eventBarData} layout="vertical" margin={{ top: 0, right: 10, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" horizontal={false} />
                   <XAxis type="number" tick={{ fontSize: 10 }} />
-                  <YAxis type="category" dataKey="name" tick={{ fontSize: 10 }} width={120} />
+                  <YAxis type="category" dataKey="name" tick={{ fontSize: 10 }} width={140} />
                   <Tooltip />
                   <Bar dataKey="value" name="Count" radius={[0, 3, 3, 0]}>
-                    {sourceBreakdown.map((e, i) => (
+                    {eventBarData.map((e, i) => (
                       <Cell key={i} fill={e.fill} />
                     ))}
                   </Bar>

@@ -118,11 +118,9 @@ export default function ClientGoogleAdsPage() {
               <KpiCard label="Impressions" value={fmtNum(ads.impressions)} loading={isLoading} />
               <KpiCard label="CTR" value={fmtPct(ads.ctr)} loading={isLoading} />
               <KpiCard label="CPC" value={fmt$(ads.cpc)} loading={isLoading} />
-              <KpiCard label="CPM" value={fmt$(ads.cpm)} loading={isLoading} />
-              <KpiCard label="Campaigns" value={String(ads.campaigns)} loading={isLoading} />
-              {ads.conversions != null && (
-                <KpiCard label="Conversions" value={fmtNum(ads.conversions)} loading={isLoading} />
-              )}
+              <KpiCard label="Conversions" value={ads.conversions != null ? fmtNum(ads.conversions) : "—"} loading={isLoading} />
+              <KpiCard label="Conv. Rate" value={ads.conversionRate != null ? fmtPct(ads.conversionRate) : "—"} loading={isLoading} />
+              <KpiCard label="CPL" value={ads.cpl != null && ads.cpl > 0 ? fmt$(ads.cpl) : "—"} loading={isLoading} />
             </div>
 
             {/* Daily spend chart */}

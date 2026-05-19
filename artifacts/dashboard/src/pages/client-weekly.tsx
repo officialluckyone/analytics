@@ -11,6 +11,7 @@ import {
   getGetClientWebformsQueryKey,
 } from "@workspace/api-client-react";
 import type { GA4Data, GoogleAdsData, MetaAdsData, PlatformError, SheetsData } from "@workspace/api-client-react";
+import type { GA4DataExtended, GoogleAdsDataExtended } from "@/lib/extended-types";
 import { ClientLayout } from "@/components/layout";
 import { PeriodTable, type PeriodTableRowGroup } from "@/components/period-table";
 import { addWeeks, addDays, startOfWeek, format } from "date-fns";
@@ -25,7 +26,9 @@ function fmt$(n: number) { return "$" + n.toFixed(2); }
 function fmtPct(n: number) { return n.toFixed(1) + "%"; }
 function sumOrNull(vals: (number | null)[]): number | null {
   if (vals.every((v) => v === null)) return null;
-  return vals.reduce((a: number, v) => a + (v ?? 0), 0);
+  let total = 0;
+  for (const v of vals) if (v !== null) total += v;
+  return total;
 }
 
 const WEEK_COUNT = 12;
@@ -83,8 +86,8 @@ export default function ClientWeekly() {
   const isLoading = ga4Results.some((r) => r.isLoading);
   const n = slots.length;
 
-  const getGA4 = (i: number): GA4Data | null => { const d = ga4Results[i].data; return d && !isPlatformError(d) ? d as GA4Data : null; };
-  const getGads = (i: number): GoogleAdsData | null => { const d = gadsResults[i].data; return d && !isPlatformError(d) ? d as GoogleAdsData : null; };
+  const getGA4 = (i: number): GA4DataExtended | null => { const d = ga4Results[i].data; return d && !isPlatformError(d) ? d as GA4DataExtended : null; };
+  const getGads = (i: number): GoogleAdsDataExtended | null => { const d = gadsResults[i].data; return d && !isPlatformError(d) ? d as GoogleAdsDataExtended : null; };
   const getMeta = (i: number): MetaAdsData | null => { const d = metaResults[i].data; return d && !isPlatformError(d) ? d as MetaAdsData : null; };
   const getWebforms = (i: number): SheetsData | null => { const d = webformsResults[i].data; return d && !isPlatformError(d) ? d as SheetsData : null; };
 
@@ -92,12 +95,25 @@ export default function ClientWeekly() {
   const activeUsers = slots.map((_, i) => getGA4(i)?.activeUsers ?? null);
   const conversions = slots.map((_, i) => getGA4(i)?.conversions ?? null);
   const convRates = slots.map((_, i) => { const g = getGA4(i); return g ? fmtPct(g.conversionRate) : null; });
+  const phoneCalls = slots.map((_, i) => getGA4(i)?.phoneCalls ?? null);
+
+  const allChannelNames = Array.from(new Set(
+    slots.flatMap((_, i) => getGA4(i)?.dailyByChannel?.map((c) => c.channel) ?? [])
+  )).sort();
+
   const webformsCount = slots.map((_, i) => getWebforms(i)?.total ?? null);
+  const allFormNames = Array.from(new Set(
+    slots.flatMap((_, i) => getWebforms(i)?.submissions?.map((s) => s.formName) ?? [])
+  )).sort();
+
   const gadsSpend = slots.map((_, i) => getGads(i)?.spendUsd ?? null);
   const gadsClicks = slots.map((_, i) => getGads(i)?.clicks ?? null);
   const gadsImpressions = slots.map((_, i) => getGads(i)?.impressions ?? null);
   const gadsCtr = slots.map((_, i) => { const g = getGads(i); return g ? fmtPct(g.ctr) : null; });
   const gadsCpc = slots.map((_, i) => { const g = getGads(i); return g ? fmt$(g.cpc) : null; });
+  const gadsConversions = slots.map((_, i) => getGads(i)?.conversions ?? null);
+  const gadsConvRate = slots.map((_, i) => { const g = getGads(i); return g?.conversionRate != null ? fmtPct(g.conversionRate) : null; });
+  const gadsCpl = slots.map((_, i) => { const g = getGads(i); return g?.cpl != null ? fmt$(g.cpl) : null; });
   const metaSpend = slots.map((_, i) => getMeta(i)?.spendUsd ?? null);
   const metaImpressions = slots.map((_, i) => getMeta(i)?.impressions ?? null);
   const metaReach = slots.map((_, i) => getMeta(i)?.reach ?? null);
@@ -126,6 +142,10 @@ export default function ClientWeekly() {
       rows: [
         { key: "sessions", label: "Sessions", indent: true, bold: true, values: fmtVals(sessions), total: makeTotal(sessions) },
         { key: "users", label: "Active Users", indent: true, values: fmtVals(activeUsers), total: makeTotal(activeUsers) },
+        ...allChannelNames.map((ch) => {
+          const vals = slots.map((_, i) => getGA4(i)?.dailyByChannel?.find((c) => c.channel === ch)?.sessions ?? null);
+          return { key: `ch_${ch}`, label: ch, indent: true, values: fmtVals(vals), total: makeTotal(vals) };
+        }),
       ],
     },
     {
@@ -133,8 +153,9 @@ export default function ClientWeekly() {
       headerValues: conversions.map((v) => v !== null ? fmtNum(v) : null),
       headerTotal: makeTotal(conversions),
       rows: [
-        { key: "conversions", label: "Conversions", indent: true, bold: true, values: fmtVals(conversions), total: makeTotal(conversions) },
-        { key: "conv_rate", label: "Conv. Rate", indent: true, values: convRates, total: null },
+        { key: "conversions", label: "Conversions (count)", indent: true, bold: true, values: fmtVals(conversions), total: makeTotal(conversions) },
+        { key: "conv_rate", label: "Conv. Rate (%)", indent: true, values: convRates, total: null },
+        { key: "phone_calls", label: "Phone Call Clicks", indent: true, values: fmtVals(phoneCalls), total: makeTotal(phoneCalls) },
       ],
     },
     {
@@ -142,7 +163,15 @@ export default function ClientWeekly() {
       headerValues: webformsCount.map((v) => v !== null ? fmtNum(v) : null),
       headerTotal: makeTotal(webformsCount),
       rows: [
-        { key: "submissions", label: "Submissions", indent: true, bold: true, values: fmtVals(webformsCount), total: makeTotal(webformsCount) },
+        { key: "submissions", label: "Total Submissions", indent: true, bold: true, values: fmtVals(webformsCount), total: makeTotal(webformsCount) },
+        ...allFormNames.map((name) => {
+          const vals = slots.map((_, i) => {
+            const wf = getWebforms(i);
+            if (!wf) return null;
+            return wf.submissions.filter((s) => s.formName === name).length;
+          });
+          return { key: `form_${name}`, label: name, indent: true, values: fmtVals(vals), total: makeTotal(vals) };
+        }),
       ],
     },
     {
@@ -155,6 +184,9 @@ export default function ClientWeekly() {
         { key: "gads_impressions", label: "Impressions", indent: true, values: fmtVals(gadsImpressions), total: makeTotal(gadsImpressions) },
         { key: "gads_ctr", label: "CTR", indent: true, values: gadsCtr, total: null },
         { key: "gads_cpc", label: "CPC ($)", indent: true, values: gadsCpc, total: null },
+        { key: "gads_conversions", label: "Conversions", indent: true, values: fmtVals(gadsConversions), total: makeTotal(gadsConversions) },
+        { key: "gads_conv_rate", label: "Conv. Rate (%)", indent: true, values: gadsConvRate, total: null },
+        { key: "gads_cpl", label: "CPL ($)", indent: true, values: gadsCpl, total: null },
       ],
     },
     {
