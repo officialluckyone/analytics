@@ -1,4 +1,5 @@
 import { useState, Fragment } from "react";
+import type React from "react";
 import { ChevronDown, ChevronRight, Download } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ export interface PeriodTableRowGroup {
   rows: PeriodTableRow[];
   headerValues?: (string | number | null)[];
   headerTotal?: string | number | null;
+  headerAction?: React.ReactNode;
 }
 
 export interface PeriodTableProps {
@@ -109,6 +111,11 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
                         <span className="text-xs font-semibold text-foreground uppercase tracking-wide">
                           {group.label}
                         </span>
+                        {group.headerAction && (
+                          <span onClick={(e) => e.stopPropagation()} className="ml-auto">
+                            {group.headerAction}
+                          </span>
+                        )}
                       </div>
                     </td>
                     {group.headerValues

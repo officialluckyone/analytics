@@ -10,6 +10,7 @@ import { PeriodTable, type PeriodTableRowGroup } from "@/components/period-table
 import { downloadCsv } from "@/lib/export";
 import { subDays, format, parseISO, eachDayOfInterval, startOfMonth, endOfMonth, addMonths } from "date-fns";
 import type { RawGA4TrafficRow, RawGA4EventRow, RawGoogleAdsRow, RawMetaAdsRow, RawDataResponse } from "@/lib/extended-types";
+import { cn } from "@/lib/utils";
 
 type DailyMode = "last14" | "last30" | "thismonth" | "prevmonth";
 
@@ -45,6 +46,7 @@ export default function ClientDaily() {
   const { getToken } = useAuth();
   const [mode, setMode] = useState<DailyMode>("last14");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [convView, setConvView] = useState<"count" | "rate">("count");
 
   const { startDate, endDate } = getModeParams(mode);
   const periodParam = `custom&startDate=${startDate}&endDate=${endDate}`;
@@ -128,6 +130,12 @@ export default function ClientDaily() {
   const users = days.map((d) => sumGA4ByDate(format(d, "yyyy-MM-dd"), "users"));
   const keyEvents = days.map((d) => sumGA4ByDate(format(d, "yyyy-MM-dd"), "keyEvents"));
 
+  const dailyConvRates = sessions.map((s, idx) => {
+    const k = keyEvents[idx];
+    if (s === null || s === 0 || k === null) return null;
+    return ((k / s) * 100).toFixed(1) + "%";
+  });
+
   const dailyPhoneCalls = days.map((d) => getEventsByDate(format(d, "yyyy-MM-dd"), "phone_call_click"));
   const dailyWebforms = days.map((d) => {
     const dateStr = format(d, "yyyy-MM-dd");
@@ -164,7 +172,15 @@ export default function ClientDaily() {
       key: "conversions", label: "Website Conversions", collapsible: true,
       headerValues: keyEvents.map((v) => fmtNum(v)),
       headerTotal: fmtNum(sumArr(keyEvents)),
-      rows: [
+      headerAction: (
+        <div className="flex items-center rounded border border-border overflow-hidden bg-background ml-2">
+          <button onClick={() => setConvView("count")} className={cn("px-2 py-0.5 text-[10px] font-medium transition-colors", convView === "count" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>Count</button>
+          <button onClick={() => setConvView("rate")} className={cn("px-2 py-0.5 text-[10px] font-medium border-l border-border transition-colors", convView === "rate" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>Rate</button>
+        </div>
+      ),
+      rows: convView === "rate" ? [
+        { key: "conv_rate", label: "Conv. Rate (%)", indent: true, bold: true, values: dailyConvRates, total: null },
+      ] : [
         { key: "key_events", label: "Key Events (total)", indent: true, bold: true, values: keyEvents.map(fmtNum), total: fmtNum(sumArr(keyEvents)) },
         { key: "phone_calls", label: "Phone Call Clicks", indent: true, values: dailyPhoneCalls.map((v) => v !== null ? fmtNum(v) : null), total: fmtNum(sumArr(dailyPhoneCalls)) },
         { key: "webforms", label: "Webform Submissions", indent: true, values: dailyWebforms.map((v) => v !== null ? fmtNum(v) : null), total: fmtNum(sumArr(dailyWebforms)) },

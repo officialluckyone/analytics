@@ -251,11 +251,22 @@ export default function ClientRawData() {
   const gadsQ = useQuery({ queryKey: ["raw", "google-ads", clientId, period, refreshKey], queryFn: () => fetchRaw<RawGoogleAdsRow>("google-ads"), enabled: !!clientId, retry: 0 });
   const metaQ = useQuery({ queryKey: ["raw", "meta-ads", clientId, period, refreshKey], queryFn: () => fetchRaw<RawMetaAdsRow>("meta-ads"), enabled: !!clientId, retry: 0 });
 
-  const tabData = {
-    "ga4-traffic": { query: ga4TrafficQ, cols: GA4_TRAFFIC_COLS as unknown as TableColumn<Record<string, unknown>>[], rows: (ga4TrafficQ.data?.rows ?? []) as unknown as Record<string, unknown>[] },
-    "ga4-events": { query: ga4EventsQ, cols: GA4_EVENTS_COLS as unknown as TableColumn<Record<string, unknown>>[], rows: (ga4EventsQ.data?.rows ?? []) as unknown as Record<string, unknown>[] },
-    "google-ads": { query: gadsQ, cols: GADS_COLS as unknown as TableColumn<Record<string, unknown>>[], rows: (gadsQ.data?.rows ?? []) as unknown as Record<string, unknown>[] },
-    "meta-ads": { query: metaQ, cols: META_COLS as unknown as TableColumn<Record<string, unknown>>[], rows: (metaQ.data?.rows ?? []) as unknown as Record<string, unknown>[] },
+  type AnyCol = TableColumn<Record<string, unknown>>;
+  type AnyRow = Record<string, unknown>;
+  type SlimQuery = { isLoading: boolean; isError: boolean };
+
+  function adaptCols<T>(cols: TableColumn<T>[]): AnyCol[] {
+    return cols as unknown as AnyCol[];
+  }
+  function adaptRows<T>(rows: T[] | undefined): AnyRow[] {
+    return (rows ?? []) as unknown as AnyRow[];
+  }
+
+  const tabData: Record<Tab, { query: SlimQuery; cols: AnyCol[]; rows: AnyRow[] }> = {
+    "ga4-traffic": { query: ga4TrafficQ, cols: adaptCols(GA4_TRAFFIC_COLS), rows: adaptRows(ga4TrafficQ.data?.rows) },
+    "ga4-events": { query: ga4EventsQ, cols: adaptCols(GA4_EVENTS_COLS), rows: adaptRows(ga4EventsQ.data?.rows) },
+    "google-ads": { query: gadsQ, cols: adaptCols(GADS_COLS), rows: adaptRows(gadsQ.data?.rows) },
+    "meta-ads": { query: metaQ, cols: adaptCols(META_COLS), rows: adaptRows(metaQ.data?.rows) },
   };
 
   const { query, cols, rows } = tabData[tab];

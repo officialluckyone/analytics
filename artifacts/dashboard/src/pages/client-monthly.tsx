@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useParams } from "wouter";
 import { useQueries } from "@tanstack/react-query";
 import {
@@ -16,6 +17,7 @@ import { ClientLayout } from "@/components/layout";
 import { PeriodTable, type PeriodTableRowGroup } from "@/components/period-table";
 import { addMonths, format } from "date-fns";
 import { downloadCsv } from "@/lib/export";
+import { cn } from "@/lib/utils";
 
 function isPlatformError(d: unknown): d is PlatformError {
   return typeof d === "object" && d !== null && "error" in d && (d as PlatformError).error === true;
@@ -101,6 +103,8 @@ export default function ClientMonthly() {
     return d && !isPlatformError(d) ? d as SheetsData : null;
   };
 
+  const [convView, setConvView] = useState<"count" | "rate">("count");
+
   const n = slots.length;
 
   const sessions = slots.map((_, i) => getGA4(i)?.sessions ?? null);
@@ -177,9 +181,16 @@ export default function ClientMonthly() {
       collapsible: true,
       headerValues: conversions.map((v) => v !== null ? fmtNum(v) : null),
       headerTotal: makeTotal(conversions),
-      rows: [
+      headerAction: (
+        <div className="flex items-center rounded border border-border overflow-hidden bg-background ml-2">
+          <button onClick={() => setConvView("count")} className={cn("px-2 py-0.5 text-[10px] font-medium transition-colors", convView === "count" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>Count</button>
+          <button onClick={() => setConvView("rate")} className={cn("px-2 py-0.5 text-[10px] font-medium border-l border-border transition-colors", convView === "rate" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>Rate</button>
+        </div>
+      ),
+      rows: convView === "rate" ? [
+        { key: "conv_rate", label: "Conv. Rate (%)", indent: true, bold: true, values: convRates, total: null },
+      ] : [
         { key: "conversions", label: "Conversions (count)", indent: true, bold: true, values: formatValues(conversions), total: makeTotal(conversions) },
-        { key: "conv_rate", label: "Conv. Rate (%)", indent: true, values: convRates, total: null },
         { key: "phone_calls", label: "Phone Call Clicks", indent: true, values: formatValues(phoneCalls), total: makeTotal(phoneCalls) },
         ...allEventNames.map((eventName) => {
           const vals = slots.map((_, i) =>

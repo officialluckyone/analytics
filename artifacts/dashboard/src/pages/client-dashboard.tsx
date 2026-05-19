@@ -205,8 +205,23 @@ export default function ClientDashboard() {
     return d && !isPlatformError(d) ? d as GA4DataExtended : null;
   });
 
+  const customSpend = parseFloat(((customGadsData?.spendUsd ?? 0) + (customMetaData?.spendUsd ?? 0)).toFixed(2));
+  const customConvs = customGA4Data?.conversions ?? 0;
+  const chartData = isCustom ? [{
+    label: modeLabel,
+    sessions: customGA4Data?.sessions ?? null,
+    conversions: customConvs,
+    googleSpend: customGadsData?.spendUsd ?? 0,
+    metaSpend: customMetaData?.spendUsd ?? 0,
+    totalSpend: customSpend,
+    cpl: customSpend > 0 && customConvs > 0 ? parseFloat((customSpend / customConvs).toFixed(2)) : null,
+    convRate: customGA4Data ? parseFloat(customGA4Data.conversionRate.toFixed(1)) : null,
+  }] : periodData;
+
+  const chartGA4 = isCustom ? [customGA4Data as GA4DataExtended | null] : ga4ForPeriods;
+
   const allDashChannelNames = Array.from(new Set(
-    ga4ForPeriods.flatMap((ga4) => ga4?.dailyByChannel?.map((c) => c.channel) ?? [])
+    chartGA4.flatMap((ga4) => ga4?.dailyByChannel?.map((c) => c.channel) ?? [])
   )).sort();
 
   const CHANNEL_COLORS = [
@@ -214,8 +229,8 @@ export default function ClientDashboard() {
     "hsl(199,89%,48%)", "hsl(286,65%,52%)", "hsl(0,72%,51%)", "hsl(330,81%,60%)",
   ];
 
-  const channelTrafficData = periodData.map(({ label }, i) => {
-    const ga4 = ga4ForPeriods[i];
+  const channelTrafficData = chartData.map(({ label }, i) => {
+    const ga4 = chartGA4[i];
     const entry: Record<string, number | string> = { label };
     for (const ch of allDashChannelNames) {
       entry[ch] = ga4?.dailyByChannel?.find((c) => c.channel === ch)?.sessions ?? 0;
@@ -223,8 +238,8 @@ export default function ClientDashboard() {
     return entry;
   });
 
-  const channelConvData = periodData.map(({ label }, i) => {
-    const ga4 = ga4ForPeriods[i];
+  const channelConvData = chartData.map(({ label }, i) => {
+    const ga4 = chartGA4[i];
     const entry: Record<string, number | string> = { label };
     for (const ch of allDashChannelNames) {
       entry[ch] = ga4?.dailyByChannel?.find((c) => c.channel === ch)?.keyEvents ?? 0;
@@ -232,8 +247,8 @@ export default function ClientDashboard() {
     return entry;
   });
 
-  const webformsCallsData = periodData.map(({ label }, i) => {
-    const ga4 = ga4ForPeriods[i];
+  const webformsCallsData = chartData.map(({ label }, i) => {
+    const ga4 = chartGA4[i];
     return {
       label,
       phoneCalls: ga4?.phoneCalls ?? 0,
@@ -340,191 +355,164 @@ export default function ClientDashboard() {
         </div>
 
         <div className="space-y-4">
-          {isCustom ? (
-            /* Custom range: single-period KPI summary panel (no multi-bar charts) */
+          <>
+            {/* Traffic & Conversions chart */}
             <div className="bg-card border border-border rounded-lg p-5">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                Custom Range Summary — {modeLabel}
+                Traffic &amp; Conversions — {modeLabel}
               </p>
               {allLoading ? (
-                <Skeleton className="h-24 w-full rounded-md" />
+                <Skeleton className="h-52 w-full rounded-md" />
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-                  {[
-                    { label: "Sessions", value: fmtNum(totals.sessions) },
-                    { label: "Conversions", value: fmtNum(totals.conversions) },
-                    { label: "Conv. Rate", value: fmtPct(totConvRate) },
-                    { label: "Google Spend", value: fmt$(customGadsData?.spendUsd ?? 0) },
-                    { label: "Meta Spend", value: fmt$(customMetaData?.spendUsd ?? 0) },
-                  ].map(({ label, value }) => (
-                    <div key={label} className="text-center">
-                      <p className="text-xs text-muted-foreground mb-1">{label}</p>
-                      <p className="text-lg font-bold text-foreground">{value}</p>
-                    </div>
-                  ))}
-                </div>
+                <ResponsiveContainer width="100%" height={220}>
+                  <BarChart data={chartData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                    <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                    <YAxis tick={{ fontSize: 10 }} />
+                    <Tooltip formatter={(v: number) => fmtNum(v)} />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Bar dataKey="sessions" name="Sessions" fill={COLORS.sessions} radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="conversions" name="Conversions" fill={COLORS.conversions} radius={[3, 3, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
               )}
             </div>
-          ) : (
-            <>
-              {/* Traffic & Conversions chart */}
+
+            {/* Ad Spend by platform */}
+            <div className="bg-card border border-border rounded-lg p-5">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
+                Ad Spend by Platform ($) — {modeLabel}
+              </p>
+              {allLoading ? (
+                <Skeleton className="h-52 w-full rounded-md" />
+              ) : (
+                <ResponsiveContainer width="100%" height={220}>
+                  <BarChart data={chartData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                    <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                    <YAxis tick={{ fontSize: 10 }} />
+                    <Tooltip formatter={(v: number) => fmt$(v)} />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Bar dataKey="googleSpend" name="Google Ads" fill={COLORS.googleAds} stackId="spend" />
+                    <Bar dataKey="metaSpend" name="Meta Ads" fill={COLORS.metaAds} stackId="spend" radius={[3, 3, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {/* Conversion Rate chart */}
               <div className="bg-card border border-border rounded-lg p-5">
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                  Traffic &amp; Conversions — {modeLabel}
+                  Conversion Rate (%)
                 </p>
                 {allLoading ? (
-                  <Skeleton className="h-52 w-full rounded-md" />
+                  <Skeleton className="h-40 w-full rounded-md" />
                 ) : (
-                  <ResponsiveContainer width="100%" height={220}>
-                    <BarChart data={periodData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                  <ResponsiveContainer width="100%" height={170}>
+                    <BarChart data={chartData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
                       <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                      <YAxis tick={{ fontSize: 10 }} />
-                      <Tooltip formatter={(v: number) => fmtNum(v)} />
-                      <Legend wrapperStyle={{ fontSize: 11 }} />
-                      <Bar dataKey="sessions" name="Sessions" fill={COLORS.sessions} radius={[3, 3, 0, 0]} />
-                      <Bar dataKey="conversions" name="Conversions" fill={COLORS.conversions} radius={[3, 3, 0, 0]} />
+                      <YAxis tick={{ fontSize: 10 }} unit="%" />
+                      <Tooltip formatter={(v: number) => fmtPct(v)} />
+                      <Bar dataKey="convRate" name="Conv. Rate" fill={COLORS.conversions} radius={[3, 3, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 )}
               </div>
 
-              {/* Ad Spend by platform */}
+              {/* CPL chart */}
               <div className="bg-card border border-border rounded-lg p-5">
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                  Ad Spend by Platform ($) — {modeLabel}
+                  Cost per Lead ($)
                 </p>
                 {allLoading ? (
-                  <Skeleton className="h-52 w-full rounded-md" />
+                  <Skeleton className="h-40 w-full rounded-md" />
                 ) : (
-                  <ResponsiveContainer width="100%" height={220}>
-                    <BarChart data={periodData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
+                  <ResponsiveContainer width="100%" height={170}>
+                    <BarChart data={chartData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
                       <XAxis dataKey="label" tick={{ fontSize: 10 }} />
                       <YAxis tick={{ fontSize: 10 }} />
                       <Tooltip formatter={(v: number) => fmt$(v)} />
-                      <Legend wrapperStyle={{ fontSize: 11 }} />
-                      <Bar dataKey="googleSpend" name="Google Ads" fill={COLORS.googleAds} stackId="spend" />
-                      <Bar dataKey="metaSpend" name="Meta Ads" fill={COLORS.metaAds} stackId="spend" radius={[3, 3, 0, 0]} />
+                      <Bar dataKey="cpl" name="CPL" fill={COLORS.cpl} radius={[3, 3, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 )}
               </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {/* Conversion Rate chart */}
-                <div className="bg-card border border-border rounded-lg p-5">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                    Conversion Rate (%)
-                  </p>
-                  {allLoading ? (
-                    <Skeleton className="h-40 w-full rounded-md" />
-                  ) : (
-                    <ResponsiveContainer width="100%" height={170}>
-                      <BarChart data={periodData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                        <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                        <YAxis tick={{ fontSize: 10 }} unit="%" />
-                        <Tooltip formatter={(v: number) => fmtPct(v)} />
-                        <Bar dataKey="convRate" name="Conv. Rate" fill={COLORS.conversions} radius={[3, 3, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  )}
-                </div>
-
-                {/* CPL chart */}
-                <div className="bg-card border border-border rounded-lg p-5">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                    Cost per Lead ($)
-                  </p>
-                  {allLoading ? (
-                    <Skeleton className="h-40 w-full rounded-md" />
-                  ) : (
-                    <ResponsiveContainer width="100%" height={170}>
-                      <BarChart data={periodData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                        <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                        <YAxis tick={{ fontSize: 10 }} />
-                        <Tooltip formatter={(v: number) => fmt$(v)} />
-                        <Bar dataKey="cpl" name="CPL" fill={COLORS.cpl} radius={[3, 3, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  )}
-                </div>
-              </div>
-              {/* Traffic by lead source (channel) */}
-              {allDashChannelNames.length > 0 && (
-                <div className="bg-card border border-border rounded-lg p-5">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                    Traffic by Lead Source (Sessions)
-                  </p>
-                  {allLoading ? (
-                    <Skeleton className="h-52 w-full rounded-md" />
-                  ) : (
-                    <ResponsiveContainer width="100%" height={220}>
-                      <BarChart data={channelTrafficData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                        <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                        <YAxis tick={{ fontSize: 10 }} />
-                        <Tooltip formatter={(v: number) => fmtNum(v)} />
-                        <Legend wrapperStyle={{ fontSize: 11 }} />
-                        {allDashChannelNames.map((ch, idx) => (
-                          <Bar key={ch} dataKey={ch} name={ch} fill={CHANNEL_COLORS[idx % CHANNEL_COLORS.length]} stackId="ch" />
-                        ))}
-                      </BarChart>
-                    </ResponsiveContainer>
-                  )}
-                </div>
-              )}
-
-              {/* Conversions by lead source (channel) */}
-              {allDashChannelNames.length > 0 && (
-                <div className="bg-card border border-border rounded-lg p-5">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                    Conversions by Lead Source
-                  </p>
-                  {allLoading ? (
-                    <Skeleton className="h-52 w-full rounded-md" />
-                  ) : (
-                    <ResponsiveContainer width="100%" height={220}>
-                      <BarChart data={channelConvData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                        <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                        <YAxis tick={{ fontSize: 10 }} />
-                        <Tooltip formatter={(v: number) => fmtNum(v)} />
-                        <Legend wrapperStyle={{ fontSize: 11 }} />
-                        {allDashChannelNames.map((ch, idx) => (
-                          <Bar key={ch} dataKey={ch} name={ch} fill={CHANNEL_COLORS[idx % CHANNEL_COLORS.length]} stackId="ch" />
-                        ))}
-                      </BarChart>
-                    </ResponsiveContainer>
-                  )}
-                </div>
-              )}
-
-              {/* Webforms & Calls */}
+            </div>
+            {/* Traffic by lead source (channel) */}
+            {allDashChannelNames.length > 0 && (
               <div className="bg-card border border-border rounded-lg p-5">
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                  Webform Submissions vs Phone Calls
+                  Traffic by Lead Source (Sessions)
                 </p>
                 {allLoading ? (
                   <Skeleton className="h-52 w-full rounded-md" />
                 ) : (
                   <ResponsiveContainer width="100%" height={220}>
-                    <BarChart data={webformsCallsData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                    <BarChart data={channelTrafficData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
                       <XAxis dataKey="label" tick={{ fontSize: 10 }} />
                       <YAxis tick={{ fontSize: 10 }} />
                       <Tooltip formatter={(v: number) => fmtNum(v)} />
                       <Legend wrapperStyle={{ fontSize: 11 }} />
-                      <Bar dataKey="webformConversions" name="Webform Submissions" fill={COLORS.sessions} radius={[3, 3, 0, 0]} />
-                      <Bar dataKey="phoneCalls" name="Phone Calls" fill={COLORS.conversions} radius={[3, 3, 0, 0]} />
+                      {allDashChannelNames.map((ch, idx) => (
+                        <Bar key={ch} dataKey={ch} name={ch} fill={CHANNEL_COLORS[idx % CHANNEL_COLORS.length]} stackId="ch" />
+                      ))}
                     </BarChart>
                   </ResponsiveContainer>
                 )}
               </div>
-            </>
-          )}
+            )}
+
+            {/* Conversions by lead source (channel) */}
+            {allDashChannelNames.length > 0 && (
+              <div className="bg-card border border-border rounded-lg p-5">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
+                  Conversions by Lead Source
+                </p>
+                {allLoading ? (
+                  <Skeleton className="h-52 w-full rounded-md" />
+                ) : (
+                  <ResponsiveContainer width="100%" height={220}>
+                    <BarChart data={channelConvData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                      <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                      <YAxis tick={{ fontSize: 10 }} />
+                      <Tooltip formatter={(v: number) => fmtNum(v)} />
+                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                      {allDashChannelNames.map((ch, idx) => (
+                        <Bar key={ch} dataKey={ch} name={ch} fill={CHANNEL_COLORS[idx % CHANNEL_COLORS.length]} stackId="ch" />
+                      ))}
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
+              </div>
+            )}
+
+            {/* Webforms & Calls */}
+            <div className="bg-card border border-border rounded-lg p-5">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
+                Webform Submissions vs Phone Calls
+              </p>
+              {allLoading ? (
+                <Skeleton className="h-52 w-full rounded-md" />
+              ) : (
+                <ResponsiveContainer width="100%" height={220}>
+                  <BarChart data={webformsCallsData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                    <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                    <YAxis tick={{ fontSize: 10 }} />
+                    <Tooltip formatter={(v: number) => fmtNum(v)} />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Bar dataKey="webformConversions" name="Webform Submissions" fill={COLORS.sessions} radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="phoneCalls" name="Phone Calls" fill={COLORS.conversions} radius={[3, 3, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
+            </div>
+          </>
 
           {/* Period summary table */}
           <div className="bg-card border border-border rounded-lg overflow-hidden">
@@ -549,7 +537,7 @@ export default function ClientDashboard() {
                           ))}
                         </tr>
                       ))
-                    : periodData.map((d) => (
+                    : chartData.map((d) => (
                         <tr key={d.label} className="border-b border-border last:border-0 hover:bg-muted/20">
                           <td className="px-4 py-2 font-medium text-foreground whitespace-nowrap">{d.label}</td>
                           <td className="px-4 py-2 text-foreground">{d.sessions !== null ? fmtNum(d.sessions) : "—"}</td>
