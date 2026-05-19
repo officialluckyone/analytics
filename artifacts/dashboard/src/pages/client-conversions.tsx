@@ -1,46 +1,39 @@
 import { useState } from "react";
 import { useParams, Link } from "wouter";
-import { useQueries } from "@tanstack/react-query";
+import { useAuth } from "@clerk/react";
+import { useQuery, useQueries } from "@tanstack/react-query";
 import {
   getClientAnalytics,
   getClientWebforms,
   getGetClientAnalyticsQueryKey,
   getGetClientWebformsQueryKey,
 } from "@workspace/api-client-react";
-import type { GA4Data, PlatformError, SheetsData, ConversionByEvent } from "@workspace/api-client-react";
+import type { PlatformError, SheetsData, ConversionByEvent } from "@workspace/api-client-react";
 import { ApiError } from "@workspace/api-client-react";
 import { ClientLayout } from "@/components/layout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, RefreshCw, WifiOff } from "lucide-react";
+import { RefreshCw, WifiOff } from "lucide-react";
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell,
+  BarChart, Bar, LabelList, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell,
 } from "recharts";
-import { addWeeks, addMonths, startOfWeek, format } from "date-fns";
+import { format, subDays } from "date-fns";
 import { cn } from "@/lib/utils";
 import type { GA4DataExtended } from "@/lib/extended-types";
-
-type PeriodMode = "weekly" | "monthly";
-
-const CHART_COUNT = 8;
+import {
+  type OverviewMode,
+  MODE_CONFIG,
+  buildSlots,
+  niceMax,
+  RotatedTick,
+  PeriodSelector,
+} from "@/lib/chart-utils";
 
 function isPlatformError(d: unknown): d is PlatformError {
   return typeof d === "object" && d !== null && "error" in d && (d as PlatformError).error === true;
 }
 
 function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
-
-function buildSlots(mode: PeriodMode, count: number) {
-  const now = new Date();
-  return Array.from({ length: count }, (_, i) => {
-    if (mode === "weekly") {
-      const ws = startOfWeek(addWeeks(now, -(count - 1 - i)), { weekStartsOn: 1 });
-      return { params: { period: "weekly" as const, date: format(ws, "yyyy-MM-dd") }, label: format(ws, "d MMM") };
-    }
-    const m = addMonths(now, -(count - 1 - i));
-    return { params: { period: "monthly" as const, month: format(m, "yyyy-MM") }, label: format(m, "MMM yy") };
-  });
-}
 
 function KpiCard({ label, value, sub, loading }: { label: string; value: string; sub?: string; loading?: boolean }) {
   return (
@@ -57,9 +50,38 @@ const COLORS = ["hsl(217,91%,60%)", "hsl(142,71%,45%)", "hsl(38,92%,50%)", "hsl(
 export default function ClientConversions() {
   const { id } = useParams<{ id: string }>();
   const clientId = parseInt(id);
-  const [mode, setMode] = useState<PeriodMode>("weekly");
+  const { getToken } = useAuth();
+  const [mode, setMode] = useState<OverviewMode>("12w");
+  const [customStart, setCustomStart] = useState(() => format(subDays(new Date(), 29), "yyyy-MM-dd"));
+  const [customEnd, setCustomEnd] = useState(() => format(new Date(), "yyyy-MM-dd"));
 
-  const slots = buildSlots(mode, CHART_COUNT);
+  const isCustom = mode === "custom";
+  const slots = isCustom ? [] : buildSlots(mode as Exclude<OverviewMode, "custom">);
+  const modeLabel = isCustom
+    ? `${customStart} – ${customEnd}`
+    : MODE_CONFIG[mode as Exclude<OverviewMode, "custom">].label;
+
+  async function fetchCustom(endpoint: string) {
+    const token = await getToken();
+    const url = `/api/clients/${clientId}/${endpoint}?period=custom&startDate=${customStart}&endDate=${customEnd}`;
+    const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
+    return res.json();
+  }
+
+  const customGA4 = useQuery({
+    queryKey: ["custom-conv-ga4", clientId, customStart, customEnd],
+    queryFn: () => fetchCustom("analytics"),
+    enabled: isCustom && !!clientId,
+    retry: 0,
+  });
+
+  const customWebforms = useQuery({
+    queryKey: ["custom-conv-wf", clientId, customStart, customEnd],
+    queryFn: () => fetchCustom("webforms"),
+    enabled: isCustom && !!clientId,
+    retry: 0,
+  });
 
   const ga4Results = useQueries({
     queries: slots.map(({ params }) => ({
@@ -77,24 +99,31 @@ export default function ClientConversions() {
     })),
   });
 
-  const isLoading = ga4Results.some((r) => r.isLoading);
+  const isLoading = isCustom
+    ? (customGA4.isLoading || customWebforms.isLoading)
+    : ga4Results.some((r) => r.isLoading);
 
   const getGA4 = (i: number): GA4DataExtended | null => {
-    const d = ga4Results[i].data;
+    const d = ga4Results[i]?.data;
     return d && !isPlatformError(d) ? d as GA4DataExtended : null;
   };
   const getWebforms = (i: number): SheetsData | null => {
-    const d = webformsResults[i].data;
+    const d = webformsResults[i]?.data;
     return d && !isPlatformError(d) ? d as SheetsData : null;
   };
 
-  const latestGA4 = getGA4(slots.length - 1) as GA4DataExtended | null;
-  const latestWebforms = getWebforms(slots.length - 1);
+  const latestGA4: GA4DataExtended | null = isCustom
+    ? (customGA4.data && !isPlatformError(customGA4.data) ? customGA4.data as GA4DataExtended : null)
+    : getGA4(slots.length - 1);
 
-  const latestGA4Result = ga4Results[slots.length - 1];
-  const isGA4NotConfigured = !isLoading && latestGA4Result?.isError && (latestGA4Result.error as ApiError)?.status === 422;
-  const latestWebformsResult = webformsResults[slots.length - 1];
-  const isWebformsNotConfigured = !isLoading && latestWebformsResult?.isError && (latestWebformsResult.error as ApiError)?.status === 422;
+  const latestWebforms: SheetsData | null = isCustom
+    ? (customWebforms.data && !isPlatformError(customWebforms.data) ? customWebforms.data as SheetsData : null)
+    : getWebforms(slots.length - 1);
+
+  const latestGA4Result = isCustom ? customGA4 : ga4Results[slots.length - 1];
+  const latestWebformsResult = isCustom ? customWebforms : webformsResults[slots.length - 1];
+  const isGA4NotConfigured = !isLoading && !!latestGA4Result?.isError && (latestGA4Result.error as ApiError)?.status === 422;
+  const isWebformsNotConfigured = !isLoading && !!latestWebformsResult?.isError && (latestWebformsResult.error as ApiError)?.status === 422;
 
   const totalConversions = latestGA4?.conversions ?? 0;
   const phoneCallCount = latestGA4?.phoneCalls ??
@@ -125,36 +154,49 @@ export default function ClientConversions() {
       .map(([name, value], i) => ({ name, value, fill: COLORS[i % COLORS.length] }));
   })();
 
-  const trendData = slots.map(({ label }, i) => {
-    const ga4 = getGA4(i);
-    const wf = getWebforms(i);
-    return {
-      label,
-      conversions: ga4?.conversions ?? null,
-      webforms: wf?.total ?? null,
-      phoneCalls: ga4?.phoneCalls ?? null,
-    };
-  });
+  const trendData = isCustom
+    ? [{
+        label: modeLabel,
+        conversions: latestGA4?.conversions ?? null,
+        webforms: latestWebforms?.total ?? null,
+        phoneCalls: latestGA4?.phoneCalls ?? null,
+      }]
+    : slots.map(({ label }, i) => {
+        const ga4 = getGA4(i);
+        const wf = getWebforms(i);
+        return {
+          label,
+          conversions: ga4?.conversions ?? null,
+          webforms: wf?.total ?? null,
+          phoneCalls: ga4?.phoneCalls ?? null,
+        };
+      });
 
   const eventBreakdown: ConversionByEvent[] = latestGA4?.conversionsByEvent ?? [];
   const eventBarData = eventBreakdown.map((e, i) => ({ name: e.label || e.eventName, value: e.count, fill: COLORS[i % COLORS.length] }));
 
+  function handleRefresh() {
+    if (isCustom) { customGA4.refetch(); customWebforms.refetch(); }
+    else { ga4Results.forEach((r) => r.refetch()); webformsResults.forEach((r) => r.refetch()); }
+  }
+
   return (
     <ClientLayout>
-      <div className="p-6 max-w-5xl mx-auto">
+      <div className="p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div>
             <h1 className="text-xl font-semibold text-foreground">Conversions</h1>
             <p className="text-xs text-muted-foreground mt-0.5">Lead sources and conversion tracking</p>
           </div>
-          <div className="flex items-center rounded-md border border-border overflow-hidden bg-background">
-            {(["weekly", "monthly"] as PeriodMode[]).map((m) => (
-              <button key={m} onClick={() => setMode(m)}
-                className={cn("px-3 py-1.5 text-xs font-medium transition-colors border-r border-border last:border-0 capitalize",
-                  mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>
-                {m === "weekly" ? "Weekly" : "Monthly"}
-              </button>
-            ))}
+          <div className="flex items-center gap-2 flex-wrap">
+            <PeriodSelector
+              mode={mode} setMode={setMode}
+              customStart={customStart} setCustomStart={setCustomStart}
+              customEnd={customEnd} setCustomEnd={setCustomEnd}
+            />
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleRefresh} disabled={isLoading}>
+              <RefreshCw className={cn("w-3.5 h-3.5", isLoading && "animate-spin")} />
+            </Button>
           </div>
         </div>
 
@@ -202,19 +244,23 @@ export default function ClientConversions() {
           {/* Conversion volume over time */}
           <div className="bg-card border border-border rounded-lg p-5">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-              Conversion Volume Over Time
+              Conversion Volume Over Time — {modeLabel}
             </p>
             {isLoading ? (
-              <Skeleton className="h-52 w-full rounded-md" />
+              <Skeleton className="h-80 w-full rounded-md" />
             ) : (
-              <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={trendData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+              <ResponsiveContainer width="100%" height={320}>
+                <BarChart data={trendData} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                  <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                  <YAxis tick={{ fontSize: 10 }} />
+                  <XAxis dataKey="label" tick={RotatedTick as never} interval={0} />
+                  <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(trendData.flatMap((d) => [d.conversions, d.webforms, d.phoneCalls]))]} />
                   <Tooltip />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar dataKey="conversions" name="GA4 Conversions" fill={COLORS[0]} radius={[3, 3, 0, 0]} />
+                  <Bar dataKey="conversions" name="GA4 Conversions" fill={COLORS[0]} radius={[3, 3, 0, 0]}>
+                    <LabelList dataKey="conversions" position="top"
+                      style={{ fontSize: 9, fill: "hsl(215,16%,47%)" }}
+                      formatter={(v: unknown) => (typeof v === "number" && v > 0) ? fmtNum(v) : ""} />
+                  </Bar>
                   <Bar dataKey="webforms" name="Webforms" fill={COLORS[1]} radius={[3, 3, 0, 0]} />
                   <Bar dataKey="phoneCalls" name="Phone Calls" fill={COLORS[2]} radius={[3, 3, 0, 0]} />
                 </BarChart>
@@ -269,18 +315,22 @@ export default function ClientConversions() {
           {/* Phone calls trend chart */}
           <div className="bg-card border border-border rounded-lg p-5">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-              Phone Calls Over Time
+              Phone Calls Over Time — {modeLabel}
             </p>
             {isLoading ? (
-              <Skeleton className="h-52 w-full rounded-md" />
+              <Skeleton className="h-80 w-full rounded-md" />
             ) : (
-              <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={trendData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+              <ResponsiveContainer width="100%" height={320}>
+                <BarChart data={trendData} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
-                  <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                  <YAxis tick={{ fontSize: 10 }} allowDecimals={false} />
+                  <XAxis dataKey="label" tick={RotatedTick as never} interval={0} />
+                  <YAxis tick={{ fontSize: 10 }} allowDecimals={false} domain={[0, niceMax(trendData.map((d) => d.phoneCalls))]} />
                   <Tooltip />
-                  <Bar dataKey="phoneCalls" name="Phone Calls" fill={COLORS[2]} radius={[3, 3, 0, 0]} />
+                  <Bar dataKey="phoneCalls" name="Phone Calls" fill={COLORS[2]} radius={[3, 3, 0, 0]}>
+                    <LabelList dataKey="phoneCalls" position="top"
+                      style={{ fontSize: 9, fill: "hsl(215,16%,47%)" }}
+                      formatter={(v: unknown) => (typeof v === "number" && v > 0) ? fmtNum(v) : ""} />
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -301,7 +351,7 @@ export default function ClientConversions() {
                   <thead>
                     <tr className="bg-muted/50 border-b border-border">
                       <th className="text-left px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap">Source</th>
-                      {slots.map(({ label }, i) => (
+                      {trendData.map(({ label }, i) => (
                         <th key={i} className="text-right px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap">{label}</th>
                       ))}
                     </tr>

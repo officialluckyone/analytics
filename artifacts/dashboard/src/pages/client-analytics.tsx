@@ -1,32 +1,37 @@
 import { useState } from "react";
 import { useParams, Link } from "wouter";
+import { useAuth } from "@clerk/react";
+import { useQuery, useQueries } from "@tanstack/react-query";
 import {
-  useGetClientAnalytics,
+  getClientAnalytics,
   getGetClientAnalyticsQueryKey,
 } from "@workspace/api-client-react";
 import { ApiError } from "@workspace/api-client-react";
+import type { PlatformError } from "@workspace/api-client-react";
 import { ClientLayout } from "@/components/layout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, RefreshCw, WifiOff } from "lucide-react";
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
+  BarChart, Bar, LabelList, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
-import { startOfWeek, format } from "date-fns";
+import { format, subDays } from "date-fns";
 import { cn } from "@/lib/utils";
-import type { GA4DataExtended, DailySeriesPoint, ChannelData } from "@/lib/extended-types";
-
-type PeriodMode = "weekly" | "monthly";
+import type { GA4DataExtended, ChannelData } from "@/lib/extended-types";
+import {
+  type OverviewMode,
+  MODE_CONFIG,
+  buildSlots,
+  niceMax,
+  RotatedTick,
+  PeriodSelector,
+} from "@/lib/chart-utils";
 
 function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
 function fmtPct(n: number) { return n.toFixed(2) + "%"; }
 
-function getParams(mode: PeriodMode) {
-  const now = new Date();
-  if (mode === "weekly") {
-    return { period: "weekly" as const, date: format(startOfWeek(now, { weekStartsOn: 1 }), "yyyy-MM-dd") };
-  }
-  return { period: "monthly" as const, month: format(now, "yyyy-MM") };
+function isPlatformError(d: unknown): d is PlatformError {
+  return typeof d === "object" && d !== null && "error" in d && (d as PlatformError).error === true;
 }
 
 function KpiCard({ label, value, loading }: { label: string; value: string; loading?: boolean }) {
@@ -46,20 +51,65 @@ const CHANNEL_COLORS = [
 export default function ClientAnalyticsPage() {
   const { id } = useParams<{ id: string }>();
   const clientId = parseInt(id);
-  const [mode, setMode] = useState<PeriodMode>("weekly");
+  const { getToken } = useAuth();
+  const [mode, setMode] = useState<OverviewMode>("12w");
+  const [customStart, setCustomStart] = useState(() => format(subDays(new Date(), 29), "yyyy-MM-dd"));
+  const [customEnd, setCustomEnd] = useState(() => format(new Date(), "yyyy-MM-dd"));
 
-  const params = getParams(mode);
-  const { data, isLoading, isError, error, refetch } = useGetClientAnalytics(clientId, params, {
-    query: { enabled: !!clientId, queryKey: getGetClientAnalyticsQueryKey(clientId, params) },
+  const isCustom = mode === "custom";
+  const slots = isCustom ? [] : buildSlots(mode as Exclude<OverviewMode, "custom">);
+  const modeLabel = isCustom
+    ? `${customStart} – ${customEnd}`
+    : MODE_CONFIG[mode as Exclude<OverviewMode, "custom">].label;
+
+  async function fetchCustom() {
+    const token = await getToken();
+    const url = `/api/clients/${clientId}/analytics?period=custom&startDate=${customStart}&endDate=${customEnd}`;
+    const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
+    return res.json() as Promise<GA4DataExtended>;
+  }
+
+  const customQ = useQuery({
+    queryKey: ["custom-ga4", clientId, customStart, customEnd],
+    queryFn: fetchCustom,
+    enabled: isCustom && !!clientId,
+    retry: 0,
   });
 
-  const ga4 = !isError ? data as GA4DataExtended | undefined : undefined;
-  const isUnconfigured = isError && (error as ApiError)?.status === 422;
-  const isGenericError = isError && !isUnconfigured;
+  const slotResults = useQueries({
+    queries: slots.map(({ params }) => ({
+      queryKey: getGetClientAnalyticsQueryKey(clientId, params),
+      queryFn: () => getClientAnalytics(clientId, params),
+      enabled: !!clientId,
+      retry: 0,
+    })),
+  });
 
-  const dailySeries: DailySeriesPoint[] = ga4?.dailySeries ?? [];
+  const isLoading = isCustom ? customQ.isLoading : slotResults.some((r) => r.isLoading);
+
+  const latestResult = isCustom ? customQ : slotResults[slotResults.length - 1];
+  const isUnconfigured = !isLoading && !!latestResult?.isError && (latestResult.error as ApiError)?.status === 422;
+  const isGenericError = !isLoading && !!latestResult?.isError && !isUnconfigured;
+
+  function getSlotGA4(i: number): GA4DataExtended | null {
+    const d = slotResults[i]?.data;
+    return d && !isPlatformError(d) ? d as GA4DataExtended : null;
+  }
+
+  const latestGA4: GA4DataExtended | null = isCustom
+    ? (customQ.data && !isPlatformError(customQ.data) ? customQ.data as GA4DataExtended : null)
+    : getSlotGA4(slots.length - 1);
+
+  const trendData = isCustom
+    ? (latestGA4 ? [{ label: modeLabel, sessions: latestGA4.sessions, conversions: latestGA4.conversions }] : [])
+    : slots.map(({ label }, i) => {
+        const ga4 = getSlotGA4(i);
+        return { label, sessions: ga4?.sessions ?? null, conversions: ga4?.conversions ?? null };
+      });
+
   const channelData = (() => {
-    const rawRows: ChannelData[] = ga4?.dailyByChannel ?? [];
+    const rawRows: ChannelData[] = latestGA4?.dailyByChannel ?? [];
     const agg = new Map<string, { sessions: number; conversions: number }>();
     for (const r of rawRows) {
       const e = agg.get(r.channel);
@@ -71,30 +121,28 @@ export default function ClientAnalyticsPage() {
       .sort((a, b) => b.sessions - a.sessions);
   })();
 
+  const dailySeries = latestGA4?.dailySeries ?? [];
+
+  function handleRefresh() {
+    if (isCustom) { customQ.refetch(); }
+    else { slotResults.forEach((r) => r.refetch()); }
+  }
+
   return (
     <ClientLayout>
-      <div className="p-6 max-w-5xl mx-auto">
+      <div className="p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div>
             <h1 className="text-xl font-semibold text-foreground">Google Analytics</h1>
             <p className="text-xs text-muted-foreground mt-0.5">GA4 sessions, users &amp; conversions</p>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="flex items-center rounded-md border border-border overflow-hidden bg-background">
-              {(["weekly", "monthly"] as PeriodMode[]).map((m) => (
-                <button
-                  key={m}
-                  onClick={() => setMode(m)}
-                  className={cn(
-                    "px-3 py-1.5 text-xs font-medium transition-colors border-r border-border last:border-0 capitalize",
-                    mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
-                  )}
-                >
-                  {m === "weekly" ? "This Week" : "This Month"}
-                </button>
-              ))}
-            </div>
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => refetch()} disabled={isLoading}>
+          <div className="flex items-center gap-2 flex-wrap">
+            <PeriodSelector
+              mode={mode} setMode={setMode}
+              customStart={customStart} setCustomStart={setCustomStart}
+              customEnd={customEnd} setCustomEnd={setCustomEnd}
+            />
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleRefresh} disabled={isLoading}>
               <RefreshCw className={cn("w-3.5 h-3.5", isLoading && "animate-spin")} />
             </Button>
           </div>
@@ -102,10 +150,13 @@ export default function ClientAnalyticsPage() {
 
         {isLoading && (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {[1, 2, 3, 4, 5, 6].map((i) => <Skeleton key={i} className="h-20 rounded-lg" />)}
             </div>
-            <Skeleton className="h-52 rounded-lg" />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <Skeleton className="h-80 w-full rounded-lg" />
+              <Skeleton className="h-80 w-full rounded-lg" />
+            </div>
           </div>
         )}
 
@@ -131,28 +182,70 @@ export default function ClientAnalyticsPage() {
             <AlertTriangle className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
             <div>
               <p className="text-sm font-medium">Google Analytics unavailable</p>
-              <p className="text-xs text-muted-foreground mt-0.5">{(error as ApiError)?.message}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{(latestResult?.error as ApiError)?.message}</p>
             </div>
           </div>
         )}
 
-        {ga4 && (
+        {!isLoading && !isUnconfigured && !isGenericError && !!latestGA4 && (
           <div className="space-y-5">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              <KpiCard label="Sessions" value={fmtNum(ga4.sessions)} loading={isLoading} />
-              <KpiCard label="Users" value={fmtNum(ga4.activeUsers)} loading={isLoading} />
-              <KpiCard label="New Users" value={ga4.newUsers != null ? fmtNum(ga4.newUsers) : "—"} loading={isLoading} />
-              <KpiCard label="Conversions" value={fmtNum(ga4.conversions)} loading={isLoading} />
-              <KpiCard label="Conv. Rate" value={fmtPct(ga4.conversionRate)} loading={isLoading} />
-              <KpiCard label="Bounce Rate" value={ga4.bounceRate != null ? fmtPct(ga4.bounceRate) : "—"} loading={isLoading} />
+              <KpiCard label="Sessions" value={fmtNum(latestGA4.sessions)} />
+              <KpiCard label="Users" value={fmtNum(latestGA4.activeUsers)} />
+              <KpiCard label="New Users" value={latestGA4.newUsers != null ? fmtNum(latestGA4.newUsers) : "—"} />
+              <KpiCard label="Conversions" value={fmtNum(latestGA4.conversions)} />
+              <KpiCard label="Conv. Rate" value={fmtPct(latestGA4.conversionRate)} />
+              <KpiCard label="Bounce Rate" value={latestGA4.bounceRate != null ? fmtPct(latestGA4.bounceRate) : "—"} />
             </div>
+
+            {trendData.length > 0 && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="bg-card border border-border rounded-lg p-5">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
+                    Sessions — {modeLabel}
+                  </p>
+                  <ResponsiveContainer width="100%" height={320}>
+                    <BarChart data={trendData} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                      <XAxis dataKey="label" tick={RotatedTick as never} interval={0} />
+                      <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(trendData.map((d) => d.sessions))]} />
+                      <Tooltip formatter={(v: number) => fmtNum(v)} />
+                      <Bar dataKey="sessions" name="Sessions" fill="hsl(217,91%,60%)" radius={[3, 3, 0, 0]}>
+                        <LabelList dataKey="sessions" position="top"
+                          style={{ fontSize: 9, fill: "hsl(215,16%,47%)" }}
+                          formatter={(v: unknown) => (typeof v === "number" && v > 0) ? fmtNum(v) : ""} />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+
+                <div className="bg-card border border-border rounded-lg p-5">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
+                    Conversions — {modeLabel}
+                  </p>
+                  <ResponsiveContainer width="100%" height={320}>
+                    <BarChart data={trendData} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                      <XAxis dataKey="label" tick={RotatedTick as never} interval={0} />
+                      <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(trendData.map((d) => d.conversions))]} />
+                      <Tooltip formatter={(v: number) => fmtNum(v)} />
+                      <Bar dataKey="conversions" name="Conversions" fill="hsl(142,71%,45%)" radius={[3, 3, 0, 0]}>
+                        <LabelList dataKey="conversions" position="top"
+                          style={{ fontSize: 9, fill: "hsl(215,16%,47%)" }}
+                          formatter={(v: unknown) => (typeof v === "number" && v > 0) ? fmtNum(v) : ""} />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
 
             {dailySeries.length > 0 && (
               <div className="bg-card border border-border rounded-lg p-5">
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                  Daily Sessions &amp; Conversions
+                  Daily Sessions &amp; Conversions (latest period)
                 </p>
-                <ResponsiveContainer width="100%" height={220}>
+                <ResponsiveContainer width="100%" height={260}>
                   <BarChart data={dailySeries} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
                     <XAxis dataKey="date" tick={{ fontSize: 9 }} tickFormatter={(v: string) => v.slice(5)} />
@@ -170,7 +263,7 @@ export default function ClientAnalyticsPage() {
             {channelData.length > 0 && (
               <div className="bg-card border border-border rounded-lg overflow-hidden">
                 <div className="px-4 py-3 border-b border-border">
-                  <p className="text-sm font-semibold text-foreground">Traffic by Channel</p>
+                  <p className="text-sm font-semibold text-foreground">Traffic by Channel (latest period)</p>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
@@ -203,10 +296,10 @@ export default function ClientAnalyticsPage() {
               </div>
             )}
 
-            {ga4.period && (
+            {latestGA4.period && (
               <p className="text-xs text-muted-foreground text-right">
-                Period: {ga4.period.label}
-                {ga4.cached && " · Cached"}
+                Period: {latestGA4.period.label}
+                {latestGA4.cached && " · Cached"}
               </p>
             )}
           </div>

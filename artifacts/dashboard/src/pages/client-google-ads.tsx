@@ -1,35 +1,38 @@
 import { useState } from "react";
 import { useParams, Link } from "wouter";
+import { useAuth } from "@clerk/react";
+import { useQuery, useQueries } from "@tanstack/react-query";
 import {
-  useGetClientGoogleAds,
+  getClientGoogleAds,
   getGetClientGoogleAdsQueryKey,
 } from "@workspace/api-client-react";
-import type { GoogleAdsData } from "@workspace/api-client-react";
+import type { PlatformError } from "@workspace/api-client-react";
 import { ApiError } from "@workspace/api-client-react";
 import { ClientLayout } from "@/components/layout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, RefreshCw, WifiOff } from "lucide-react";
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
+  BarChart, Bar, LabelList, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
-import { addWeeks, addMonths, startOfWeek, format } from "date-fns";
+import { format, subDays } from "date-fns";
 import { cn } from "@/lib/utils";
 import type { GoogleAdsDataExtended, CampaignRow, GoogleAdsDailyPoint } from "@/lib/extended-types";
-
-type PeriodMode = "weekly" | "monthly";
+import {
+  type OverviewMode,
+  MODE_CONFIG,
+  buildSlots,
+  niceMax,
+  RotatedTick,
+  PeriodSelector,
+} from "@/lib/chart-utils";
 
 function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
 function fmt$(n: number) { return "$" + n.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 function fmtPct(n: number) { return n.toFixed(2) + "%"; }
 
-function getDefaultPeriodParams(mode: PeriodMode) {
-  const now = new Date();
-  if (mode === "weekly") {
-    const ws = startOfWeek(now, { weekStartsOn: 1 });
-    return { period: "weekly" as const, date: format(ws, "yyyy-MM-dd") };
-  }
-  return { period: "monthly" as const, month: format(now, "yyyy-MM") };
+function isPlatformError(d: unknown): d is PlatformError {
+  return typeof d === "object" && d !== null && "error" in d && (d as PlatformError).error === true;
 }
 
 function KpiCard({ label, value, loading }: { label: string; value: string; loading?: boolean }) {
@@ -44,45 +47,96 @@ function KpiCard({ label, value, loading }: { label: string; value: string; load
 export default function ClientGoogleAdsPage() {
   const { id } = useParams<{ id: string }>();
   const clientId = parseInt(id);
-  const [mode, setMode] = useState<PeriodMode>("weekly");
+  const { getToken } = useAuth();
+  const [mode, setMode] = useState<OverviewMode>("12w");
+  const [customStart, setCustomStart] = useState(() => format(subDays(new Date(), 29), "yyyy-MM-dd"));
+  const [customEnd, setCustomEnd] = useState(() => format(new Date(), "yyyy-MM-dd"));
 
-  const params = getDefaultPeriodParams(mode);
+  const isCustom = mode === "custom";
+  const slots = isCustom ? [] : buildSlots(mode as Exclude<OverviewMode, "custom">);
+  const modeLabel = isCustom
+    ? `${customStart} – ${customEnd}`
+    : MODE_CONFIG[mode as Exclude<OverviewMode, "custom">].label;
 
-  const { data, isLoading, isError, error, refetch } = useGetClientGoogleAds(clientId, params, {
-    query: { enabled: !!clientId, queryKey: getGetClientGoogleAdsQueryKey(clientId, params) },
+  async function fetchCustom() {
+    const token = await getToken();
+    const url = `/api/clients/${clientId}/google-ads?period=custom&startDate=${customStart}&endDate=${customEnd}`;
+    const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
+    return res.json() as Promise<GoogleAdsDataExtended>;
+  }
+
+  const customQ = useQuery({
+    queryKey: ["custom-gads", clientId, customStart, customEnd],
+    queryFn: fetchCustom,
+    enabled: isCustom && !!clientId,
+    retry: 0,
   });
 
-  const ads = !isError ? data as GoogleAdsDataExtended | undefined : undefined;
-  const isUnconfigured = isError && (error as ApiError)?.status === 422;
-  const isGenericError = isError && !isUnconfigured;
+  const slotResults = useQueries({
+    queries: slots.map(({ params }) => ({
+      queryKey: getGetClientGoogleAdsQueryKey(clientId, params),
+      queryFn: () => getClientGoogleAds(clientId, params),
+      enabled: !!clientId,
+      retry: 0,
+    })),
+  });
 
-  const dailySeries: GoogleAdsDailyPoint[] = ads?.dailySeries ?? [];
-  const campaignList: CampaignRow[] = ads?.campaignList ?? [];
+  const isLoading = isCustom ? customQ.isLoading : slotResults.some((r) => r.isLoading);
+
+  const latestResult = isCustom ? customQ : slotResults[slotResults.length - 1];
+  const isUnconfigured = !isLoading && !!latestResult?.isError && (latestResult.error as ApiError)?.status === 422;
+  const isGenericError = !isLoading && !!latestResult?.isError && !isUnconfigured;
+
+  function getSlotAds(i: number): GoogleAdsDataExtended | null {
+    const d = slotResults[i]?.data;
+    return d && !isPlatformError(d) ? d as GoogleAdsDataExtended : null;
+  }
+
+  const latestAds: GoogleAdsDataExtended | null = isCustom
+    ? (customQ.data && !isPlatformError(customQ.data) ? customQ.data as GoogleAdsDataExtended : null)
+    : getSlotAds(slots.length - 1);
+
+  const trendData = isCustom
+    ? (latestAds ? [{
+        label: modeLabel,
+        spend: latestAds.spendUsd,
+        clicks: latestAds.clicks,
+        conversions: latestAds.conversions ?? null,
+      }] : [])
+    : slots.map(({ label }, i) => {
+        const ads = getSlotAds(i);
+        return {
+          label,
+          spend: ads?.spendUsd ?? null,
+          clicks: ads?.clicks ?? null,
+          conversions: ads?.conversions ?? null,
+        };
+      });
+
+  const dailySeries: GoogleAdsDailyPoint[] = latestAds?.dailySeries ?? [];
+  const campaignList: CampaignRow[] = latestAds?.campaignList ?? [];
+
+  function handleRefresh() {
+    if (isCustom) { customQ.refetch(); }
+    else { slotResults.forEach((r) => r.refetch()); }
+  }
 
   return (
     <ClientLayout>
-      <div className="p-6 max-w-5xl mx-auto">
+      <div className="p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div>
             <h1 className="text-xl font-semibold text-foreground">Google Ads</h1>
             <p className="text-xs text-muted-foreground mt-0.5">Campaign performance &amp; spend detail</p>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="flex items-center rounded-md border border-border overflow-hidden bg-background">
-              {(["weekly", "monthly"] as PeriodMode[]).map((m) => (
-                <button
-                  key={m}
-                  onClick={() => setMode(m)}
-                  className={cn(
-                    "px-3 py-1.5 text-xs font-medium transition-colors border-r border-border last:border-0 capitalize",
-                    mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
-                  )}
-                >
-                  {m === "weekly" ? "This Week" : "This Month"}
-                </button>
-              ))}
-            </div>
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => refetch()} disabled={isLoading}>
+          <div className="flex items-center gap-2 flex-wrap">
+            <PeriodSelector
+              mode={mode} setMode={setMode}
+              customStart={customStart} setCustomStart={setCustomStart}
+              customEnd={customEnd} setCustomEnd={setCustomEnd}
+            />
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleRefresh} disabled={isLoading}>
               <RefreshCw className={cn("w-3.5 h-3.5", isLoading && "animate-spin")} />
             </Button>
           </div>
@@ -93,7 +147,10 @@ export default function ClientGoogleAdsPage() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => <Skeleton key={i} className="h-20 rounded-lg" />)}
             </div>
-            <Skeleton className="h-52 rounded-lg" />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <Skeleton className="h-80 rounded-lg" />
+              <Skeleton className="h-80 rounded-lg" />
+            </div>
           </div>
         )}
 
@@ -119,32 +176,75 @@ export default function ClientGoogleAdsPage() {
             <AlertTriangle className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
             <div>
               <p className="text-sm font-medium">Google Ads unavailable</p>
-              <p className="text-xs text-muted-foreground mt-0.5">{(error as ApiError)?.message}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{(latestResult?.error as ApiError)?.message}</p>
             </div>
           </div>
         )}
 
-        {ads && (
+        {!isLoading && !isUnconfigured && !isGenericError && !!latestAds && (
           <div className="space-y-5">
-            {/* KPI cards */}
+            {/* KPI cards from latest slot */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <KpiCard label="Spend" value={fmt$(ads.spendUsd)} loading={isLoading} />
-              <KpiCard label="Clicks" value={fmtNum(ads.clicks)} loading={isLoading} />
-              <KpiCard label="Impressions" value={fmtNum(ads.impressions)} loading={isLoading} />
-              <KpiCard label="CTR" value={fmtPct(ads.ctr)} loading={isLoading} />
-              <KpiCard label="CPC" value={fmt$(ads.cpc)} loading={isLoading} />
-              <KpiCard label="Conversions" value={ads.conversions != null ? fmtNum(ads.conversions) : "—"} loading={isLoading} />
-              <KpiCard label="Conv. Rate" value={ads.conversionRate != null ? fmtPct(ads.conversionRate) : "—"} loading={isLoading} />
-              <KpiCard label="CPL" value={ads.cpl != null && ads.cpl > 0 ? fmt$(ads.cpl) : "—"} loading={isLoading} />
+              <KpiCard label="Spend" value={fmt$(latestAds.spendUsd)} />
+              <KpiCard label="Clicks" value={fmtNum(latestAds.clicks)} />
+              <KpiCard label="Impressions" value={fmtNum(latestAds.impressions)} />
+              <KpiCard label="CTR" value={fmtPct(latestAds.ctr)} />
+              <KpiCard label="CPC" value={fmt$(latestAds.cpc)} />
+              <KpiCard label="Conversions" value={latestAds.conversions != null ? fmtNum(latestAds.conversions) : "—"} />
+              <KpiCard label="Conv. Rate" value={latestAds.conversionRate != null ? fmtPct(latestAds.conversionRate) : "—"} />
+              <KpiCard label="CPL" value={latestAds.cpl != null && latestAds.cpl > 0 ? fmt$(latestAds.cpl) : "—"} />
             </div>
 
-            {/* Daily spend chart */}
+            {/* Spend trend chart */}
+            {trendData.length > 0 && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="bg-card border border-border rounded-lg p-5">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
+                    Ad Spend ($) — {modeLabel}
+                  </p>
+                  <ResponsiveContainer width="100%" height={320}>
+                    <BarChart data={trendData} margin={{ top: 20, right: 4, left: -10, bottom: 20 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                      <XAxis dataKey="label" tick={RotatedTick as never} interval={0} />
+                      <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(trendData.map((d) => d.spend))]} />
+                      <Tooltip formatter={(v: number) => fmt$(v)} />
+                      <Bar dataKey="spend" name="Spend" fill="hsl(38,92%,50%)" radius={[3, 3, 0, 0]}>
+                        <LabelList dataKey="spend" position="top"
+                          style={{ fontSize: 9, fill: "hsl(215,16%,47%)" }}
+                          formatter={(v: unknown) => (typeof v === "number" && v > 0) ? fmt$(v) : ""} />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+
+                <div className="bg-card border border-border rounded-lg p-5">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
+                    Clicks — {modeLabel}
+                  </p>
+                  <ResponsiveContainer width="100%" height={320}>
+                    <BarChart data={trendData} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
+                      <XAxis dataKey="label" tick={RotatedTick as never} interval={0} />
+                      <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(trendData.map((d) => d.clicks))]} />
+                      <Tooltip formatter={(v: number) => fmtNum(v)} />
+                      <Bar dataKey="clicks" name="Clicks" fill="hsl(217,91%,60%)" radius={[3, 3, 0, 0]}>
+                        <LabelList dataKey="clicks" position="top"
+                          style={{ fontSize: 9, fill: "hsl(215,16%,47%)" }}
+                          formatter={(v: unknown) => (typeof v === "number" && v > 0) ? fmtNum(v) : ""} />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
+
+            {/* Daily spend chart (latest period detail) */}
             {dailySeries.length > 0 && (
               <div className="bg-card border border-border rounded-lg p-5">
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                  Daily Spend &amp; Clicks
+                  Daily Spend &amp; Clicks (latest period)
                 </p>
-                <ResponsiveContainer width="100%" height={220}>
+                <ResponsiveContainer width="100%" height={260}>
                   <BarChart data={dailySeries} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
                     <XAxis dataKey="date" tick={{ fontSize: 9 }} tickFormatter={(v: string) => v.slice(5)} />
@@ -163,7 +263,7 @@ export default function ClientGoogleAdsPage() {
             {campaignList.length > 0 ? (
               <div className="bg-card border border-border rounded-lg overflow-hidden">
                 <div className="px-4 py-3 border-b border-border">
-                  <p className="text-sm font-semibold text-foreground">Campaigns</p>
+                  <p className="text-sm font-semibold text-foreground">Campaigns (latest period)</p>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs" data-testid="table-campaigns">
@@ -196,17 +296,17 @@ export default function ClientGoogleAdsPage() {
               </div>
             ) : (
               <div className="bg-card border border-border rounded-lg p-5">
-                <p className="text-sm font-semibold text-foreground mb-3">Campaigns</p>
+                <p className="text-sm font-semibold text-foreground mb-3">Campaigns (latest period)</p>
                 <div className="h-24 flex items-center justify-center text-xs text-muted-foreground border border-dashed border-border rounded-md">
                   No campaign breakdown available for this period.
                 </div>
               </div>
             )}
 
-            {ads.period && (
+            {latestAds.period && (
               <p className="text-xs text-muted-foreground text-right">
-                Period: {ads.period.label}
-                {ads.cached && " · Cached"}
+                Period: {latestAds.period.label}
+                {latestAds.cached && " · Cached"}
               </p>
             )}
           </div>

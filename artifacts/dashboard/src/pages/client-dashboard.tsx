@@ -310,7 +310,7 @@ export default function ClientDashboard() {
 
   return (
     <ClientLayout>
-      <div className="p-6 max-w-5xl mx-auto">
+      <div className="p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div>
             <h1 className="text-xl font-semibold text-foreground">Overview</h1>
@@ -396,10 +396,10 @@ export default function ClientDashboard() {
                   Traffic (Sessions) — {modeLabel}
                 </p>
                 {allLoading ? (
-                  <Skeleton className="h-52 w-full rounded-md" />
+                  <Skeleton className="h-80 w-full rounded-md" />
                 ) : (
-                  <ResponsiveContainer width="100%" height={220}>
-                    <BarChart data={chartData} margin={{ top: 20, right: 4, left: -20, bottom: 35 }}>
+                  <ResponsiveContainer width="100%" height={320}>
+                    <BarChart data={chartData} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
                       <XAxis dataKey="label" tick={RotatedTick} interval={0} />
                       <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(chartData.map((d) => d.sessions))]} />
@@ -417,10 +417,10 @@ export default function ClientDashboard() {
                   Conversions — {modeLabel}
                 </p>
                 {allLoading ? (
-                  <Skeleton className="h-52 w-full rounded-md" />
+                  <Skeleton className="h-80 w-full rounded-md" />
                 ) : (
-                  <ResponsiveContainer width="100%" height={220}>
-                    <BarChart data={chartData} margin={{ top: 20, right: 4, left: -20, bottom: 35 }}>
+                  <ResponsiveContainer width="100%" height={320}>
+                    <BarChart data={chartData} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
                       <XAxis dataKey="label" tick={RotatedTick} interval={0} />
                       <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(chartData.map((d) => d.conversions))]} />
@@ -441,10 +441,10 @@ export default function ClientDashboard() {
                   Ad Spend by Platform ($) — {modeLabel}
                 </p>
                 {allLoading ? (
-                  <Skeleton className="h-52 w-full rounded-md" />
+                  <Skeleton className="h-80 w-full rounded-md" />
                 ) : (
-                  <ResponsiveContainer width="100%" height={220}>
-                    <BarChart data={chartData} margin={{ top: 20, right: 4, left: -10, bottom: 35 }}>
+                  <ResponsiveContainer width="100%" height={320}>
+                    <BarChart data={chartData} margin={{ top: 20, right: 4, left: -10, bottom: 20 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
                       <XAxis dataKey="label" tick={RotatedTick} interval={0} />
                       <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(chartData.map((d) => (d.googleSpend ?? 0) + (d.metaSpend ?? 0)))]} />
@@ -464,10 +464,10 @@ export default function ClientDashboard() {
                   Webforms & Phone Calls
                 </p>
                 {allLoading ? (
-                  <Skeleton className="h-52 w-full rounded-md" />
+                  <Skeleton className="h-80 w-full rounded-md" />
                 ) : (
-                  <ResponsiveContainer width="100%" height={220}>
-                    <BarChart data={webformsCallsData} margin={{ top: 20, right: 4, left: -20, bottom: 35 }}>
+                  <ResponsiveContainer width="100%" height={320}>
+                    <BarChart data={webformsCallsData} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
                       <XAxis dataKey="label" tick={RotatedTick} interval={0} />
                       <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(webformsCallsData.map((d) => d.__total))]} />
@@ -490,10 +490,10 @@ export default function ClientDashboard() {
                   Conversion Rate (%)
                 </p>
                 {allLoading ? (
-                  <Skeleton className="h-52 w-full rounded-md" />
+                  <Skeleton className="h-80 w-full rounded-md" />
                 ) : (
-                  <ResponsiveContainer width="100%" height={220}>
-                    <BarChart data={chartData} margin={{ top: 20, right: 4, left: -20, bottom: 35 }}>
+                  <ResponsiveContainer width="100%" height={320}>
+                    <BarChart data={chartData} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
                       <XAxis dataKey="label" tick={RotatedTick} interval={0} />
                       <YAxis tick={{ fontSize: 10 }} unit="%" domain={[0, niceMax(chartData.map((d) => d.convRate))]} />
@@ -511,10 +511,10 @@ export default function ClientDashboard() {
                   Cost per Lead ($)
                 </p>
                 {allLoading ? (
-                  <Skeleton className="h-52 w-full rounded-md" />
+                  <Skeleton className="h-80 w-full rounded-md" />
                 ) : (
-                  <ResponsiveContainer width="100%" height={220}>
-                    <BarChart data={chartData} margin={{ top: 20, right: 4, left: -10, bottom: 35 }}>
+                  <ResponsiveContainer width="100%" height={320}>
+                    <BarChart data={chartData} margin={{ top: 20, right: 4, left: -10, bottom: 20 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
                       <XAxis dataKey="label" tick={RotatedTick} interval={0} />
                       <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(chartData.map((d) => d.cpl))]} />
@@ -536,10 +536,10 @@ export default function ClientDashboard() {
                     Traffic by Lead Source (Sessions)
                   </p>
                   {allLoading ? (
-                    <Skeleton className="h-52 w-full rounded-md" />
+                    <Skeleton className="h-80 w-full rounded-md" />
                   ) : (
-                    <ResponsiveContainer width="100%" height={220}>
-                      <BarChart data={channelTrafficDataWithTotal} margin={{ top: 20, right: 4, left: -20, bottom: 35 }}>
+                    <ResponsiveContainer width="100%" height={320}>
+                      <BarChart data={channelTrafficDataWithTotal} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
                         <XAxis dataKey="label" tick={RotatedTick} interval={0} />
                         <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(channelTrafficDataWithTotal.map((r) => r.__total as number))]} />
@@ -562,10 +562,10 @@ export default function ClientDashboard() {
                     Conversions by Lead Source
                   </p>
                   {allLoading ? (
-                    <Skeleton className="h-52 w-full rounded-md" />
+                    <Skeleton className="h-80 w-full rounded-md" />
                   ) : (
-                    <ResponsiveContainer width="100%" height={220}>
-                      <BarChart data={channelConvDataWithTotal} margin={{ top: 20, right: 4, left: -20, bottom: 35 }}>
+                    <ResponsiveContainer width="100%" height={320}>
+                      <BarChart data={channelConvDataWithTotal} margin={{ top: 20, right: 4, left: -20, bottom: 20 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 91%)" />
                         <XAxis dataKey="label" tick={RotatedTick} interval={0} />
                         <YAxis tick={{ fontSize: 10 }} domain={[0, niceMax(channelConvDataWithTotal.map((r) => r.__total as number))]} />
