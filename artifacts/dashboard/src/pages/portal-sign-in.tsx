@@ -1,26 +1,16 @@
 import { useState } from "react";
-import { useSignIn } from "@clerk/react";
+import { useClerk, useAuth } from "@clerk/react";
 import { useLocation } from "wouter";
 import { BarChart2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
-
-/**
- * External-user sign-in page. Username + password only.
- * Managers and client_users sign in with the credentials provisioned
- * by the owner from the Team Settings page.
- *
- * Clerk's managed instance doesn't support username as a sign-in
- * identifier, so we synthesise the email address from the username
- * (username@users.datalens.app) and authenticate against that.
- */
 const EMAIL_DOMAIN = "users.datalens.app";
 
 export default function PortalSignIn() {
-  const { signIn, setActive, isLoaded } = useSignIn();
+  const { client, setActive } = useClerk();
+  const { isLoaded } = useAuth();
   const [, setLocation] = useLocation();
 
   const [username, setUsername] = useState("");
@@ -30,13 +20,16 @@ export default function PortalSignIn() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!isLoaded || !signIn) return;
-
     setError(null);
-    setLoading(true);
 
+    if (!isLoaded || !client) {
+      setError("Authentication is still loading — please wait a moment and try again.");
+      return;
+    }
+
+    setLoading(true);
     try {
-      const result = await signIn.create({
+      const result = await client.signIn.create({
         identifier: `${username.trim()}@${EMAIL_DOMAIN}`,
         password,
       });
@@ -48,8 +41,9 @@ export default function PortalSignIn() {
         setError("Sign-in incomplete. Please try again.");
       }
     } catch (err: unknown) {
-      const clerkErr = err as { errors?: { message: string }[] };
+      const clerkErr = err as { errors?: { message: string; longMessage?: string }[] };
       const msg =
+        clerkErr?.errors?.[0]?.longMessage ??
         clerkErr?.errors?.[0]?.message ??
         "Incorrect username or password. Please try again.";
       setError(msg);
@@ -57,6 +51,9 @@ export default function PortalSignIn() {
       setLoading(false);
     }
   }
+
+  const buttonDisabled = loading || !isLoaded;
+  const buttonLabel = !isLoaded ? "Loading…" : loading ? "Signing in…" : "Sign in";
 
   return (
     <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-background px-4 py-8">
@@ -114,10 +111,10 @@ export default function PortalSignIn() {
           <Button
             type="submit"
             className="w-full"
-            disabled={loading}
+            disabled={buttonDisabled}
             data-testid="portal-sign-in-button"
           >
-            {loading ? "Signing in…" : "Sign in"}
+            {buttonLabel}
           </Button>
         </form>
       </div>
