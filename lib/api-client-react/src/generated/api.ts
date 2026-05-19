@@ -40,10 +40,11 @@ import type {
   PlatformErrorResponse,
   PlatformNotConfiguredResponse,
   ResetPasswordInput,
-  ResetTeamUserPassword200,
+  ResetPasswordResult,
   SheetsData,
   SummaryData,
   TeamUser,
+  TeamUserWithCredentials,
   UnauthorizedResponse,
   UpdateClientInput,
   UpdateTeamUserInput,
@@ -1860,8 +1861,8 @@ export const getCreateTeamUserUrl = () => {
 export const createTeamUser = async (
   createTeamUserInput: CreateTeamUserInput,
   options?: RequestInit,
-): Promise<TeamUser> => {
-  return customFetch<TeamUser>(getCreateTeamUserUrl(), {
+): Promise<TeamUserWithCredentials> => {
+  return customFetch<TeamUserWithCredentials>(getCreateTeamUserUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
@@ -2122,16 +2123,13 @@ export const resetTeamUserPassword = async (
   id: string,
   resetPasswordInput: ResetPasswordInput,
   options?: RequestInit,
-): Promise<ResetTeamUserPassword200> => {
-  return customFetch<ResetTeamUserPassword200>(
-    getResetTeamUserPasswordUrl(id),
-    {
-      ...options,
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...options?.headers },
-      body: JSON.stringify(resetPasswordInput),
-    },
-  );
+): Promise<ResetPasswordResult> => {
+  return customFetch<ResetPasswordResult>(getResetTeamUserPasswordUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(resetPasswordInput),
+  });
 };
 
 export const getResetTeamUserPasswordMutationOptions = <

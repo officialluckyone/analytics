@@ -718,11 +718,8 @@ export const ListTeamUsersResponse = zod.array(ListTeamUsersResponseItem);
  */
 export const createTeamUserBodyUsernameMin = 3;
 
-export const createTeamUserBodyPasswordMin = 8;
-
 export const CreateTeamUserBody = zod.object({
   username: zod.string().min(createTeamUserBodyUsernameMin),
-  password: zod.string().min(createTeamUserBodyPasswordMin),
   role: zod.enum(["manager", "client_user"]),
   clientIds: zod.array(zod.number()).optional(),
 });
@@ -760,12 +757,11 @@ export const ResetTeamUserPasswordParams = zod.object({
   id: zod.coerce.string(),
 });
 
-export const resetTeamUserPasswordBodyPasswordMin = 8;
-
-export const ResetTeamUserPasswordBody = zod.object({
-  password: zod.string().min(resetTeamUserPasswordBodyPasswordMin),
-});
+export const ResetTeamUserPasswordBody = zod.object({}).passthrough();
 
 export const ResetTeamUserPasswordResponse = zod.object({
   ok: zod.boolean(),
+  password: zod
+    .string()
+    .describe("One-time plaintext password — shown only in this response."),
 });

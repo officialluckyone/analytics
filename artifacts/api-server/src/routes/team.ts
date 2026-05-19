@@ -10,6 +10,7 @@
  *  - Reset password → clerkClient.users.updateUser({ password })
  *  - Delete (revoke) → clerkClient.users.deleteUser + cascade-delete local rows
  */
+import { randomBytes } from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "@workspace/db";
@@ -30,7 +31,6 @@ const ExternalRole = z.enum(["manager", "client_user"]);
 
 const CreateUserBody = z.object({
   username: z.string().min(3).max(64).regex(/^[a-zA-Z0-9_.-]+$/),
-  password: z.string().min(8).max(128),
   role: ExternalRole,
   clientIds: z.array(z.number().int().positive()).default([]),
 });
@@ -39,9 +39,24 @@ const UpdateUserBody = z.object({
   clientIds: z.array(z.number().int().positive()).optional(),
 });
 
-const ResetPasswordBody = z.object({
-  password: z.string().min(8).max(128),
-});
+/**
+ * Generate a cryptographically strong random password using a URL-safe
+ * alphabet (no ambiguous characters). 20 characters from a 64-char alphabet
+ * yields ~120 bits of entropy, which makes the probability of the result
+ * appearing in HaveIBeenPwned effectively zero. This is what prevents
+ * Clerk's sign-in-time breach check from rejecting the password in practice.
+ */
+function generatePassword(): string {
+  // Alphabet chosen to avoid 0/O/1/l/I confusion when shared verbally.
+  const alphabet =
+    "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*";
+  const bytes = randomBytes(20);
+  let out = "";
+  for (let i = 0; i < 20; i++) {
+    out += alphabet[bytes[i] % alphabet.length];
+  }
+  return out;
+}
 
 interface TeamUserPayload {
   id: string;
@@ -129,11 +144,13 @@ router.post("/users", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Invalid input", details: parsed.error.issues });
     return;
   }
-  const { username, password, role, clientIds } = parsed.data;
+  const { username, role, clientIds } = parsed.data;
   if (role === "client_user" && clientIds.length !== 1) {
     res.status(400).json({ error: "Client users must be assigned to exactly one client" });
     return;
   }
+
+  const password = generatePassword();
 
   let clerkUserId: string | null = null;
   try {
@@ -155,7 +172,7 @@ router.post("/users", async (req, res): Promise<void> => {
     });
 
     const [created] = await loadTeamUsersByIds([clerkUser.id]);
-    res.status(201).json(created);
+    res.status(201).json({ ...created, password });
   } catch (err) {
     logger.error({ err }, "Failed to create team user");
     // Best-effort cleanup if Clerk user was created but DB failed.
@@ -226,11 +243,6 @@ router.patch("/users/:id", async (req, res): Promise<void> => {
 
 router.post("/users/:id/password", async (req, res): Promise<void> => {
   const userId = req.params.id;
-  const parsed = ResetPasswordBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: "Invalid input", details: parsed.error.issues });
-    return;
-  }
   try {
     const [user] = await db
       .select()
@@ -241,12 +253,13 @@ router.post("/users/:id/password", async (req, res): Promise<void> => {
       res.status(404).json({ error: "User not found" });
       return;
     }
+    const password = generatePassword();
     await clerkClient.users.updateUser(userId, {
-      password: parsed.data.password,
+      password,
       skipPasswordChecks: true,
       signOutOfOtherSessions: true,
     });
-    res.json({ ok: true });
+    res.json({ ok: true, password });
   } catch (err) {
     logger.error({ err, userId }, "Failed to reset password");
     const message = err instanceof Error ? err.message : "Failed to reset password";

@@ -11,7 +11,7 @@ import {
   getGetGoogleAuthStatusQueryKey,
   getListTeamUsersQueryKey,
 } from "@workspace/api-client-react";
-import type { TeamUser, Client } from "@workspace/api-client-react";
+import type { TeamUser, TeamUserWithCredentials, Client } from "@workspace/api-client-react";
 import { queryClient } from "@/lib/queryClient";
 import { AppLayout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,8 @@ import {
   Trash2,
   KeyRound,
   Users,
+  Copy,
+  Check,
 } from "lucide-react";
 import { formatDistanceToNow, parseISO } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
@@ -409,15 +411,15 @@ function ClientPicker({
 
 function CreateUserDialog({ clients, onClose }: { clients: Client[]; onClose: () => void }) {
   const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
   const [role, setRole] = useState<"manager" | "client_user">("manager");
   const [selected, setSelected] = useState<number[]>([]);
+  const [credentials, setCredentials] = useState<TeamUserWithCredentials | null>(null);
   const create = useCreateTeamUser();
   const { toast } = useToast();
 
   function submit() {
-    if (username.length < 3 || password.length < 8) {
-      toast({ title: "Username must be ≥ 3 chars and password ≥ 8 chars", variant: "destructive" });
+    if (username.length < 3) {
+      toast({ title: "Username must be at least 3 characters", variant: "destructive" });
       return;
     }
     if (role === "client_user" && selected.length !== 1) {
@@ -425,12 +427,11 @@ function CreateUserDialog({ clients, onClose }: { clients: Client[]; onClose: ()
       return;
     }
     create.mutate(
-      { data: { username, password, role, clientIds: selected } },
+      { data: { username, role, clientIds: selected } },
       {
-        onSuccess: () => {
+        onSuccess: (result) => {
           queryClient.invalidateQueries({ queryKey: getListTeamUsersQueryKey() });
-          toast({ title: "User created", description: `Share these credentials with the user — they sign in at /portal.` });
-          onClose();
+          setCredentials(result);
         },
         onError: (err: unknown) => {
           toast({ title: "Failed to create user", description: errMsg(err), variant: "destructive" });
@@ -442,68 +443,76 @@ function CreateUserDialog({ clients, onClose }: { clients: Client[]; onClose: ()
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>New external user</DialogTitle>
-          <DialogDescription>
-            Username + password credentials. Share them with the user manually — they sign in at <span className="font-mono">/portal</span>.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-3">
-          <div>
-            <Label htmlFor="cu-username">Username</Label>
-            <Input id="cu-username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" data-testid="input-new-username" />
-          </div>
-          <div>
-            <Label htmlFor="cu-password">Password</Label>
-            <Input id="cu-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" data-testid="input-new-password" />
-          </div>
-          <div>
-            <Label htmlFor="cu-role">Role</Label>
-            <Select value={role} onValueChange={(v) => { setRole(v as "manager" | "client_user"); setSelected([]); }}>
-              <SelectTrigger id="cu-role" data-testid="select-role"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="manager">Manager (multiple clients, view only)</SelectItem>
-                <SelectItem value="client_user">Client user (one client, view only)</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <Label>Client access</Label>
-            <ClientPicker
-              clients={clients}
-              selected={selected}
-              onChange={setSelected}
-              singleSelect={role === "client_user"}
-            />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button onClick={submit} disabled={create.isPending} data-testid="button-create-user">
-            {create.isPending ? "Creating..." : "Create user"}
-          </Button>
-        </DialogFooter>
+        {credentials ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>User created</DialogTitle>
+              <DialogDescription>
+                Copy these credentials now — the password is shown only once and cannot be retrieved again. Share them with the user; they sign in at <span className="font-mono">/portal</span>.
+              </DialogDescription>
+            </DialogHeader>
+            <CredentialsPanel username={username} password={credentials.password} />
+            <DialogFooter>
+              <Button onClick={onClose} data-testid="button-done-credentials">Done</Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle>New external user</DialogTitle>
+              <DialogDescription>
+                A strong password will be generated automatically. You'll see it once on the next screen — copy it and share it with the user.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div>
+                <Label htmlFor="cu-username">Username</Label>
+                <Input id="cu-username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" data-testid="input-new-username" />
+              </div>
+              <div>
+                <Label htmlFor="cu-role">Role</Label>
+                <Select value={role} onValueChange={(v) => { setRole(v as "manager" | "client_user"); setSelected([]); }}>
+                  <SelectTrigger id="cu-role" data-testid="select-role"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="manager">Manager (multiple clients, view only)</SelectItem>
+                    <SelectItem value="client_user">Client user (one client, view only)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Client access</Label>
+                <ClientPicker
+                  clients={clients}
+                  selected={selected}
+                  onChange={setSelected}
+                  singleSelect={role === "client_user"}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={onClose}>Cancel</Button>
+              <Button onClick={submit} disabled={create.isPending} data-testid="button-create-user">
+                {create.isPending ? "Creating..." : "Create user"}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
 function ResetPasswordDialog({ user, onClose }: { user: TeamUser; onClose: () => void }) {
-  const [password, setPassword] = useState("");
+  const [newPassword, setNewPassword] = useState<string | null>(null);
   const reset = useResetTeamUserPassword();
   const { toast } = useToast();
 
   function submit() {
-    if (password.length < 8) {
-      toast({ title: "Password must be at least 8 characters", variant: "destructive" });
-      return;
-    }
     reset.mutate(
-      { id: user.id, data: { password } },
+      { id: user.id, data: {} },
       {
-        onSuccess: () => {
-          toast({ title: "Password reset", description: "Share the new password with the user." });
-          onClose();
+        onSuccess: (result) => {
+          setNewPassword(result.password);
         },
         onError: (err: unknown) => {
           toast({ title: "Failed to reset password", description: errMsg(err), variant: "destructive" });
@@ -515,24 +524,88 @@ function ResetPasswordDialog({ user, onClose }: { user: TeamUser; onClose: () =>
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Reset password</DialogTitle>
-          <DialogDescription>
-            Set a new password for <span className="font-medium">{user.username ?? user.id}</span>. They will be signed out of all sessions.
-          </DialogDescription>
-        </DialogHeader>
-        <div>
-          <Label htmlFor="rp-password">New password</Label>
-          <Input id="rp-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" data-testid="input-reset-password" />
-        </div>
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button onClick={submit} disabled={reset.isPending} data-testid="button-confirm-reset">
-            {reset.isPending ? "Resetting..." : "Reset password"}
-          </Button>
-        </DialogFooter>
+        {newPassword ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>Password reset</DialogTitle>
+              <DialogDescription>
+                Copy the new password now — it's shown only once and cannot be retrieved again. The user has been signed out of all sessions.
+              </DialogDescription>
+            </DialogHeader>
+            <CredentialsPanel username={user.username ?? user.id} password={newPassword} />
+            <DialogFooter>
+              <Button onClick={onClose} data-testid="button-done-reset">Done</Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle>Reset password</DialogTitle>
+              <DialogDescription>
+                Generate a new strong password for <span className="font-medium">{user.username ?? user.id}</span>. You'll see it once on the next screen. They will be signed out of all sessions.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="ghost" onClick={onClose}>Cancel</Button>
+              <Button onClick={submit} disabled={reset.isPending} data-testid="button-confirm-reset">
+                {reset.isPending ? "Resetting..." : "Generate new password"}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function CredentialsPanel({ username, password }: { username: string; password: string }) {
+  const [copied, setCopied] = useState(false);
+  const { toast } = useToast();
+  const formatted = `Username: ${username}\nPassword: ${password}`;
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(formatted);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast({ title: "Could not copy to clipboard", description: "Select the text manually and copy it.", variant: "destructive" });
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="rounded-md border border-border bg-muted/30 p-3 space-y-2">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-xs text-muted-foreground">Username</div>
+            <div className="font-mono text-sm truncate" data-testid="credentials-username">{username}</div>
+          </div>
+        </div>
+        <div className="flex items-center justify-between gap-3 border-t border-border pt-2">
+          <div className="min-w-0 flex-1">
+            <div className="text-xs text-muted-foreground">Password</div>
+            <div className="font-mono text-sm break-all select-all" data-testid="credentials-password">{password}</div>
+          </div>
+        </div>
+      </div>
+      <Button
+        type="button"
+        variant="secondary"
+        className="w-full"
+        onClick={copy}
+        data-testid="button-copy-credentials"
+      >
+        {copied ? (
+          <><Check className="w-4 h-4 mr-2" /> Copied</>
+        ) : (
+          <><Copy className="w-4 h-4 mr-2" /> Copy credentials</>
+        )}
+      </Button>
+      <p className="text-xs text-muted-foreground">
+        This password won't be shown again. If you lose it, reset the password to generate a new one.
+      </p>
+    </div>
   );
 }
 

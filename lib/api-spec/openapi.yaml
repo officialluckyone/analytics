@@ -499,11 +499,11 @@ paths:
               $ref: "#/components/schemas/CreateTeamUserInput"
       responses:
         "201":
-          description: Created user
+          description: Created user with one-time generated password
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TeamUser"
+                $ref: "#/components/schemas/TeamUserWithCredentials"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -578,15 +578,11 @@ paths:
               $ref: "#/components/schemas/ResetPasswordInput"
       responses:
         "200":
-          description: Password reset
+          description: Password reset with one-time generated password
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  ok:
-                    type: boolean
-                required: [ok]
+                $ref: "#/components/schemas/ResetPasswordResult"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1162,14 +1158,11 @@ components:
 
     CreateTeamUserInput:
       type: object
-      required: [username, password, role]
+      required: [username, role]
       properties:
         username:
           type: string
           minLength: 3
-        password:
-          type: string
-          minLength: 8
         role:
           type: string
           enum: [manager, client_user]
@@ -1188,11 +1181,39 @@ components:
 
     ResetPasswordInput:
       type: object
-      required: [password]
+      properties: {}
+
+    TeamUserWithCredentials:
+      type: object
+      required: [id, role, clientIds, createdAt, password]
       properties:
+        id:
+          type: string
+        username:
+          type: string
+          nullable: true
+        role:
+          $ref: "#/components/schemas/UserRole"
+        clientIds:
+          type: array
+          items:
+            type: integer
+        createdAt:
+          type: string
+          format: date-time
         password:
           type: string
-          minLength: 8
+          description: One-time plaintext password — shown only in this response.
+
+    ResetPasswordResult:
+      type: object
+      required: [ok, password]
+      properties:
+        ok:
+          type: boolean
+        password:
+          type: string
+          description: One-time plaintext password — shown only in this response.
 
   responses:
     Unauthorized:

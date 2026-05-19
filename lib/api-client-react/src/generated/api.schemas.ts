@@ -255,8 +255,6 @@ export const CreateTeamUserInputRole = {
 export interface CreateTeamUserInput {
   /** @minLength 3 */
   username: string;
-  /** @minLength 8 */
-  password: string;
   role: CreateTeamUserInputRole;
   clientIds?: number[];
 }
@@ -266,7 +264,22 @@ export interface UpdateTeamUserInput {
 }
 
 export interface ResetPasswordInput {
-  /** @minLength 8 */
+  [key: string]: unknown;
+}
+
+export interface TeamUserWithCredentials {
+  id: string;
+  username?: string | null;
+  role: UserRole;
+  clientIds: number[];
+  createdAt: string;
+  /** One-time plaintext password — shown only in this response. */
+  password: string;
+}
+
+export interface ResetPasswordResult {
+  ok: boolean;
+  /** One-time plaintext password — shown only in this response. */
   password: string;
 }
 
@@ -432,8 +445,4 @@ export type GetClientSummaryParams = {
 
 export type DisconnectGoogle200 = {
   disconnected?: boolean;
-};
-
-export type ResetTeamUserPassword200 = {
-  ok: boolean;
 };
