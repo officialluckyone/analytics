@@ -77,7 +77,7 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
               <th
                 className={cn(
                   "text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap w-48",
-                  "bg-muted/95 backdrop-blur-sm",
+                  "bg-muted",
                   "sticky top-0 left-0 z-30 after:content-[''] after:absolute after:top-0 after:right-0 after:h-full after:w-4 after:pointer-events-none after:shadow-[inset_8px_0_8px_-8px_rgba(0,0,0,0.12)]",
                 )}
               >
@@ -86,7 +86,7 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
               {periods.map((p, i) => (
                 <th
                   key={i}
-                  className="sticky top-0 z-20 text-right px-3 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap min-w-[90px] bg-muted/90 backdrop-blur-sm"
+                  className="sticky top-0 z-20 text-right px-3 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap min-w-[90px] bg-muted"
                 >
                   <div>{p.label}</div>
                   {p.sublabel && (
@@ -99,7 +99,7 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
               <th
                 className={cn(
                   "text-right px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap min-w-[90px]",
-                  "bg-muted/95 backdrop-blur-sm",
+                  "bg-muted",
                   "sticky top-0 right-0 z-30 before:content-[''] before:absolute before:top-0 before:left-0 before:h-full before:w-4 before:pointer-events-none before:shadow-[inset_-8px_0_8px_-8px_rgba(0,0,0,0.12)]",
                 )}
               >
@@ -122,7 +122,7 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
                     <td
                       className={cn(
                         "px-4 py-2 bg-muted",
-                        group.collapsible && "group-hover:bg-muted/80",
+                        group.collapsible && "group-hover:bg-muted",
                         STICKY_LEFT_BASE,
                       )}
                     >
@@ -144,18 +144,18 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
                     </td>
                     {group.headerValues
                       ? group.headerValues.map((v, i) => (
-                          <td key={i} className="text-right px-3 py-2 text-xs font-semibold text-foreground whitespace-nowrap bg-muted/30">
+                          <td key={i} className="text-right px-3 py-2 text-xs font-semibold text-foreground whitespace-nowrap bg-muted">
                             {v ?? "—"}
                           </td>
                         ))
                       : periods.map((_, i) => (
-                          <td key={i} className="px-3 py-2 bg-muted/30" />
+                          <td key={i} className="px-3 py-2 bg-muted" />
                         ))
                     }
                     <td
                       className={cn(
                         "text-right px-4 py-2 text-xs font-semibold text-foreground whitespace-nowrap bg-muted",
-                        group.collapsible && "group-hover:bg-muted/80",
+                        group.collapsible && "group-hover:bg-muted",
                         STICKY_RIGHT_BASE,
                       )}
                     >
@@ -182,7 +182,7 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
                           <td
                             key={i}
                             className={cn(
-                              "text-right px-3 py-2 text-xs whitespace-nowrap group-hover:bg-muted/20",
+                              "text-right px-3 py-2 text-xs whitespace-nowrap group-hover:bg-accent",
                               row.bold ? "font-semibold text-foreground" : "text-foreground",
                               v === null ? "text-muted-foreground" : ""
                             )}
