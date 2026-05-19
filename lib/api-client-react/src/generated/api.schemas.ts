@@ -220,10 +220,65 @@ export interface ErrorEnvelope {
   error: string;
 }
 
+export type UserRole = (typeof UserRole)[keyof typeof UserRole];
+
+export const UserRole = {
+  owner: "owner",
+  manager: "manager",
+  client_user: "client_user",
+} as const;
+
+export interface CurrentUser {
+  userId: string;
+  role: UserRole;
+  /** Client IDs this user can access. `null` for owners (they implicitly have access to every client). An empty array for managers with no assignments. Exactly one element for client_users.
+   */
+  assignedClientIds?: number[] | null;
+}
+
+export interface TeamUser {
+  id: string;
+  username?: string | null;
+  role: UserRole;
+  clientIds: number[];
+  createdAt: string;
+}
+
+export type CreateTeamUserInputRole =
+  (typeof CreateTeamUserInputRole)[keyof typeof CreateTeamUserInputRole];
+
+export const CreateTeamUserInputRole = {
+  manager: "manager",
+  client_user: "client_user",
+} as const;
+
+export interface CreateTeamUserInput {
+  /** @minLength 3 */
+  username: string;
+  /** @minLength 8 */
+  password: string;
+  role: CreateTeamUserInputRole;
+  clientIds?: number[];
+}
+
+export interface UpdateTeamUserInput {
+  clientIds?: number[];
+}
+
+export interface ResetPasswordInput {
+  /** @minLength 8 */
+  password: string;
+}
+
 /**
  * Unauthorized
  */
-export type UnauthorizedResponse = ErrorResponse;
+export type UnauthorizedResponse = ErrorEnvelope;
+
+/**
+ * Forbidden — the authenticated user lacks the required role or client assignment.
+ */
+export type ForbiddenResponse = ErrorEnvelope;
 
 /**
  * Not found
@@ -377,4 +432,8 @@ export type GetClientSummaryParams = {
 
 export type DisconnectGoogle200 = {
   disconnected?: boolean;
+};
+
+export type ResetTeamUserPassword200 = {
+  ok: boolean;
 };

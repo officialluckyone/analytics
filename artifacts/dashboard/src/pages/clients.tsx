@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Plus, Globe, Clock, CheckCircle, AlertCircle } from "lucide-react";
+import { useMe } from "@/hooks/use-me";
 import { useListClients, useGetClientSummary, getGetClientSummaryQueryKey } from "@workspace/api-client-react";
 
 import { AppLayout } from "@/components/layout";
@@ -228,6 +229,7 @@ function ClientCard({ client }: ClientCardProps) {
 
 export default function Clients() {
   const { data: clients, isLoading, error } = useListClients();
+  const { isOwner } = useMe();
 
   return (
     <AppLayout>
@@ -241,12 +243,14 @@ export default function Clients() {
                 : "Manage your client accounts"}
             </p>
           </div>
-          <Link href="/clients/new">
-            <Button size="sm" className="gap-2" data-testid="button-add-client">
-              <Plus className="w-4 h-4" />
-              Add client
-            </Button>
-          </Link>
+          {isOwner && (
+            <Link href="/clients/new">
+              <Button size="sm" className="gap-2" data-testid="button-add-client">
+                <Plus className="w-4 h-4" />
+                Add client
+              </Button>
+            </Link>
+          )}
         </div>
 
         {isLoading && (
@@ -275,13 +279,17 @@ export default function Clients() {
             </div>
             <p className="text-sm font-medium text-foreground mb-1">No clients yet</p>
             <p className="text-xs text-muted-foreground mb-4">
-              Add your first client to start tracking analytics.
+              {isOwner
+                ? "Add your first client to start tracking analytics."
+                : "No clients have been assigned to your account yet."}
             </p>
-            <Link href="/clients/new">
-              <Button size="sm" variant="outline" data-testid="button-add-first-client">
-                Add your first client
-              </Button>
-            </Link>
+            {isOwner && (
+              <Link href="/clients/new">
+                <Button size="sm" variant="outline" data-testid="button-add-first-client">
+                  Add your first client
+                </Button>
+              </Link>
+            )}
           </div>
         )}
 

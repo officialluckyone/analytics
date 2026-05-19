@@ -6,8 +6,12 @@ import {
   insertClientSchema,
   insertClientCredentialsSchema,
 } from "@workspace/db";
-import { eq } from "drizzle-orm";
-import { requireAuth } from "../middlewares/requireAuth";
+import { eq, inArray } from "drizzle-orm";
+import {
+  requireAuth,
+  requireOwner,
+  userCanAccessClient,
+} from "../middlewares/requireAuth";
 import type { AuthenticatedRequest } from "../middlewares/requireAuth";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { logger } from "../lib/logger";
@@ -15,9 +19,10 @@ import { analyticsCache } from "../lib/cache";
 
 const router = Router();
 
-router.get("/", requireAuth, async (_req, res) => {
+router.get("/", requireAuth, async (req, res) => {
   try {
-    const clients = await db
+    const r = req as AuthenticatedRequest;
+    const baseQuery = db
       .select({
         id: clientsTable.id,
         name: clientsTable.name,
@@ -29,8 +34,16 @@ router.get("/", requireAuth, async (_req, res) => {
         createdAt: clientsTable.createdAt,
         updatedAt: clientsTable.updatedAt,
       })
-      .from(clientsTable)
-      .orderBy(clientsTable.name);
+      .from(clientsTable);
+
+    const clients =
+      r.userRole === "owner"
+        ? await baseQuery.orderBy(clientsTable.name)
+        : r.assignedClientIds && r.assignedClientIds.length > 0
+          ? await baseQuery
+              .where(inArray(clientsTable.id, r.assignedClientIds))
+              .orderBy(clientsTable.name)
+          : [];
 
     // Fetch presence of credential rows — only expose a boolean, never raw token fields
     const configuredClientIds = new Set(
@@ -52,7 +65,7 @@ router.get("/", requireAuth, async (_req, res) => {
   }
 });
 
-router.post("/", requireAuth, async (req, res): Promise<void> => {
+router.post("/", requireAuth, requireOwner, async (req, res): Promise<void> => {
   try {
     const parsed = insertClientSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -77,6 +90,11 @@ router.get("/:id", requireAuth, async (req, res): Promise<void> => {
       return;
     }
 
+    if (!userCanAccessClient(req as AuthenticatedRequest, id)) {
+      res.status(403).json({ error: "Forbidden" });
+      return;
+    }
+
     const [client] = await db
       .select()
       .from(clientsTable)
@@ -85,6 +103,14 @@ router.get("/:id", requireAuth, async (req, res): Promise<void> => {
 
     if (!client) {
       res.status(404).json({ error: "Client not found" });
+      return;
+    }
+
+    // Only the owner sees raw credentials (which contain secrets/IDs they
+    // need for the Settings page). Non-owners get the client record only.
+    const role = (req as AuthenticatedRequest).userRole;
+    if (role !== "owner") {
+      res.json({ ...client, credentials: null });
       return;
     }
 
@@ -100,7 +126,7 @@ router.get("/:id", requireAuth, async (req, res): Promise<void> => {
   }
 });
 
-router.put("/:id", requireAuth, async (req, res): Promise<void> => {
+router.put("/:id", requireAuth, requireOwner, async (req, res): Promise<void> => {
   try {
     const id = parseInt(req.params.id as string, 10);
     if (isNaN(id)) {
@@ -201,7 +227,7 @@ function invalidateClientAnalyticsCache(clientId: number): void {
   analyticsCache.deleteWhere((key) => key.includes(needle));
 }
 
-router.delete("/:id", requireAuth, async (req, res): Promise<void> => {
+router.delete("/:id", requireAuth, requireOwner, async (req, res): Promise<void> => {
   try {
     const id = parseInt(req.params.id as string, 10);
     if (isNaN(id)) {

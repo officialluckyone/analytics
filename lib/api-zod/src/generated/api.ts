@@ -686,3 +686,86 @@ export const GetGoogleAuthStatusResponse = zod.object({
 export const DisconnectGoogleResponse = zod.object({
   disconnected: zod.boolean().optional(),
 });
+
+/**
+ * @summary Get the authenticated user's role + assigned client IDs
+ */
+export const GetCurrentUserResponse = zod.object({
+  userId: zod.string(),
+  role: zod.enum(["owner", "manager", "client_user"]),
+  assignedClientIds: zod
+    .array(zod.number())
+    .nullish()
+    .describe(
+      "Client IDs this user can access. `null` for owners (they implicitly have access to every client). An empty array for managers with no assignments. Exactly one element for client_users.\n",
+    ),
+});
+
+/**
+ * @summary List external users (managers + client users) — owner only
+ */
+export const ListTeamUsersResponseItem = zod.object({
+  id: zod.string(),
+  username: zod.string().nullish(),
+  role: zod.enum(["owner", "manager", "client_user"]),
+  clientIds: zod.array(zod.number()),
+  createdAt: zod.coerce.date(),
+});
+export const ListTeamUsersResponse = zod.array(ListTeamUsersResponseItem);
+
+/**
+ * @summary Create an external user (owner only)
+ */
+export const createTeamUserBodyUsernameMin = 3;
+
+export const createTeamUserBodyPasswordMin = 8;
+
+export const CreateTeamUserBody = zod.object({
+  username: zod.string().min(createTeamUserBodyUsernameMin),
+  password: zod.string().min(createTeamUserBodyPasswordMin),
+  role: zod.enum(["manager", "client_user"]),
+  clientIds: zod.array(zod.number()).optional(),
+});
+
+/**
+ * @summary Update an external user's client assignments (owner only)
+ */
+export const UpdateTeamUserParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const UpdateTeamUserBody = zod.object({
+  clientIds: zod.array(zod.number()).optional(),
+});
+
+export const UpdateTeamUserResponse = zod.object({
+  id: zod.string(),
+  username: zod.string().nullish(),
+  role: zod.enum(["owner", "manager", "client_user"]),
+  clientIds: zod.array(zod.number()),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Revoke an external user's access (owner only)
+ */
+export const DeleteTeamUserParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+/**
+ * @summary Reset an external user's password (owner only)
+ */
+export const ResetTeamUserPasswordParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const resetTeamUserPasswordBodyPasswordMin = 8;
+
+export const ResetTeamUserPasswordBody = zod.object({
+  password: zod.string().min(resetTeamUserPasswordBodyPasswordMin),
+});
+
+export const ResetTeamUserPasswordResponse = zod.object({
+  ok: zod.boolean(),
+});

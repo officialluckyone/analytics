@@ -21,6 +21,8 @@ import type {
   Client,
   ClientWithCredentials,
   CreateClientInput,
+  CreateTeamUserInput,
+  CurrentUser,
   DisconnectGoogle200,
   ErrorEnvelope,
   GA4ConversionEvents,
@@ -37,10 +39,14 @@ import type {
   NotFoundResponse,
   PlatformErrorResponse,
   PlatformNotConfiguredResponse,
+  ResetPasswordInput,
+  ResetTeamUserPassword200,
   SheetsData,
   SummaryData,
+  TeamUser,
   UnauthorizedResponse,
   UpdateClientInput,
+  UpdateTeamUserInput,
   UploadUrlRequest,
   UploadUrlResponse,
 } from "./api.schemas";
@@ -1692,4 +1698,507 @@ export const useDisconnectGoogle = <
   TContext
 > => {
   return useMutation(getDisconnectGoogleMutationOptions(options));
+};
+
+/**
+ * @summary Get the authenticated user's role + assigned client IDs
+ */
+export const getGetCurrentUserUrl = () => {
+  return `/api/me`;
+};
+
+export const getCurrentUser = async (
+  options?: RequestInit,
+): Promise<CurrentUser> => {
+  return customFetch<CurrentUser>(getGetCurrentUserUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetCurrentUserQueryKey = () => {
+  return [`/api/me`] as const;
+};
+
+export const getGetCurrentUserQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCurrentUser>>,
+  TError = ErrorType<UnauthorizedResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCurrentUser>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetCurrentUserQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getCurrentUser>>> = ({
+    signal,
+  }) => getCurrentUser({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCurrentUser>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetCurrentUserQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCurrentUser>>
+>;
+export type GetCurrentUserQueryError = ErrorType<UnauthorizedResponse>;
+
+/**
+ * @summary Get the authenticated user's role + assigned client IDs
+ */
+
+export function useGetCurrentUser<
+  TData = Awaited<ReturnType<typeof getCurrentUser>>,
+  TError = ErrorType<UnauthorizedResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCurrentUser>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCurrentUserQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List external users (managers + client users) — owner only
+ */
+export const getListTeamUsersUrl = () => {
+  return `/api/team/users`;
+};
+
+export const listTeamUsers = async (
+  options?: RequestInit,
+): Promise<TeamUser[]> => {
+  return customFetch<TeamUser[]>(getListTeamUsersUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListTeamUsersQueryKey = () => {
+  return [`/api/team/users`] as const;
+};
+
+export const getListTeamUsersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listTeamUsers>>,
+  TError = ErrorType<UnauthorizedResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listTeamUsers>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListTeamUsersQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listTeamUsers>>> = ({
+    signal,
+  }) => listTeamUsers({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listTeamUsers>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListTeamUsersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listTeamUsers>>
+>;
+export type ListTeamUsersQueryError = ErrorType<UnauthorizedResponse>;
+
+/**
+ * @summary List external users (managers + client users) — owner only
+ */
+
+export function useListTeamUsers<
+  TData = Awaited<ReturnType<typeof listTeamUsers>>,
+  TError = ErrorType<UnauthorizedResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listTeamUsers>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListTeamUsersQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create an external user (owner only)
+ */
+export const getCreateTeamUserUrl = () => {
+  return `/api/team/users`;
+};
+
+export const createTeamUser = async (
+  createTeamUserInput: CreateTeamUserInput,
+  options?: RequestInit,
+): Promise<TeamUser> => {
+  return customFetch<TeamUser>(getCreateTeamUserUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createTeamUserInput),
+  });
+};
+
+export const getCreateTeamUserMutationOptions = <
+  TError = ErrorType<BadRequestResponse | UnauthorizedResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createTeamUser>>,
+    TError,
+    { data: BodyType<CreateTeamUserInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createTeamUser>>,
+  TError,
+  { data: BodyType<CreateTeamUserInput> },
+  TContext
+> => {
+  const mutationKey = ["createTeamUser"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createTeamUser>>,
+    { data: BodyType<CreateTeamUserInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createTeamUser(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateTeamUserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createTeamUser>>
+>;
+export type CreateTeamUserMutationBody = BodyType<CreateTeamUserInput>;
+export type CreateTeamUserMutationError = ErrorType<
+  BadRequestResponse | UnauthorizedResponse
+>;
+
+/**
+ * @summary Create an external user (owner only)
+ */
+export const useCreateTeamUser = <
+  TError = ErrorType<BadRequestResponse | UnauthorizedResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createTeamUser>>,
+    TError,
+    { data: BodyType<CreateTeamUserInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createTeamUser>>,
+  TError,
+  { data: BodyType<CreateTeamUserInput> },
+  TContext
+> => {
+  return useMutation(getCreateTeamUserMutationOptions(options));
+};
+
+/**
+ * @summary Update an external user's client assignments (owner only)
+ */
+export const getUpdateTeamUserUrl = (id: string) => {
+  return `/api/team/users/${id}`;
+};
+
+export const updateTeamUser = async (
+  id: string,
+  updateTeamUserInput: UpdateTeamUserInput,
+  options?: RequestInit,
+): Promise<TeamUser> => {
+  return customFetch<TeamUser>(getUpdateTeamUserUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateTeamUserInput),
+  });
+};
+
+export const getUpdateTeamUserMutationOptions = <
+  TError = ErrorType<BadRequestResponse | UnauthorizedResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTeamUser>>,
+    TError,
+    { id: string; data: BodyType<UpdateTeamUserInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateTeamUser>>,
+  TError,
+  { id: string; data: BodyType<UpdateTeamUserInput> },
+  TContext
+> => {
+  const mutationKey = ["updateTeamUser"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateTeamUser>>,
+    { id: string; data: BodyType<UpdateTeamUserInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateTeamUser(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateTeamUserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateTeamUser>>
+>;
+export type UpdateTeamUserMutationBody = BodyType<UpdateTeamUserInput>;
+export type UpdateTeamUserMutationError = ErrorType<
+  BadRequestResponse | UnauthorizedResponse
+>;
+
+/**
+ * @summary Update an external user's client assignments (owner only)
+ */
+export const useUpdateTeamUser = <
+  TError = ErrorType<BadRequestResponse | UnauthorizedResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTeamUser>>,
+    TError,
+    { id: string; data: BodyType<UpdateTeamUserInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateTeamUser>>,
+  TError,
+  { id: string; data: BodyType<UpdateTeamUserInput> },
+  TContext
+> => {
+  return useMutation(getUpdateTeamUserMutationOptions(options));
+};
+
+/**
+ * @summary Revoke an external user's access (owner only)
+ */
+export const getDeleteTeamUserUrl = (id: string) => {
+  return `/api/team/users/${id}`;
+};
+
+export const deleteTeamUser = async (
+  id: string,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteTeamUserUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteTeamUserMutationOptions = <
+  TError = ErrorType<UnauthorizedResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteTeamUser>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteTeamUser>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteTeamUser"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteTeamUser>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteTeamUser(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteTeamUserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteTeamUser>>
+>;
+
+export type DeleteTeamUserMutationError = ErrorType<UnauthorizedResponse>;
+
+/**
+ * @summary Revoke an external user's access (owner only)
+ */
+export const useDeleteTeamUser = <
+  TError = ErrorType<UnauthorizedResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteTeamUser>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteTeamUser>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteTeamUserMutationOptions(options));
+};
+
+/**
+ * @summary Reset an external user's password (owner only)
+ */
+export const getResetTeamUserPasswordUrl = (id: string) => {
+  return `/api/team/users/${id}/password`;
+};
+
+export const resetTeamUserPassword = async (
+  id: string,
+  resetPasswordInput: ResetPasswordInput,
+  options?: RequestInit,
+): Promise<ResetTeamUserPassword200> => {
+  return customFetch<ResetTeamUserPassword200>(
+    getResetTeamUserPasswordUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(resetPasswordInput),
+    },
+  );
+};
+
+export const getResetTeamUserPasswordMutationOptions = <
+  TError = ErrorType<BadRequestResponse | UnauthorizedResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resetTeamUserPassword>>,
+    TError,
+    { id: string; data: BodyType<ResetPasswordInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof resetTeamUserPassword>>,
+  TError,
+  { id: string; data: BodyType<ResetPasswordInput> },
+  TContext
+> => {
+  const mutationKey = ["resetTeamUserPassword"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof resetTeamUserPassword>>,
+    { id: string; data: BodyType<ResetPasswordInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return resetTeamUserPassword(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ResetTeamUserPasswordMutationResult = NonNullable<
+  Awaited<ReturnType<typeof resetTeamUserPassword>>
+>;
+export type ResetTeamUserPasswordMutationBody = BodyType<ResetPasswordInput>;
+export type ResetTeamUserPasswordMutationError = ErrorType<
+  BadRequestResponse | UnauthorizedResponse
+>;
+
+/**
+ * @summary Reset an external user's password (owner only)
+ */
+export const useResetTeamUserPassword = <
+  TError = ErrorType<BadRequestResponse | UnauthorizedResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resetTeamUserPassword>>,
+    TError,
+    { id: string; data: BodyType<ResetPasswordInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof resetTeamUserPassword>>,
+  TError,
+  { id: string; data: BodyType<ResetPasswordInput> },
+  TContext
+> => {
+  return useMutation(getResetTeamUserPasswordMutationOptions(options));
 };

@@ -32,9 +32,10 @@ import { db } from "@workspace/db";
 import { clientsTable, clientCredentialsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import type { OAuth2Client } from "google-auth-library";
-import { requireAuth } from "../middlewares/requireAuth";
+import { requireAuth, userCanAccessClient } from "../middlewares/requireAuth";
 import type { AuthenticatedRequest } from "../middlewares/requireAuth";
-import { getAuthenticatedOAuth2Client } from "./auth";
+import type { Request, Response, NextFunction } from "express";
+import { getWorkspaceOAuth2Client } from "./auth";
 import { parsePeriod } from "../lib/dateRange";
 import { analyticsCache, cacheKey } from "../lib/cache";
 import {
@@ -59,6 +60,29 @@ import {
 import { fetchSheetsData, type SheetsData } from "../integrations/sheets";
 
 const router = Router({ mergeParams: true });
+
+/**
+ * Ensures the authenticated user has access to the :id client.
+ * Mounted right after requireAuth so every analytics handler is gated.
+ */
+function requireClientAccess(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  const id = parseInt((req.params as { id?: string }).id ?? "", 10);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid client ID" });
+    return;
+  }
+  if (!userCanAccessClient(req as AuthenticatedRequest, id)) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+  next();
+}
+
+router.use(requireAuth, requireClientAccess);
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -113,10 +137,12 @@ function withCachedFlag(payload: unknown): Record<string, unknown> {
 }
 
 async function tryGetAuth(
-  userId: string,
+  _userId: string,
 ): Promise<{ auth: OAuth2Client } | { authError: PlatformErrorPayload }> {
   try {
-    const auth = await getAuthenticatedOAuth2Client(userId);
+    // Always use the workspace owner's Google credentials. External users
+    // (managers, client_users) never connect their own Google account.
+    const auth = await getWorkspaceOAuth2Client();
     return { auth };
   } catch (err) {
     return {

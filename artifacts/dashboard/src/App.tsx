@@ -9,6 +9,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { setAuthTokenGetter } from "@workspace/api-client-react";
+import { useMe } from "@/hooks/use-me";
 
 const Clients = lazy(() => import("@/pages/clients"));
 const NewClient = lazy(() => import("@/pages/new-client"));
@@ -23,6 +24,8 @@ const ClientMetaAdsPage = lazy(() => import("@/pages/client-meta-ads"));
 const ClientConversions = lazy(() => import("@/pages/client-conversions"));
 const ClientRawData = lazy(() => import("@/pages/client-raw-data"));
 const TeamSettings = lazy(() => import("@/pages/team-settings"));
+const PortalSignIn = lazy(() => import("@/pages/portal-sign-in"));
+const NoAccess = lazy(() => import("@/pages/no-access"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 function PageSkeleton() {
@@ -155,28 +158,119 @@ function ClerkAuthTokenBridge() {
   return null;
 }
 
+/**
+ * Lands an authenticated user on the right starting screen for their role:
+ *  - client_user → straight to their one assigned client's Overview
+ *  - manager / owner → the client list
+ *  - signed-out → owner sign-in page (/sign-in)
+ */
 function HomeRoute() {
   const { isLoaded, isSignedIn } = useAuth();
+  const { me, isLoading: meLoading, isError } = useMe();
 
   if (!isLoaded) {
     return <div className="min-h-screen bg-background" />;
   }
-
-  if (isSignedIn) {
-    return <Clients />;
+  if (!isSignedIn) {
+    return <Redirect to="/sign-in" />;
   }
-
-  return <Redirect to="/sign-in" />;
+  if (isError) {
+    return <NoAccess message="Your account isn't provisioned for this workspace. Please ask the workspace owner to invite you." />;
+  }
+  if (meLoading || !me) {
+    return <PageSkeleton />;
+  }
+  if (me.role === "client_user") {
+    const id = me.assignedClientIds?.[0];
+    if (id) return <Redirect to={`/clients/${id}`} />;
+    return <NoAccess message="Your account isn't assigned to a client yet. Please contact your account manager." />;
+  }
+  return <Clients />;
 }
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
+/**
+ * Gate that ensures the signed-in user can access this :id client.
+ * Used to wrap every per-client route so a manager or client_user can't
+ * read another tenant's data simply by typing the URL.
+ */
+function ClientAccessGate({
+  id,
+  children,
+  ownerOnly = false,
+}: {
+  id: number;
+  children: React.ReactNode;
+  ownerOnly?: boolean;
+}) {
+  const { me, isLoading, isError } = useMe();
+  if (isError) return <NoAccess />;
+  if (isLoading || !me) return <PageSkeleton />;
+  if (ownerOnly && me.role !== "owner") {
+    return <NoAccess message="Only the account owner can access this page." />;
+  }
+  if (me.role !== "owner") {
+    const allowed = (me.assignedClientIds ?? []).includes(id);
+    if (!allowed) return <NoAccess />;
+  }
+  // Client users can only view their own client — block sibling client URLs.
+  if (me.role === "client_user" && me.assignedClientIds?.[0] !== id) {
+    return <NoAccess />;
+  }
+  return <>{children}</>;
+}
+
+function ProtectedRoute({
+  children,
+  ownerOnly = false,
+}: {
+  children: React.ReactNode;
+  ownerOnly?: boolean;
+}) {
   return (
     <>
-      <Show when="signed-in">{children}</Show>
+      <Show when="signed-in">
+        {ownerOnly ? <OwnerOnly>{children}</OwnerOnly> : children}
+      </Show>
       <Show when="signed-out">
         <Redirect to="/" />
       </Show>
     </>
+  );
+}
+
+function OwnerOnly({ children }: { children: React.ReactNode }) {
+  const { me, isLoading, isError } = useMe();
+  if (isError) return <NoAccess />;
+  if (isLoading || !me) return <PageSkeleton />;
+  if (me.role !== "owner") {
+    return <NoAccess message="Only the account owner can access this page." />;
+  }
+  return <>{children}</>;
+}
+
+function PerClientRoute({
+  path,
+  children,
+  ownerOnly = false,
+}: {
+  path: string;
+  children: React.ReactNode;
+  ownerOnly?: boolean;
+}) {
+  return (
+    <Route path={path}>
+      {(params) => {
+        const id = parseInt((params as { id?: string }).id ?? "", 10);
+        if (isNaN(id)) return <NotFound />;
+        return (
+          <ProtectedRoute>
+            <ClientAccessGate id={id} ownerOnly={ownerOnly}>
+              {children}
+            </ClientAccessGate>
+          </ProtectedRoute>
+        );
+      }}
+    </Route>
   );
 }
 
@@ -187,49 +281,47 @@ function Router() {
       <Route path="/login" component={SignInPage} />
       <Route path="/sign-in/*?" component={SignInPage} />
       <Route path="/sign-up/*?" component={SignUpPage} />
+      <Route path="/portal/*?" component={PortalSignIn} />
       <Route path="/clients">
-        <ProtectedRoute><Clients /></ProtectedRoute>
+        <ProtectedRoute><RoleAwareClients /></ProtectedRoute>
       </Route>
       <Route path="/clients/new">
-        <ProtectedRoute><NewClient /></ProtectedRoute>
+        <ProtectedRoute ownerOnly><NewClient /></ProtectedRoute>
       </Route>
-      {/* Client sub-pages — must come before /clients/:id */}
-      <Route path="/clients/:id/settings">
-        <ProtectedRoute><ClientSettings /></ProtectedRoute>
-      </Route>
-      <Route path="/clients/:id/monthly">
-        <ProtectedRoute><ClientMonthly /></ProtectedRoute>
-      </Route>
-      <Route path="/clients/:id/weekly">
-        <ProtectedRoute><ClientWeekly /></ProtectedRoute>
-      </Route>
-      <Route path="/clients/:id/daily">
-        <ProtectedRoute><ClientDaily /></ProtectedRoute>
-      </Route>
-      <Route path="/clients/:id/analytics">
-        <ProtectedRoute><ClientAnalyticsPage /></ProtectedRoute>
-      </Route>
-      <Route path="/clients/:id/google-ads">
-        <ProtectedRoute><ClientGoogleAdsPage /></ProtectedRoute>
-      </Route>
-      <Route path="/clients/:id/meta-ads">
-        <ProtectedRoute><ClientMetaAdsPage /></ProtectedRoute>
-      </Route>
-      <Route path="/clients/:id/conversions">
-        <ProtectedRoute><ClientConversions /></ProtectedRoute>
-      </Route>
-      <Route path="/clients/:id/raw-data">
-        <ProtectedRoute><ClientRawData /></ProtectedRoute>
-      </Route>
-      <Route path="/clients/:id">
-        <ProtectedRoute><ClientDashboard /></ProtectedRoute>
-      </Route>
+      <PerClientRoute path="/clients/:id/settings" ownerOnly>
+        <ClientSettings />
+      </PerClientRoute>
+      <PerClientRoute path="/clients/:id/monthly"><ClientMonthly /></PerClientRoute>
+      <PerClientRoute path="/clients/:id/weekly"><ClientWeekly /></PerClientRoute>
+      <PerClientRoute path="/clients/:id/daily"><ClientDaily /></PerClientRoute>
+      <PerClientRoute path="/clients/:id/analytics"><ClientAnalyticsPage /></PerClientRoute>
+      <PerClientRoute path="/clients/:id/google-ads"><ClientGoogleAdsPage /></PerClientRoute>
+      <PerClientRoute path="/clients/:id/meta-ads"><ClientMetaAdsPage /></PerClientRoute>
+      <PerClientRoute path="/clients/:id/conversions"><ClientConversions /></PerClientRoute>
+      <PerClientRoute path="/clients/:id/raw-data"><ClientRawData /></PerClientRoute>
+      <PerClientRoute path="/clients/:id"><ClientDashboard /></PerClientRoute>
       <Route path="/settings">
-        <ProtectedRoute><TeamSettings /></ProtectedRoute>
+        <ProtectedRoute ownerOnly><TeamSettings /></ProtectedRoute>
       </Route>
       <Route component={NotFound} />
     </Switch>
   );
+}
+
+/**
+ * Renders the client list for owners/managers, but for client_users
+ * silently redirects to their single client.
+ */
+function RoleAwareClients() {
+  const { me, isLoading, isError } = useMe();
+  if (isError) return <NoAccess />;
+  if (isLoading || !me) return <PageSkeleton />;
+  if (me.role === "client_user") {
+    const id = me.assignedClientIds?.[0];
+    if (id) return <Redirect to={`/clients/${id}`} />;
+    return <NoAccess message="Your account isn't assigned to a client yet." />;
+  }
+  return <Clients />;
 }
 
 function ClerkProviderWithRoutes() {

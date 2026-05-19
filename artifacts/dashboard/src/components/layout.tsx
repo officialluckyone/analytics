@@ -24,17 +24,19 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useGetClient, getGetClientQueryKey } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
-
-const globalNav = [
-  { href: "/clients", label: "Clients", icon: Users },
-  { href: "/settings", label: "Settings", icon: Settings },
-];
+import { useMe } from "@/hooks/use-me";
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const { user } = useUser();
   const { signOut } = useClerk();
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { isOwner } = useMe();
+
+  const globalNav = [
+    { href: "/clients", label: "Clients", icon: Users },
+    ...(isOwner ? [{ href: "/settings", label: "Settings", icon: Settings }] : []),
+  ];
 
   return (
     <div className="flex h-screen bg-background overflow-hidden">
@@ -133,7 +135,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   );
 }
 
-const CLIENT_NAV = (id: number) => [
+const CLIENT_NAV = (id: number, isOwner: boolean) => [
   { href: `/clients/${id}`, label: "Overview", icon: LayoutDashboard, exact: true },
   { href: `/clients/${id}/monthly`, label: "Monthly", icon: CalendarRange },
   { href: `/clients/${id}/weekly`, label: "Weekly", icon: CalendarDays },
@@ -143,7 +145,9 @@ const CLIENT_NAV = (id: number) => [
   { href: `/clients/${id}/meta-ads`, label: "Meta Ads", icon: Share2 },
   { href: `/clients/${id}/conversions`, label: "Conversions", icon: TrendingUp },
   { href: `/clients/${id}/raw-data`, label: "Raw Data", icon: Database },
-  { href: `/clients/${id}/settings`, label: "Settings", icon: Settings },
+  ...(isOwner
+    ? [{ href: `/clients/${id}/settings`, label: "Settings", icon: Settings }]
+    : []),
 ];
 
 export function ClientLayout({ children }: { children: React.ReactNode }) {
@@ -153,12 +157,13 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
   const { user } = useUser();
   const { signOut } = useClerk();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { isOwner, canSeeClientList } = useMe();
 
   const { data: client, isLoading: clientLoading } = useGetClient(clientId, {
     query: { enabled: !!clientId && !isNaN(clientId), queryKey: getGetClientQueryKey(clientId) },
   });
 
-  const navItems = CLIENT_NAV(clientId);
+  const navItems = CLIENT_NAV(clientId, isOwner);
 
   function isActive(href: string, exact?: boolean) {
     if (exact) return location === href;
@@ -181,17 +186,19 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
           <span className="font-semibold text-sidebar-foreground tracking-tight">DataLens</span>
         </div>
 
-        <div className="px-2 pt-3">
-          <Link
-            href="/clients"
-            onClick={() => setMobileOpen(false)}
-            data-testid="nav-home"
-            className="flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4 shrink-0" />
-            Home
-          </Link>
-        </div>
+        {canSeeClientList && (
+          <div className="px-2 pt-3">
+            <Link
+              href="/clients"
+              onClick={() => setMobileOpen(false)}
+              data-testid="nav-home"
+              className="flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              Clients
+            </Link>
+          </div>
+        )}
 
         <div className="px-4 py-3">
           {clientLoading ? (

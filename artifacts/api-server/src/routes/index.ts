@@ -4,11 +4,15 @@ import clientsRouter from "./clients";
 import authRouter from "./auth";
 import analyticsRouter from "./analytics";
 import storageRouter from "./storage";
+import teamRouter from "./team";
+import meRouter from "./me";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use(storageRouter);
+router.use("/me", meRouter);
+router.use("/team", teamRouter);
 router.use("/clients", clientsRouter);
 router.use("/auth", authRouter);
 

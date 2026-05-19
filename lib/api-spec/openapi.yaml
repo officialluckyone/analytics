@@ -18,6 +18,10 @@ tags:
     description: Platform analytics data
   - name: Storage
     description: Object storage upload and serving endpoints.
+  - name: me
+    description: Current authenticated user identity
+  - name: team
+    description: Owner-only team / external user management
 paths:
   /healthz:
     get:
@@ -443,6 +447,148 @@ paths:
                 properties:
                   disconnected:
                     type: boolean
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /me:
+    get:
+      operationId: getCurrentUser
+      tags: [me]
+      summary: Get the authenticated user's role + assigned client IDs
+      security:
+        - clerkAuth: []
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /team/users:
+    get:
+      operationId: listTeamUsers
+      tags: [team]
+      summary: List external users (managers + client users) — owner only
+      security:
+        - clerkAuth: []
+      responses:
+        "200":
+          description: External users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TeamUser"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createTeamUser
+      tags: [team]
+      summary: Create an external user (owner only)
+      security:
+        - clerkAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTeamUserInput"
+      responses:
+        "201":
+          description: Created user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamUser"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /team/users/{id}:
+    patch:
+      operationId: updateTeamUser
+      tags: [team]
+      summary: Update an external user's client assignments (owner only)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTeamUserInput"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamUser"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    delete:
+      operationId: deleteTeamUser
+      tags: [team]
+      summary: Revoke an external user's access (owner only)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /team/users/{id}/password:
+    post:
+      operationId: resetTeamUserPassword
+      tags: [team]
+      summary: Reset an external user's password (owner only)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordInput"
+      responses:
+        "200":
+          description: Password reset
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required: [ok]
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -973,13 +1119,94 @@ components:
         error:
           type: string
 
+    UserRole:
+      type: string
+      enum: [owner, manager, client_user]
+
+    CurrentUser:
+      type: object
+      required: [userId, role]
+      properties:
+        userId:
+          type: string
+        role:
+          $ref: "#/components/schemas/UserRole"
+        assignedClientIds:
+          type: array
+          nullable: true
+          description: >
+            Client IDs this user can access. `null` for owners (they implicitly
+            have access to every client). An empty array for managers with no
+            assignments. Exactly one element for client_users.
+          items:
+            type: integer
+
+    TeamUser:
+      type: object
+      required: [id, role, clientIds, createdAt]
+      properties:
+        id:
+          type: string
+        username:
+          type: string
+          nullable: true
+        role:
+          $ref: "#/components/schemas/UserRole"
+        clientIds:
+          type: array
+          items:
+            type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateTeamUserInput:
+      type: object
+      required: [username, password, role]
+      properties:
+        username:
+          type: string
+          minLength: 3
+        password:
+          type: string
+          minLength: 8
+        role:
+          type: string
+          enum: [manager, client_user]
+        clientIds:
+          type: array
+          items:
+            type: integer
+
+    UpdateTeamUserInput:
+      type: object
+      properties:
+        clientIds:
+          type: array
+          items:
+            type: integer
+
+    ResetPasswordInput:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          minLength: 8
+
   responses:
     Unauthorized:
       description: Unauthorized
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ErrorResponse"
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Forbidden:
+      description: Forbidden — the authenticated user lacks the required role or client assignment.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
     NotFound:
       description: Not found
       content:

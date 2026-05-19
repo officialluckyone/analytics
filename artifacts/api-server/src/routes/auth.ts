@@ -1,9 +1,9 @@
 import { Router } from "express";
 import { google } from "googleapis";
 import { db } from "@workspace/db";
-import { googleTokensTable } from "@workspace/db";
+import { googleTokensTable, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { requireAuth } from "../middlewares/requireAuth";
+import { requireAuth, requireOwner } from "../middlewares/requireAuth";
 import type { AuthenticatedRequest } from "../middlewares/requireAuth";
 import { createOAuthState, verifyOAuthState } from "../lib/oauthState";
 import { encryptToken, decryptToken } from "../lib/tokenEncryption";
@@ -31,7 +31,7 @@ const SCOPES = [
 // Supports two response modes:
 //   - Accept: application/json  → returns { url } (for fetch-then-redirect flows)
 //   - Otherwise                 → 302 redirect to Google (for direct browser navigation)
-router.get("/google", requireAuth, (req, res) => {
+router.get("/google", requireAuth, requireOwner, (req, res) => {
   const userId = (req as AuthenticatedRequest).userId;
   const oauth2Client = getOAuth2Client();
   const state = createOAuthState(userId);
@@ -115,7 +115,7 @@ router.get("/google/callback", async (req, res): Promise<void> => {
   }
 });
 
-router.get("/google/status", requireAuth, async (req, res) => {
+router.get("/google/status", requireAuth, requireOwner, async (req, res) => {
   // If a shared refresh token is configured server-side, report as connected
   if (process.env.GOOGLE_REFRESH_TOKEN) {
     res.json({
@@ -148,7 +148,7 @@ router.get("/google/status", requireAuth, async (req, res) => {
   }
 });
 
-router.delete("/google", requireAuth, async (req, res) => {
+router.delete("/google", requireAuth, requireOwner, async (req, res) => {
   const userId = (req as AuthenticatedRequest).userId;
   try {
     await db
@@ -185,6 +185,48 @@ export async function getAuthenticatedOAuth2Client(userId: string) {
     .from(googleTokensTable)
     .where(eq(googleTokensTable.userId, userId))
     .limit(1);
+  return buildClientFromTokenRow(userId, tokenRow);
+}
+
+/**
+ * Returns a Google OAuth2 client using the workspace owner's stored token.
+ * This is the credential used for all client-data fetches (GA4, Ads,
+ * Sheets) regardless of which role is making the API request — managers
+ * and client_users can never connect their own Google account, so all
+ * analytics traffic is signed by the owner's single shared Google identity.
+ */
+export async function getWorkspaceOAuth2Client() {
+  const sharedRefreshToken = process.env.GOOGLE_REFRESH_TOKEN;
+  if (sharedRefreshToken) {
+    const oauth2Client = getOAuth2Client();
+    oauth2Client.setCredentials({ refresh_token: sharedRefreshToken });
+    return oauth2Client;
+  }
+
+  const [owner] = await db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .where(eq(usersTable.role, "owner"))
+    .limit(1);
+
+  if (!owner) {
+    throw new Error(
+      "No workspace owner is configured. The owner must sign in first.",
+    );
+  }
+
+  const [tokenRow] = await db
+    .select()
+    .from(googleTokensTable)
+    .where(eq(googleTokensTable.userId, owner.id))
+    .limit(1);
+  return buildClientFromTokenRow(owner.id, tokenRow);
+}
+
+function buildClientFromTokenRow(
+  userId: string,
+  tokenRow: typeof googleTokensTable.$inferSelect | undefined,
+) {
 
   if (!tokenRow) {
     throw new Error(
