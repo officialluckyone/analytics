@@ -103,13 +103,15 @@ interface ClientCardProps {
 function ClientCard({ client }: ClientCardProps) {
   const [, navigate] = useLocation();
   const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const active = hovered || focused;
   const configured = isConfigured(client.credentialsConfigured);
 
   const summaryParams = { period: "last4weeks" as const };
   const { data: summary, isLoading: summaryLoading } = useGetClientSummary(
     client.id,
     summaryParams,
-    { query: { enabled: hovered && configured, queryKey: getGetClientSummaryQueryKey(client.id, summaryParams) } },
+    { query: { enabled: active && configured, queryKey: getGetClientSummaryQueryKey(client.id, summaryParams) } },
   );
 
   return (
@@ -120,6 +122,8 @@ function ClientCard({ client }: ClientCardProps) {
       onKeyDown={(e) => e.key === "Enter" && navigate(`/clients/${client.id}`)}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       className="group relative bg-card border border-border rounded-lg p-5 hover:border-primary/40 hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       data-testid={`card-client-${client.id}`}
     >
@@ -159,10 +163,10 @@ function ClientCard({ client }: ClientCardProps) {
 
       {/* Hover overlay — covers card content with key insights without changing card size */}
       <div
-        aria-hidden={!hovered}
+        aria-hidden={!active}
         className={cn(
           "absolute inset-0 rounded-lg bg-card p-5 flex flex-col transition-all duration-200 ease-out",
-          hovered
+          active
             ? "opacity-100 translate-y-0 pointer-events-auto"
             : "opacity-0 translate-y-1 pointer-events-none",
         )}
