@@ -13,7 +13,7 @@ export default function Home() {
           <span className="font-semibold text-foreground tracking-tight">DataLens</span>
         </div>
         <div className="flex items-center gap-2">
-          <Link href="/sign-in">
+          <Link href="/portal">
             <Button variant="ghost" size="sm" data-testid="link-sign-in">Sign in</Button>
           </Link>
         </div>
@@ -32,7 +32,7 @@ export default function Home() {
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-3 mb-14">
-            <Link href="/sign-in">
+            <Link href="/portal">
               <Button size="lg" data-testid="button-get-started">
                 Sign in to DataLens
               </Button>

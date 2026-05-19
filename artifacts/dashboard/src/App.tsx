@@ -109,7 +109,7 @@ function SignInPage() {
     <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4">
       <SignIn
         routing="path"
-        path={`${basePath}/sign-in`}
+        path={`${basePath}/admin`}
         signUpUrl={`${basePath}/sign-up`}
       />
     </div>
@@ -162,7 +162,7 @@ function ClerkAuthTokenBridge() {
  * Lands an authenticated user on the right starting screen for their role:
  *  - client_user → straight to their one assigned client's Overview
  *  - manager / owner → the client list
- *  - signed-out → owner sign-in page (/sign-in)
+ *  - signed-out → portal sign-in page (/portal)
  */
 function HomeRoute() {
   const { isLoaded, isSignedIn } = useAuth();
@@ -172,7 +172,7 @@ function HomeRoute() {
     return <div className="min-h-screen bg-background" />;
   }
   if (!isSignedIn) {
-    return <Redirect to="/sign-in" />;
+    return <Redirect to="/portal" />;
   }
   if (isError) {
     return <NoAccess message="Your account isn't provisioned for this workspace. Please ask the workspace owner to invite you." />;
@@ -280,6 +280,7 @@ function Router() {
       <Route path="/" component={HomeRoute} />
       <Route path="/login" component={SignInPage} />
       <Route path="/sign-in/*?" component={SignInPage} />
+      <Route path="/admin/*?" component={SignInPage} />
       <Route path="/sign-up/*?" component={SignUpPage} />
       <Route path="/portal/*?" component={PortalSignIn} />
       <Route path="/clients">
@@ -332,7 +333,7 @@ function ClerkProviderWithRoutes() {
       publishableKey={clerkPubKey!}
       proxyUrl={clerkProxyUrl}
       appearance={clerkAppearance}
-      signInUrl={`${basePath}/sign-in`}
+      signInUrl={`${basePath}/admin`}
       signUpUrl={`${basePath}/sign-up`}
       localization={{
         signIn: {
