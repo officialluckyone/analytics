@@ -374,6 +374,10 @@ export default function ClientSettings() {
   const { toast } = useToast();
 
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  // Tracks the last persisted (or freshly loaded) logoUrl so we can detect
+  // logo-only edits — the file upload/remove flow lives outside react-hook-form
+  // and would otherwise leave formState.isDirty false, disabling Save.
+  const [savedLogoUrl, setSavedLogoUrl] = useState<string | null>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -434,8 +438,11 @@ export default function ClientSettings() {
           (client.credentials?.conversionEventMap as Record<string, EventCategory> | undefined) ?? {},
       });
       setLogoUrl(client.logoUrl ?? null);
+      setSavedLogoUrl(client.logoUrl ?? null);
     }
   }, [client, form]);
+
+  const logoDirty = (logoUrl ?? null) !== (savedLogoUrl ?? null);
 
   function onSubmit(values: FormValues) {
     const newToken = values.metaAccessToken?.trim();
@@ -489,7 +496,14 @@ export default function ClientSettings() {
               (savedCreds?.conversionEventMap as Record<string, EventCategory> | undefined) ??
               values.conversionEventMap,
           });
-          if (saved.logoUrl !== undefined) setLogoUrl(saved.logoUrl ?? null);
+          if (saved.logoUrl !== undefined) {
+            setLogoUrl(saved.logoUrl ?? null);
+            setSavedLogoUrl(saved.logoUrl ?? null);
+          } else {
+            // Mutation didn't return logoUrl explicitly — assume the value we
+            // submitted is now the persisted one so the Save button disables.
+            setSavedLogoUrl(logoUrl);
+          }
 
           queryClient.invalidateQueries({ queryKey: getGetClientQueryKey(clientId) });
           queryClient.invalidateQueries({ queryKey: getListClientsQueryKey() });
@@ -860,7 +874,7 @@ export default function ClientSettings() {
                   type="submit"
                   size="sm"
                   disabled={
-                    !form.formState.isDirty ||
+                    (!form.formState.isDirty && !logoDirty) ||
                     updateClient.isPending ||
                     isUploading
                   }
