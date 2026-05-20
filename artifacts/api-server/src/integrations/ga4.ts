@@ -18,9 +18,17 @@ import type { DateRange } from "../lib/dateRange";
 
 const PHONE_CALL_EVENT = "phone_call_click";
 
-/** Default category for an unmapped event — keeps backward-compatible behaviour. */
+/**
+ * Default category for an unmapped event.
+ * Any GA4 event whose name contains "phone_call" / "phone call"
+ * (case-insensitive) is treated as a phone call by default — matches what the
+ * client-settings UI shows as the inferred default so the two cannot drift.
+ * Everything else defaults to webform.
+ */
 function defaultCategoryFor(eventName: string): "phone" | "webform" {
-  return eventName === PHONE_CALL_EVENT ? "phone" : "webform";
+  const n = eventName.toLowerCase();
+  if (n.includes("phone_call") || n.includes("phone call")) return "phone";
+  return "webform";
 }
 
 /** Maps GA4 event names to human-readable conversion type labels. */

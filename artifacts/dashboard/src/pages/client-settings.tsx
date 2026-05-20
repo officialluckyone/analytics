@@ -326,13 +326,14 @@ function ConversionEventsEditor({
   return (
     <div className="space-y-2" data-testid="ga4-events-list">
       {events.map((eventName) => {
-        // When no explicit override has been saved, fall back to the inferred
-        // default so the dropdown matches how the backend actually categorises
-        // the event (phone_call_* → Phone, everything else → Webform). The
-        // user's selection is always persisted explicitly into the map.
+        // "Default" means: no explicit override is saved — let the backend
+        // categorise the event using its built-in rules (phone_call_* → phone,
+        // everything else → webform; both sides use the same logic so the
+        // dropdown label below previews what the backend will pick).
+        const override = value[eventName];
+        const current: EventCategory | "default" = override ?? "default";
         const inferred = inferredDefaultCategory(eventName);
-        const current: EventCategory = value[eventName] ?? inferred;
-        const isPhoneDefault = looksLikePhoneCall(eventName);
+        const inferredLabel = inferred === "phone" ? "Phone" : "Webform";
         return (
           <div
             key={eventName}
@@ -340,23 +341,19 @@ function ConversionEventsEditor({
           >
             <span className="flex-1 truncate font-mono text-xs" title={eventName}>
               {eventName}
-              {isPhoneDefault && !value[eventName] && (
-                <span className="ml-2 inline-block rounded bg-primary/10 px-1.5 py-0.5 font-sans text-[10px] font-medium uppercase tracking-wide text-primary">
-                  phone default
-                </span>
-              )}
             </span>
             <Select
               value={current}
-              onValueChange={(v) => setCategory(eventName, v as EventCategory)}
+              onValueChange={(v) => setCategory(eventName, v as EventCategory | "default")}
             >
               <SelectTrigger
-                className="h-8 w-36 text-xs"
+                className="h-8 w-44 text-xs"
                 data-testid={`event-category-${eventName}`}
               >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="default">Default ({inferredLabel})</SelectItem>
                 <SelectItem value="webform">Webform</SelectItem>
                 <SelectItem value="phone">Phone</SelectItem>
                 <SelectItem value="ignore">Ignore</SelectItem>
