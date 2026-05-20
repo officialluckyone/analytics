@@ -45,8 +45,27 @@ export default function PortalSignIn() {
       if (result.status === "complete") {
         await setActive({ session: result.createdSessionId });
         setLocation("/");
+      } else if (result.status === "needs_new_password") {
+        setError(
+          "Your password needs to be reset before you can sign in. Please ask your account owner to reset it.",
+        );
+      } else if (result.status === "needs_second_factor") {
+        setError(
+          "Two-factor authentication is required for this account, but the portal does not yet support it. Please contact your account owner.",
+        );
       } else {
-        setError("Sign-in incomplete. Please try again.");
+        const firstFactors = result.supportedFirstFactors
+          ?.map((f) => f.strategy)
+          .join(", ");
+        setError(
+          `Sign-in incomplete (status: ${result.status}${
+            firstFactors ? `; available: ${firstFactors}` : ""
+          }). Please share this message with your account owner.`,
+        );
+        console.warn("Portal sign-in incomplete", {
+          status: result.status,
+          supportedFirstFactors: result.supportedFirstFactors,
+        });
       }
     } catch (err: unknown) {
       const clerkErr = err as { errors?: { message: string; longMessage?: string }[] };
