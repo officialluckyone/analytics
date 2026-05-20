@@ -1,4 +1,4 @@
-import { useParams, useLocation, Link } from "wouter";
+import { useParams, Link } from "wouter";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -246,6 +246,19 @@ function DomainListEditor({
   );
 }
 
+// Events whose name suggests a phone call (case-insensitive contains
+// "phone_call" / "phone call") default to the Phone category in the UI so the
+// dropdown reflects how the backend categorises them. The user can still
+// override and that override is persisted explicitly.
+function looksLikePhoneCall(eventName: string): boolean {
+  const n = eventName.toLowerCase();
+  return n.includes("phone_call") || n.includes("phone call");
+}
+
+function inferredDefaultCategory(eventName: string): EventCategory {
+  return looksLikePhoneCall(eventName) ? "phone" : "webform";
+}
+
 function ConversionEventsEditor({
   clientId,
   value,
@@ -263,10 +276,16 @@ function ConversionEventsEditor({
     },
   });
 
-  // Merge fetched events with any keys already in the saved mapping so users can
-  // re-classify previously-mapped events even if they no longer appear in GA4.
+  // Merge fetched events with any keys already in the saved mapping so users
+  // can re-classify previously-mapped events even if they no longer appear in
+  // GA4. Also synthesise a `phone_call_click` row so users can see/override
+  // the built-in phone-call default even if GA4 hasn't returned it yet.
   const events = useMemo(() => {
-    const set = new Set<string>([...(data?.events ?? []), ...Object.keys(value)]);
+    const set = new Set<string>([
+      ...(data?.events ?? []),
+      ...Object.keys(value),
+      "phone_call_click",
+    ]);
     return Array.from(set).sort();
   }, [data?.events, value]);
 
@@ -307,7 +326,13 @@ function ConversionEventsEditor({
   return (
     <div className="space-y-2" data-testid="ga4-events-list">
       {events.map((eventName) => {
-        const current = value[eventName] ?? "default";
+        // When no explicit override has been saved, fall back to the inferred
+        // default so the dropdown matches how the backend actually categorises
+        // the event (phone_call_* → Phone, everything else → Webform). The
+        // user's selection is always persisted explicitly into the map.
+        const inferred = inferredDefaultCategory(eventName);
+        const current: EventCategory = value[eventName] ?? inferred;
+        const isPhoneDefault = looksLikePhoneCall(eventName);
         return (
           <div
             key={eventName}
@@ -315,10 +340,15 @@ function ConversionEventsEditor({
           >
             <span className="flex-1 truncate font-mono text-xs" title={eventName}>
               {eventName}
+              {isPhoneDefault && !value[eventName] && (
+                <span className="ml-2 inline-block rounded bg-primary/10 px-1.5 py-0.5 font-sans text-[10px] font-medium uppercase tracking-wide text-primary">
+                  phone default
+                </span>
+              )}
             </span>
             <Select
               value={current}
-              onValueChange={(v) => setCategory(eventName, v as EventCategory | "default")}
+              onValueChange={(v) => setCategory(eventName, v as EventCategory)}
             >
               <SelectTrigger
                 className="h-8 w-36 text-xs"
@@ -327,7 +357,6 @@ function ConversionEventsEditor({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="default">Default</SelectItem>
                 <SelectItem value="webform">Webform</SelectItem>
                 <SelectItem value="phone">Phone</SelectItem>
                 <SelectItem value="ignore">Ignore</SelectItem>
@@ -345,7 +374,6 @@ function ConversionEventsEditor({
 export default function ClientSettings() {
   const { id } = useParams<{ id: string }>();
   const clientId = parseInt(id);
-  const [, setLocation] = useLocation();
   const { toast } = useToast();
 
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
@@ -438,13 +466,40 @@ export default function ClientSettings() {
         },
       },
       {
-        onSuccess: () => {
+        onSuccess: (saved) => {
+          // Reset the form with the values the server actually returned so the
+          // form's "dirty" state clears (re-disabling Save) and any normalised
+          // fields (currency, conversionEventMap, etc.) are reflected
+          // immediately without depending on a refetch race.
+          const savedCreds = (saved as { credentials?: Record<string, unknown> | null })?.credentials ?? null;
+          form.reset({
+            name: saved.name,
+            domain: saved.domain,
+            currency: saved.currency ?? values.currency,
+            gtmId: saved.gtmId ?? "",
+            metaPixelId: saved.metaPixelId ?? "",
+            ga4PropertyId: (savedCreds?.ga4PropertyId as string | null | undefined) ?? "",
+            ga4MeasurementId: (savedCreds?.ga4MeasurementId as string | null | undefined) ?? "",
+            googleAdsCustomerId: (savedCreds?.googleAdsCustomerId as string | null | undefined) ?? "",
+            metaAdsAccountId: (savedCreds?.metaAdsAccountId as string | null | undefined) ?? "",
+            metaAccessToken: "",
+            googleSheetId: (savedCreds?.googleSheetId as string | null | undefined) ?? "",
+            allowedCountries:
+              (savedCreds?.allowedCountries as string[] | undefined) ?? values.allowedCountries,
+            selfReferralDomains:
+              (savedCreds?.selfReferralDomains as string[] | undefined) ?? values.selfReferralDomains,
+            conversionEventMap:
+              (savedCreds?.conversionEventMap as Record<string, EventCategory> | undefined) ??
+              values.conversionEventMap,
+          });
+          if (saved.logoUrl !== undefined) setLogoUrl(saved.logoUrl ?? null);
+
           queryClient.invalidateQueries({ queryKey: getGetClientQueryKey(clientId) });
           queryClient.invalidateQueries({ queryKey: getListClientsQueryKey() });
           // Settings (allowed countries, self-referral domains, conversion event
-          // map, etc.) change what the analytics endpoints return. Drop every
-          // cached query for this client so the dashboard refetches with the
-          // new filters instead of showing the stale 60s-cached payload.
+          // map, currency, etc.) change what the analytics endpoints return.
+          // Drop every cached query for this client so the dashboard refetches
+          // with the new filters instead of showing a stale 60s-cached payload.
           queryClient.invalidateQueries({
             predicate: (query) => {
               const key = query.queryKey;
@@ -452,11 +507,19 @@ export default function ClientSettings() {
               return key[0].startsWith(`/api/clients/${clientId}/`);
             },
           });
-          toast({ title: "Saved", description: "Client settings have been updated." });
-          setLocation(`/clients/${clientId}`);
+          toast({
+            title: "Saved",
+            description: `Client settings have been updated${saved.currency ? ` (${saved.currency})` : ""}.`,
+          });
         },
-        onError: () => {
-          toast({ title: "Error", description: "Failed to save settings.", variant: "destructive" });
+        onError: (err: unknown) => {
+          const message =
+            err instanceof Error
+              ? err.message
+              : typeof err === "object" && err && "message" in err
+                ? String((err as { message: unknown }).message)
+                : "Failed to save settings.";
+          toast({ title: "Couldn’t save", description: message, variant: "destructive" });
         },
       }
     );
@@ -776,13 +839,39 @@ export default function ClientSettings() {
               </div>
             </div>
 
-            <div className="flex gap-3">
-              <Button type="submit" disabled={updateClient.isPending || isUploading} data-testid="button-save">
-                {updateClient.isPending ? "Saving..." : "Save changes"}
-              </Button>
-              <Link href={`/clients/${clientId}`}>
-                <Button type="button" variant="outline" data-testid="button-cancel">Cancel</Button>
-              </Link>
+            {/*
+              Sticky save bar so the user never has to scroll to find Save on a
+              tall form. Pinned to the bottom of the scrollable settings panel
+              with a translucent background and top border for separation.
+            */}
+            <div
+              className="sticky bottom-0 -mx-6 mt-2 flex items-center justify-between gap-3 border-t border-border bg-background/95 px-6 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80"
+              data-testid="settings-save-bar"
+            >
+              <p className="text-xs text-muted-foreground">
+                {form.formState.isDirty
+                  ? "You have unsaved changes."
+                  : "All changes saved."}
+              </p>
+              <div className="flex gap-2">
+                <Link href={`/clients/${clientId}`}>
+                  <Button type="button" variant="outline" size="sm" data-testid="button-cancel">
+                    Back to dashboard
+                  </Button>
+                </Link>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={
+                    !form.formState.isDirty ||
+                    updateClient.isPending ||
+                    isUploading
+                  }
+                  data-testid="button-save"
+                >
+                  {updateClient.isPending ? "Saving…" : "Save changes"}
+                </Button>
+              </div>
             </div>
           </form>
         )}
