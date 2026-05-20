@@ -7,8 +7,22 @@ import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 const port = Number(process.env.PORT ?? 3000);
 const basePath = process.env.BASE_PATH ?? "/";
 
+// External Clerk migration: when EXTERNAL_CLERK_PUBLISHABLE_KEY is set, use
+// it for the client bundle (overrides any Replit-managed VITE_CLERK_*).
+// Also blank out the Replit Clerk proxy URL so the client talks directly to
+// the external Clerk Frontend API.
+const externalClerkPubKey = process.env.EXTERNAL_CLERK_PUBLISHABLE_KEY;
+const clerkDefineEnv: Record<string, string> = {};
+if (externalClerkPubKey) {
+  clerkDefineEnv["import.meta.env.VITE_CLERK_PUBLISHABLE_KEY"] =
+    JSON.stringify(externalClerkPubKey);
+  clerkDefineEnv["import.meta.env.VITE_CLERK_PROXY_URL"] =
+    JSON.stringify("");
+}
+
 export default defineConfig({
   base: basePath,
+  define: clerkDefineEnv,
   plugins: [
     react(),
     tailwindcss({ optimize: false }),

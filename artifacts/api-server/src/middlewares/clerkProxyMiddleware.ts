@@ -58,6 +58,12 @@ export function clerkProxyMiddleware(): RequestHandler {
     return (_req, _res, next) => next();
   }
 
+  // External (user-owned) Clerk does not use the Replit proxy — the client
+  // talks directly to Clerk's Frontend API.
+  if (process.env.EXTERNAL_CLERK_SECRET_KEY) {
+    return (_req, _res, next) => next();
+  }
+
   const secretKey = process.env.CLERK_SECRET_KEY;
   if (!secretKey) {
     return (_req, _res, next) => next();
