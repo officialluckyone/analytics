@@ -189,7 +189,10 @@ export default function ClientDashboard() {
   const metaError = !metaLoading && (isCustom
     ? (customMeta.isError || isPlatformError(customMeta.data))
     : metaResults.some((r) => r.isError || isPlatformError(r.data)));
-  const adsError = gadsError && metaError; // only mark ad-spend as errored when BOTH fail
+  // If EITHER ad platform fails, the combined Ad Spend / CPL totals would
+  // be undercounted. Surface the error rather than render a misleading
+  // partial total — the user can then check which integration broke.
+  const adsError = gadsError || metaError;
 
   const periodData = slots.map(({ label }, i) => {
     const ga4Raw = ga4Results[i].data;
