@@ -154,10 +154,13 @@ router.post("/users", async (req, res): Promise<void> => {
 
   let clerkUserId: string | null = null;
   try {
+    // Username-only — no email. Synthesized emails (e.g. <user>@users.datalens.app)
+    // get rejected by external Clerk tenants that have email deliverability or
+    // verification enabled, and we don't need an email for portal sign-in anyway.
+    // Requires the Clerk dashboard to have Username enabled as an identifier.
     const clerkUser = await clerkClient.users.createUser({
       username,
       password,
-      emailAddress: [`${username}@users.datalens.app`],
       skipPasswordChecks: true,
     });
     clerkUserId = clerkUser.id;
