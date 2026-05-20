@@ -4,6 +4,7 @@ import {
   BarChart2,
   Users,
   Settings,
+  UserCircle,
   LogOut,
   Menu,
   X,
@@ -35,6 +36,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   const globalNav = [
     { href: "/clients", label: "Clients", icon: Users },
+    { href: "/account", label: "My account", icon: UserCircle },
     ...(isOwner ? [{ href: "/settings", label: "Settings", icon: Settings }] : []),
   ];
 
@@ -78,16 +80,29 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="px-3 py-3 border-t border-sidebar-border">
-          <div className="flex items-center gap-2.5 px-2 py-1.5 mb-1">
-            <div className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-xs font-semibold text-white shrink-0">
-              {user?.firstName?.[0] ?? user?.emailAddresses?.[0]?.emailAddress?.[0]?.toUpperCase() ?? "U"}
-            </div>
+          <Link
+            href="/account"
+            onClick={() => setMobileOpen(false)}
+            className="flex items-center gap-2.5 px-2 py-1.5 mb-1 rounded-md hover:bg-sidebar-accent/60 transition-colors"
+            data-testid="link-account"
+          >
+            {user?.imageUrl ? (
+              <img
+                src={user.imageUrl}
+                alt={user.fullName ?? user.username ?? "Account"}
+                className="w-7 h-7 rounded-full object-cover shrink-0"
+              />
+            ) : (
+              <div className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-xs font-semibold text-white shrink-0">
+                {user?.firstName?.[0] ?? user?.username?.[0]?.toUpperCase() ?? "U"}
+              </div>
+            )}
             <div className="flex-1 min-w-0">
               <p className="text-xs font-medium text-sidebar-foreground truncate">
-                {user?.fullName ?? user?.emailAddresses?.[0]?.emailAddress ?? "User"}
+                {user?.fullName ?? user?.username ?? "User"}
               </p>
             </div>
-          </div>
+          </Link>
           <Button
             variant="ghost"
             size="sm"
@@ -253,16 +268,29 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="px-3 py-3 border-t border-sidebar-border">
-          <div className="flex items-center gap-2.5 px-2 py-1.5 mb-1">
-            <div className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-xs font-semibold text-white shrink-0">
-              {user?.firstName?.[0] ?? user?.emailAddresses?.[0]?.emailAddress?.[0]?.toUpperCase() ?? "U"}
-            </div>
+          <Link
+            href="/account"
+            onClick={() => setMobileOpen(false)}
+            className="flex items-center gap-2.5 px-2 py-1.5 mb-1 rounded-md hover:bg-sidebar-accent/60 transition-colors"
+            data-testid="link-account"
+          >
+            {user?.imageUrl ? (
+              <img
+                src={user.imageUrl}
+                alt={user.fullName ?? user.username ?? "Account"}
+                className="w-7 h-7 rounded-full object-cover shrink-0"
+              />
+            ) : (
+              <div className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-xs font-semibold text-white shrink-0">
+                {user?.firstName?.[0] ?? user?.username?.[0]?.toUpperCase() ?? "U"}
+              </div>
+            )}
             <div className="flex-1 min-w-0">
               <p className="text-xs font-medium text-sidebar-foreground truncate">
-                {user?.fullName ?? user?.emailAddresses?.[0]?.emailAddress ?? "User"}
+                {user?.fullName ?? user?.username ?? "User"}
               </p>
             </div>
-          </div>
+          </Link>
           <Button
             variant="ghost"
             size="sm"

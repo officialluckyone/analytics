@@ -24,6 +24,7 @@ const ClientMetaAdsPage = lazy(() => import("@/pages/client-meta-ads"));
 const ClientConversions = lazy(() => import("@/pages/client-conversions"));
 const ClientRawData = lazy(() => import("@/pages/client-raw-data"));
 const TeamSettings = lazy(() => import("@/pages/team-settings"));
+const AccountPage = lazy(() => import("@/pages/account"));
 const PortalSignIn = lazy(() => import("@/pages/portal-sign-in"));
 const NoAccess = lazy(() => import("@/pages/no-access"));
 const NotFound = lazy(() => import("@/pages/not-found"));
@@ -302,6 +303,9 @@ function Router() {
       <PerClientRoute path="/clients/:id"><ClientDashboard /></PerClientRoute>
       <Route path="/settings">
         <ProtectedRoute ownerOnly><TeamSettings /></ProtectedRoute>
+      </Route>
+      <Route path="/account">
+        <ProtectedRoute><AccountPage /></ProtectedRoute>
       </Route>
       <Route component={NotFound} />
     </Switch>
