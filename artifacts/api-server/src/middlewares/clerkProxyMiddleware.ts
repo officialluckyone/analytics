@@ -27,6 +27,27 @@ const CLERK_FAPI = "https://frontend-api.clerk.dev";
 export const CLERK_PROXY_PATH = "/api/__clerk";
 
 /**
+ * Clerk publishable keys are of the form `pk_(test|live)_<base64url>` where
+ * the base64url payload decodes to the tenant's Frontend API hostname plus
+ * a trailing `$`, e.g. `clean-elf-83.clerk.accounts.dev$`. We use that to
+ * locate the tenant's FAPI without requiring an extra env var.
+ */
+function deriveFapiFromPublishableKey(pk: string | undefined): string | null {
+  if (!pk) return null;
+  const m = pk.match(/^pk_(?:test|live)_(.+)$/);
+  if (!m) return null;
+  try {
+    const padded = m[1] + "=".repeat((4 - (m[1].length % 4)) % 4);
+    const decoded = Buffer.from(padded, "base64").toString("utf8");
+    const host = decoded.replace(/\$+$/, "").trim();
+    if (!host) return null;
+    return `https://${host}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Returns the first effective public hostname for the given request,
  * preferring x-forwarded-host over the Host header so callers behind a
  * proxy see the original client-facing host.
@@ -58,10 +79,44 @@ export function clerkProxyMiddleware(): RequestHandler {
     return (_req, _res, next) => next();
   }
 
-  // External (user-owned) Clerk does not use the Replit proxy — the client
-  // talks directly to Clerk's Frontend API.
+  // External (user-owned) Clerk: if the tenant has a proxy URL configured
+  // in the Clerk Dashboard (a leftover from the Replit-managed Clerk
+  // setup), Clerk's FAPI will keep redirecting browsers to
+  // `${proxyUrl}/v1/client/handshake` even though our SDK no longer asks it
+  // to. To keep things working without manual Clerk Dashboard surgery, we
+  // forward /api/__clerk/* straight to the tenant's Frontend API (derived
+  // from the publishable key).
   if (process.env.EXTERNAL_CLERK_SECRET_KEY) {
-    return (_req, _res, next) => next();
+    const target = deriveFapiFromPublishableKey(
+      process.env.EXTERNAL_CLERK_PUBLISHABLE_KEY,
+    );
+    const externalSecret = process.env.EXTERNAL_CLERK_SECRET_KEY;
+    if (!target) {
+      return (_req, _res, next) => next();
+    }
+    return createProxyMiddleware({
+      target,
+      changeOrigin: true,
+      pathRewrite: (path: string) =>
+        path.replace(new RegExp(`^${CLERK_PROXY_PATH}`), ""),
+      on: {
+        proxyReq: (proxyReq, req) => {
+          const protocol = req.headers["x-forwarded-proto"] || "https";
+          const host = getClerkProxyHost(req) || "";
+          const proxyUrl = `${protocol}://${host}${CLERK_PROXY_PATH}`;
+          proxyReq.setHeader("Clerk-Proxy-Url", proxyUrl);
+          proxyReq.setHeader("Clerk-Secret-Key", externalSecret);
+          const xff = req.headers["x-forwarded-for"];
+          const clientIp =
+            (Array.isArray(xff) ? xff[0] : xff)?.split(",")[0]?.trim() ||
+            req.socket?.remoteAddress ||
+            "";
+          if (clientIp) {
+            proxyReq.setHeader("X-Forwarded-For", clientIp);
+          }
+        },
+      },
+    }) as RequestHandler;
   }
 
   const secretKey = process.env.CLERK_SECRET_KEY;
