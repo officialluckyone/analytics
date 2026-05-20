@@ -6,8 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-const EMAIL_DOMAIN = "users.datalens.app";
-
 export default function PortalSignIn() {
   const { client, setActive } = useClerk();
   const { isLoaded } = useAuth();
@@ -30,7 +28,7 @@ export default function PortalSignIn() {
     setLoading(true);
     try {
       let result = await client.signIn.create({
-        identifier: `${username.trim()}@${EMAIL_DOMAIN}`,
+        identifier: username.trim(),
         strategy: "password",
         password,
       });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, lazy, Suspense } from "react";
-import { ClerkProvider, SignIn, SignUp, Show, useClerk, useAuth } from "@clerk/react";
+import { ClerkProvider, SignIn, Show, useClerk, useAuth } from "@clerk/react";
 import { shadcn } from "@clerk/themes";
 import { Switch, Route, useLocation, Router as WouterRouter, Redirect } from "wouter";
 import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
@@ -26,6 +26,9 @@ const TeamSettings = lazy(() => import("@/pages/team-settings"));
 const AccountPage = lazy(() => import("@/pages/account"));
 const PortalSignIn = lazy(() => import("@/pages/portal-sign-in"));
 const NoAccess = lazy(() => import("@/pages/no-access"));
+// SignUp route removed: this app does not allow self-sign-up. All users are
+// provisioned by the owner from the Team page; the very first owner is
+// bootstrapped server-side on first sign-in.
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 function PageSkeleton() {
@@ -106,22 +109,11 @@ const clerkAppearance = {
 function SignInPage() {
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4">
+      {/* No signUpUrl passed — hides the "Don't have an account? Sign up"
+          link inside Clerk's SignIn component. Self-sign-up is disabled. */}
       <SignIn
         routing="path"
         path={`${basePath}/admin`}
-        signUpUrl={`${basePath}/sign-up`}
-      />
-    </div>
-  );
-}
-
-function SignUpPage() {
-  return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4">
-      <SignUp
-        routing="path"
-        path={`${basePath}/sign-up`}
-        signInUrl={`${basePath}/admin`}
       />
     </div>
   );
@@ -279,7 +271,10 @@ function Router() {
       <Route path="/" component={HomeRoute} />
       <Route path="/login" component={SignInPage} />
       <Route path="/admin/*?" component={SignInPage} />
-      <Route path="/sign-up/*?" component={SignUpPage} />
+      {/* Any old sign-up link bounces to the portal sign-in. */}
+      <Route path="/sign-up/*?">
+        <Redirect to="/portal" />
+      </Route>
       <Route path="/portal/*?" component={PortalSignIn} />
       <Route path="/clients">
         <ProtectedRoute><RoleAwareClients /></ProtectedRoute>
@@ -335,18 +330,11 @@ function ClerkProviderWithRoutes() {
       proxyUrl={clerkProxyUrl}
       appearance={clerkAppearance}
       signInUrl={`${basePath}/admin`}
-      signUpUrl={`${basePath}/sign-up`}
       localization={{
         signIn: {
           start: {
             title: "Welcome back",
             subtitle: "DataLens — Clear Data, Clear Decisions.",
-          },
-        },
-        signUp: {
-          start: {
-            title: "Join DataLens",
-            subtitle: "Sign up for DataLens",
           },
         },
       }}
