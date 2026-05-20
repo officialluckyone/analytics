@@ -147,9 +147,22 @@ export default function ClientDashboard() {
     query: { enabled: !!clientId, queryKey: getGetClientSummaryQueryKey(clientId, summaryParams) },
   });
 
-  const allLoading = isCustom
-    ? (customGA4.isLoading || customGads.isLoading || customMeta.isLoading)
+  // Per-platform loading flags so KPI cards and charts only show a number
+  // once *their* data source is ready. Previously a single GA4-only gate
+  // meant Ads / Meta numbers rendered as 0 while still in-flight, and
+  // channel charts dropped columns whose query hadn't returned yet — the
+  // user had to toggle the period to force a re-render with full data.
+  const ga4Loading = isCustom
+    ? customGA4.isLoading
     : ga4Results.some((r) => r.isLoading);
+  const gadsLoading = isCustom
+    ? customGads.isLoading
+    : gadsResults.some((r) => r.isLoading);
+  const metaLoading = isCustom
+    ? customMeta.isLoading
+    : metaResults.some((r) => r.isLoading);
+  const adsLoading = gadsLoading || metaLoading;
+  const allLoading = ga4Loading || adsLoading;
 
   const periodData = slots.map(({ label }, i) => {
     const ga4Raw = ga4Results[i].data;
@@ -327,20 +340,20 @@ export default function ClientDashboard() {
           </div>
         </div>
 
-        {/* KPI Strip */}
+        {/* KPI Strip — each card gated only by the platform(s) it depends on. */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
-          <KpiCard label="Traffic" value={allLoading ? "—" : fmtNum(totals.sessions)} sub="Sessions" loading={allLoading} />
-          <KpiCard label="Conversions" value={allLoading ? "—" : fmtNum(totals.conversions)} loading={allLoading} />
-          <KpiCard label="Conv. Rate" value={allLoading ? "—" : fmtPct(totConvRate)} loading={allLoading} />
-          <KpiCard label="Ad Spend" value={allLoading ? "—" : fmt$(totals.spend)} sub="Google + Meta" loading={allLoading} />
-          <KpiCard label="Cost / Lead" value={allLoading ? "—" : totCpl ? fmt$(totCpl) : "—"} loading={allLoading} />
+          <KpiCard label="Traffic" value={ga4Loading ? "—" : fmtNum(totals.sessions)} sub="Sessions" loading={ga4Loading} />
+          <KpiCard label="Conversions" value={ga4Loading ? "—" : fmtNum(totals.conversions)} loading={ga4Loading} />
+          <KpiCard label="Conv. Rate" value={ga4Loading ? "—" : fmtPct(totConvRate)} loading={ga4Loading} />
+          <KpiCard label="Ad Spend" value={adsLoading ? "—" : fmt$(totals.spend)} sub="Google + Meta" loading={adsLoading} />
+          <KpiCard label="Cost / Lead" value={(ga4Loading || adsLoading) ? "—" : totCpl ? fmt$(totCpl) : "—"} loading={ga4Loading || adsLoading} />
         </div>
 
         <div className="space-y-4">
           <>
             {/* Row 1: Traffic + Conversions */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <ChartCard title={`Traffic (Sessions) — ${modeLabel}`} loading={allLoading}>
+              <ChartCard title={`Traffic (Sessions) — ${modeLabel}`} loading={ga4Loading}>
                 <TrendBarChart
                   data={chartData}
                   dataKey="sessions"
@@ -351,7 +364,7 @@ export default function ClientDashboard() {
                 />
               </ChartCard>
 
-              <ChartCard title={`Conversions — ${modeLabel}`} loading={allLoading}>
+              <ChartCard title={`Conversions — ${modeLabel}`} loading={ga4Loading}>
                 <TrendBarChart
                   data={chartData}
                   dataKey="conversions"
@@ -379,7 +392,7 @@ export default function ClientDashboard() {
                   return { ...row, __total, __topChannel };
                 });
                 return (
-                  <ChartCard title={`Ad Spend by Platform (${currencySymbol(currency).trim()}) — ${modeLabel}`} loading={allLoading}>
+                  <ChartCard title={`Ad Spend by Platform (${currencySymbol(currency).trim()}) — ${modeLabel}`} loading={adsLoading}>
                     <ResponsiveContainer width="100%" height={300}>
                       <BarChart data={adSpendData} margin={{ top: 16, right: 8, left: -10, bottom: 16 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
@@ -416,7 +429,7 @@ export default function ClientDashboard() {
                   __topChannel: [...bars].reverse().find((b) => (row[b.key] ?? 0) > 0)?.key ?? bars[bars.length - 1]?.key,
                 }));
                 return (
-                  <ChartCard title="Webforms & Phone Calls" subtitle={modeLabel} loading={allLoading}>
+                  <ChartCard title="Webforms & Phone Calls" subtitle={modeLabel} loading={ga4Loading}>
                     <ResponsiveContainer width="100%" height={300}>
                       <BarChart data={wfData} margin={{ top: 16, right: 8, left: -16, bottom: 16 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
@@ -445,7 +458,7 @@ export default function ClientDashboard() {
 
             {/* Row 3: Conversion Rate + CPL */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <ChartCard title="Conversion Rate (%)" subtitle={modeLabel} loading={allLoading}>
+              <ChartCard title="Conversion Rate (%)" subtitle={modeLabel} loading={ga4Loading}>
                 <TrendBarChart
                   data={chartData}
                   dataKey="convRate"
@@ -456,7 +469,7 @@ export default function ClientDashboard() {
                 />
               </ChartCard>
 
-              <ChartCard title={`Cost per Lead (${currencySymbol(currency).trim()})`} subtitle={modeLabel} loading={allLoading}>
+              <ChartCard title={`Cost per Lead (${currencySymbol(currency).trim()})`} subtitle={modeLabel} loading={ga4Loading || adsLoading}>
                 <TrendBarChart
                   data={chartData}
                   dataKey="cpl"
@@ -469,11 +482,13 @@ export default function ClientDashboard() {
             </div>
 
             {/* Row 4: Traffic by Channel + Conversions by Channel
-                (only render charts that have at least one non-zero series). */}
-            {(visibleTrafficChannels.length > 0 || visibleConvChannels.length > 0) && (
+                Render placeholders while GA4 loads so channels don't appear
+                to "pop in" one by one. Once loaded, only show charts that
+                have at least one non-zero series. */}
+            {(ga4Loading || visibleTrafficChannels.length > 0 || visibleConvChannels.length > 0) && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {visibleTrafficChannels.length > 0 && (
-                  <ChartCard title="Traffic by Lead Source (Sessions)" loading={allLoading}>
+                {(ga4Loading || visibleTrafficChannels.length > 0) && (
+                  <ChartCard title="Traffic by Lead Source (Sessions)" loading={ga4Loading}>
                     <ResponsiveContainer width="100%" height={300}>
                       <BarChart data={channelTrafficDataWithTotal} margin={{ top: 16, right: 8, left: -16, bottom: 16 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
@@ -498,8 +513,8 @@ export default function ClientDashboard() {
                   </ChartCard>
                 )}
 
-                {visibleConvChannels.length > 0 && (
-                  <ChartCard title="Conversions by Lead Source" loading={allLoading}>
+                {(ga4Loading || visibleConvChannels.length > 0) && (
+                  <ChartCard title="Conversions by Lead Source" loading={ga4Loading}>
                     <ResponsiveContainer width="100%" height={300}>
                       <BarChart data={channelConvDataWithTotal} margin={{ top: 16, right: 8, left: -16, bottom: 16 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
