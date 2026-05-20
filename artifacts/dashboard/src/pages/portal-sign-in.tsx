@@ -50,9 +50,17 @@ export default function PortalSignIn() {
           "Your password needs to be reset before you can sign in. Please ask your account owner to reset it.",
         );
       } else if (result.status === "needs_second_factor") {
+        const secondFactors = result.supportedSecondFactors
+          ?.map((f) => f.strategy)
+          .join(", ");
         setError(
-          "Two-factor authentication is required for this account, but the portal does not yet support it. Please contact your account owner.",
+          `Sign-in needs a second step (available: ${
+            secondFactors || "none"
+          }). Please share this with your account owner.`,
         );
+        console.warn("Portal sign-in needs second factor", {
+          supportedSecondFactors: result.supportedSecondFactors,
+        });
       } else {
         const firstFactors = result.supportedFirstFactors
           ?.map((f) => f.strategy)
