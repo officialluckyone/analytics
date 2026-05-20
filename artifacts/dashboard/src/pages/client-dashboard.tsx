@@ -62,15 +62,25 @@ function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
 import { formatMoney, useClientCurrency, currencySymbol } from "@/lib/currency";
 function fmtPct(n: number) { return n.toFixed(1) + "%"; }
 
-function KpiCard({ label, value, sub, loading }: { label: string; value: string; sub?: string; loading?: boolean }) {
+function KpiCard({ label, value, sub, loading, error }: { label: string; value: string; sub?: string; loading?: boolean; error?: boolean }) {
   return (
     <div
       className="group bg-card border border-border rounded-xl p-4 shadow-sm transition-all hover:shadow-md hover:border-border/80"
       data-testid={`kpi-${label.toLowerCase().replace(/[\s/]+/g, "-")}`}
     >
       <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">{label}</p>
-      {loading ? <Skeleton className="h-7 w-24 mb-1" /> : <p className="text-2xl font-bold text-foreground leading-tight tabular-nums">{value}</p>}
-      {sub && !loading && <p className="text-[11px] text-muted-foreground mt-1">{sub}</p>}
+      {loading
+        ? <Skeleton className="h-7 w-24 mb-1" />
+        : error
+          ? (
+            <p className="text-sm font-medium text-muted-foreground leading-tight flex items-center gap-1.5" title="One or more data sources couldn't be loaded">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+              Data unavailable
+            </p>
+          )
+          : <p className="text-2xl font-bold text-foreground leading-tight tabular-nums">{value}</p>
+      }
+      {sub && !loading && !error && <p className="text-[11px] text-muted-foreground mt-1">{sub}</p>}
     </div>
   );
 }
@@ -163,6 +173,23 @@ export default function ClientDashboard() {
     : metaResults.some((r) => r.isLoading);
   const adsLoading = gadsLoading || metaLoading;
   const allLoading = ga4Loading || adsLoading;
+
+  // Per-platform error flags. A platform is considered errored if any of
+  // its queries threw (network/HTTP) OR the backend returned a structured
+  // platform-error payload (missing credentials, OAuth expired, etc).
+  // We never render a numeric 0 for a platform that errored — instead the
+  // affected KPI / chart shows an inline "Data unavailable" indicator so
+  // the user can distinguish "no activity" from "couldn't fetch".
+  const ga4Error = !ga4Loading && (isCustom
+    ? (customGA4.isError || isPlatformError(customGA4.data))
+    : ga4Results.some((r) => r.isError || isPlatformError(r.data)));
+  const gadsError = !gadsLoading && (isCustom
+    ? (customGads.isError || isPlatformError(customGads.data))
+    : gadsResults.some((r) => r.isError || isPlatformError(r.data)));
+  const metaError = !metaLoading && (isCustom
+    ? (customMeta.isError || isPlatformError(customMeta.data))
+    : metaResults.some((r) => r.isError || isPlatformError(r.data)));
+  const adsError = gadsError && metaError; // only mark ad-spend as errored when BOTH fail
 
   const periodData = slots.map(({ label }, i) => {
     const ga4Raw = ga4Results[i].data;
@@ -342,18 +369,18 @@ export default function ClientDashboard() {
 
         {/* KPI Strip — each card gated only by the platform(s) it depends on. */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
-          <KpiCard label="Traffic" value={ga4Loading ? "—" : fmtNum(totals.sessions)} sub="Sessions" loading={ga4Loading} />
-          <KpiCard label="Conversions" value={ga4Loading ? "—" : fmtNum(totals.conversions)} loading={ga4Loading} />
-          <KpiCard label="Conv. Rate" value={ga4Loading ? "—" : fmtPct(totConvRate)} loading={ga4Loading} />
-          <KpiCard label="Ad Spend" value={adsLoading ? "—" : fmt$(totals.spend)} sub="Google + Meta" loading={adsLoading} />
-          <KpiCard label="Cost / Lead" value={(ga4Loading || adsLoading) ? "—" : totCpl ? fmt$(totCpl) : "—"} loading={ga4Loading || adsLoading} />
+          <KpiCard label="Traffic" value={fmtNum(totals.sessions)} sub="Sessions" loading={ga4Loading} error={ga4Error} />
+          <KpiCard label="Conversions" value={fmtNum(totals.conversions)} loading={ga4Loading} error={ga4Error} />
+          <KpiCard label="Conv. Rate" value={fmtPct(totConvRate)} loading={ga4Loading} error={ga4Error} />
+          <KpiCard label="Ad Spend" value={fmt$(totals.spend)} sub="Google + Meta" loading={adsLoading} error={adsError} />
+          <KpiCard label="Cost / Lead" value={totCpl ? fmt$(totCpl) : "—"} loading={ga4Loading || adsLoading} error={ga4Error || adsError} />
         </div>
 
         <div className="space-y-4">
           <>
             {/* Row 1: Traffic + Conversions */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <ChartCard title={`Traffic (Sessions) — ${modeLabel}`} loading={ga4Loading}>
+              <ChartCard title={`Traffic (Sessions) — ${modeLabel}`} loading={ga4Loading} error={ga4Error}>
                 <TrendBarChart
                   data={chartData}
                   dataKey="sessions"
@@ -364,7 +391,7 @@ export default function ClientDashboard() {
                 />
               </ChartCard>
 
-              <ChartCard title={`Conversions — ${modeLabel}`} loading={ga4Loading}>
+              <ChartCard title={`Conversions — ${modeLabel}`} loading={ga4Loading} error={ga4Error}>
                 <TrendBarChart
                   data={chartData}
                   dataKey="conversions"
@@ -392,7 +419,7 @@ export default function ClientDashboard() {
                   return { ...row, __total, __topChannel };
                 });
                 return (
-                  <ChartCard title={`Ad Spend by Platform (${currencySymbol(currency).trim()}) — ${modeLabel}`} loading={adsLoading}>
+                  <ChartCard title={`Ad Spend by Platform (${currencySymbol(currency).trim()}) — ${modeLabel}`} loading={adsLoading} error={adsError}>
                     <ResponsiveContainer width="100%" height={300}>
                       <BarChart data={adSpendData} margin={{ top: 16, right: 8, left: -10, bottom: 16 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
@@ -429,7 +456,7 @@ export default function ClientDashboard() {
                   __topChannel: [...bars].reverse().find((b) => (row[b.key] ?? 0) > 0)?.key ?? bars[bars.length - 1]?.key,
                 }));
                 return (
-                  <ChartCard title="Webforms & Phone Calls" subtitle={modeLabel} loading={ga4Loading}>
+                  <ChartCard title="Webforms & Phone Calls" subtitle={modeLabel} loading={ga4Loading} error={ga4Error}>
                     <ResponsiveContainer width="100%" height={300}>
                       <BarChart data={wfData} margin={{ top: 16, right: 8, left: -16, bottom: 16 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
@@ -458,7 +485,7 @@ export default function ClientDashboard() {
 
             {/* Row 3: Conversion Rate + CPL */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <ChartCard title="Conversion Rate (%)" subtitle={modeLabel} loading={ga4Loading}>
+              <ChartCard title="Conversion Rate (%)" subtitle={modeLabel} loading={ga4Loading} error={ga4Error}>
                 <TrendBarChart
                   data={chartData}
                   dataKey="convRate"
@@ -469,7 +496,7 @@ export default function ClientDashboard() {
                 />
               </ChartCard>
 
-              <ChartCard title={`Cost per Lead (${currencySymbol(currency).trim()})`} subtitle={modeLabel} loading={ga4Loading || adsLoading}>
+              <ChartCard title={`Cost per Lead (${currencySymbol(currency).trim()})`} subtitle={modeLabel} loading={ga4Loading || adsLoading} error={ga4Error || adsError}>
                 <TrendBarChart
                   data={chartData}
                   dataKey="cpl"
@@ -482,13 +509,14 @@ export default function ClientDashboard() {
             </div>
 
             {/* Row 4: Traffic by Channel + Conversions by Channel
-                Render placeholders while GA4 loads so channels don't appear
-                to "pop in" one by one. Once loaded, only show charts that
-                have at least one non-zero series. */}
-            {(ga4Loading || visibleTrafficChannels.length > 0 || visibleConvChannels.length > 0) && (
+                Render placeholders while GA4 loads (so channels don't appear
+                to "pop in" one by one) and when GA4 errored (so the user
+                sees an explicit error instead of a missing section). Once
+                loaded successfully, only show charts with non-zero series. */}
+            {(ga4Loading || ga4Error || visibleTrafficChannels.length > 0 || visibleConvChannels.length > 0) && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {(ga4Loading || visibleTrafficChannels.length > 0) && (
-                  <ChartCard title="Traffic by Lead Source (Sessions)" loading={ga4Loading}>
+                {(ga4Loading || ga4Error || visibleTrafficChannels.length > 0) && (
+                  <ChartCard title="Traffic by Lead Source (Sessions)" loading={ga4Loading} error={ga4Error}>
                     <ResponsiveContainer width="100%" height={300}>
                       <BarChart data={channelTrafficDataWithTotal} margin={{ top: 16, right: 8, left: -16, bottom: 16 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
@@ -513,8 +541,8 @@ export default function ClientDashboard() {
                   </ChartCard>
                 )}
 
-                {(ga4Loading || visibleConvChannels.length > 0) && (
-                  <ChartCard title="Conversions by Lead Source" loading={ga4Loading}>
+                {(ga4Loading || ga4Error || visibleConvChannels.length > 0) && (
+                  <ChartCard title="Conversions by Lead Source" loading={ga4Loading} error={ga4Error}>
                     <ResponsiveContainer width="100%" height={300}>
                       <BarChart data={channelConvDataWithTotal} margin={{ top: 16, right: 8, left: -16, bottom: 16 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />

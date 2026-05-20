@@ -204,13 +204,14 @@ export function PeriodSelector({
 /* ─── Modern shared chart primitives ───────────────────────────────── */
 
 export function ChartCard({
-  title, subtitle, action, children, loading, className,
+  title, subtitle, action, children, loading, error, className,
 }: {
   title: string;
   subtitle?: string;
   action?: ReactNode;
   children: ReactNode;
   loading?: boolean;
+  error?: boolean;
   className?: string;
 }) {
   return (
@@ -230,7 +231,17 @@ export function ChartCard({
         </div>
         {action && <div className="shrink-0">{action}</div>}
       </div>
-      {loading ? <Skeleton className="h-72 w-full rounded-md" /> : children}
+      {loading
+        ? <Skeleton className="h-72 w-full rounded-md" />
+        : error
+          ? (
+            <div className="h-72 w-full rounded-md border border-dashed border-border/70 bg-muted/20 flex flex-col items-center justify-center gap-1.5 text-center px-6">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 text-amber-500"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+              <p className="text-sm font-medium text-foreground">Data unavailable</p>
+              <p className="text-xs text-muted-foreground max-w-xs">We couldn't load this data source. Check the client's integration settings or try refreshing.</p>
+            </div>
+          )
+          : children}
     </div>
   );
 }
