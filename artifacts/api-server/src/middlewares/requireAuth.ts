@@ -50,32 +50,30 @@ export const requireAuth = async (
 
     if (!user) {
       // Only allow bootstrap when the users table is completely empty.
-      // This races safely because the INSERT is gated on a NOT EXISTS
-      // sub-select in a single statement, and we re-read on conflict.
-      const inserted = await db.execute<{ id: string }>(sql`
+      // The INSERT is gated on a NOT EXISTS sub-select in a single
+      // statement so concurrent requests from different identities can't
+      // each insert themselves as owner.
+      await db.execute(sql`
         INSERT INTO ${usersTable} (id, role)
         SELECT ${userId}, 'owner'
         WHERE NOT EXISTS (SELECT 1 FROM ${usersTable})
         ON CONFLICT (id) DO NOTHING
-        RETURNING id
       `);
-      const didBootstrap =
-        Array.isArray(inserted)
-          ? inserted.length > 0
-          : (inserted as { rows?: unknown[] }).rows?.length ?? 0 > 0;
 
-      if (didBootstrap) {
-        [user] = await db
-          .select()
-          .from(usersTable)
-          .where(eq(usersTable.id, userId))
-          .limit(1);
-      }
+      // Always re-read regardless of what the INSERT returned. Two parallel
+      // requests from the SAME Clerk identity will race: the first wins the
+      // INSERT, the second's NOT EXISTS evaluates false and inserts no row,
+      // but the row DOES now exist for this userId and we should accept it.
+      [user] = await db
+        .select()
+        .from(usersTable)
+        .where(eq(usersTable.id, userId))
+        .limit(1);
 
       if (!user) {
-        // Either the table already has other users (so this Clerk identity
-        // was not pre-provisioned) or another concurrent request inserted
-        // a different bootstrap owner. Either way: deny.
+        // The table already has other users (so this Clerk identity was
+        // not pre-provisioned) or another concurrent request inserted a
+        // different bootstrap owner. Either way: deny.
         res.status(403).json({
           error:
             "Your account isn't provisioned for this workspace. Please ask the workspace owner to invite you.",
