@@ -186,10 +186,31 @@ router.post("/users", async (req, res): Promise<void> => {
         logger.error({ cleanupErr, clerkUserId }, "Failed to roll back Clerk user");
       }
     }
-    const message = err instanceof Error ? err.message : "Failed to create user";
-    res.status(400).json({ error: message });
+    res.status(400).json({ error: formatClerkError(err, "Failed to create user") });
   }
 });
+
+/**
+ * Clerk's Node SDK throws errors with a `.errors` array containing
+ * `{ code, message, longMessage, meta }`. The default `.message` is a
+ * generic "Unprocessable Entity" — useless for diagnosing why Clerk
+ * rejected the request. Expand into a human-readable summary.
+ */
+function formatClerkError(err: unknown, fallback: string): string {
+  if (
+    err &&
+    typeof err === "object" &&
+    "errors" in err &&
+    Array.isArray((err as { errors: unknown }).errors)
+  ) {
+    const errors = (err as { errors: { message?: string; longMessage?: string; code?: string }[] }).errors;
+    const parts = errors
+      .map((e) => e.longMessage || e.message || e.code)
+      .filter(Boolean) as string[];
+    if (parts.length > 0) return parts.join("; ");
+  }
+  return err instanceof Error ? err.message : fallback;
+}
 
 async function loadTeamUsersByIds(ids: string[]): Promise<TeamUserPayload[]> {
   if (ids.length === 0) return [];
@@ -265,8 +286,7 @@ router.post("/users/:id/password", async (req, res): Promise<void> => {
     res.json({ ok: true, password });
   } catch (err) {
     logger.error({ err, userId }, "Failed to reset password");
-    const message = err instanceof Error ? err.message : "Failed to reset password";
-    res.status(400).json({ error: message });
+    res.status(400).json({ error: formatClerkError(err, "Failed to reset password") });
   }
 });
 
