@@ -30,6 +30,22 @@ const { validateStartupSecrets } = await import("./lib/startupValidation");
 
 validateStartupSecrets();
 
+// One-shot user-table reset for migrations (e.g. switching Clerk tenants
+// strands the production users table with stale Clerk user IDs that no
+// longer match the new tenant, blocking owner auto-bootstrap).
+// Set RESET_USERS_ON_BOOT=true in deployment secrets, redeploy, sign in to
+// become the new owner, then REMOVE the env var and redeploy again so it
+// can't accidentally wipe users on future boots.
+if (process.env.RESET_USERS_ON_BOOT === "true") {
+  const { db, usersTable } = await import("@workspace/db");
+  const { sql } = await import("drizzle-orm");
+  await db.execute(sql`TRUNCATE TABLE ${usersTable} CASCADE`);
+  logger.warn(
+    "[startup] RESET_USERS_ON_BOOT=true → truncated users table. " +
+      "REMOVE this env var now to prevent future boots from wiping users.",
+  );
+}
+
 const rawPort = process.env["PORT"];
 
 if (!rawPort) {
