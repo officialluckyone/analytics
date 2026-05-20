@@ -154,12 +154,16 @@ router.post("/users", async (req, res): Promise<void> => {
 
   let clerkUserId: string | null = null;
   try {
-    // Username-only — no email. Synthesized emails (e.g. <user>@users.datalens.app)
-    // get rejected by external Clerk tenants that have email deliverability or
-    // verification enabled, and we don't need an email for portal sign-in anyway.
-    // Requires the Clerk dashboard to have Username enabled as an identifier.
+    // Send a synthesized email even though portal sign-in uses username only.
+    // External Clerk tenants validate email constraints on the admin
+    // createUser endpoint regardless of whether "Sign-up with email" is
+    // disabled in the dashboard, so we always pass one. The Clerk dashboard
+    // must have "Verify at sign-up" turned OFF for the email tab — we never
+    // actually use this address.
+    const syntheticEmail = `${username.toLowerCase()}@users.datalens.app`;
     const clerkUser = await clerkClient.users.createUser({
       username,
+      emailAddress: [syntheticEmail],
       password,
       skipPasswordChecks: true,
     });
