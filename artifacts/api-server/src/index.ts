@@ -5,6 +5,11 @@
 // body, so we use a dynamic import here to guarantee remap-then-load order.
 if (process.env.EXTERNAL_CLERK_SECRET_KEY) {
   process.env.CLERK_SECRET_KEY = process.env.EXTERNAL_CLERK_SECRET_KEY;
+  // External Clerk talks directly to clerk.com — wipe the Replit proxy
+  // settings the SDK would otherwise auto-read, or it builds OAuth/session
+  // handshake redirects to `/api/__clerk/...` which we no longer serve.
+  delete process.env.CLERK_PROXY_URL;
+  delete process.env.CLERK_DOMAIN;
 }
 if (process.env.EXTERNAL_CLERK_PUBLISHABLE_KEY) {
   process.env.CLERK_PUBLISHABLE_KEY = process.env.EXTERNAL_CLERK_PUBLISHABLE_KEY;
