@@ -1,6 +1,6 @@
 kind = "web"
 previewPath = "/"
-title = "Analytics Dashboard"
+title = "DataLens"
 version = "1.0.0"
 id = "artifacts/dashboard"
 router = "path"
