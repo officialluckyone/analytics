@@ -3,7 +3,8 @@ import { ClerkProvider, SignIn, Show, useClerk, useAuth } from "@clerk/react";
 import { shadcn } from "@clerk/themes";
 import { Switch, Route, useLocation, Router as WouterRouter, Redirect } from "wouter";
 import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { queryClient } from "@/lib/queryClient";
+import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
+import { queryClient, queryPersister, PERSIST_MAX_AGE_MS } from "@/lib/queryClient";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -128,7 +129,11 @@ function ClerkQueryClientCacheInvalidator() {
     const unsubscribe = addListener(({ user }) => {
       const userId = user?.id ?? null;
       if (prevUserIdRef.current !== undefined && prevUserIdRef.current !== userId) {
+        // Clear both the in-memory cache and the persisted localStorage
+        // cache — otherwise a second user signing in on the same browser
+        // would briefly see the previous user's hydrated data.
         qc.clear();
+        queryPersister?.removeClient();
       }
       prevUserIdRef.current = userId;
     });
@@ -341,16 +346,45 @@ function ClerkProviderWithRoutes() {
       routerPush={(to) => setLocation(stripBase(to))}
       routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
     >
-      <QueryClientProvider client={queryClient}>
-        <ClerkQueryClientCacheInvalidator />
-        <ClerkAuthTokenBridge />
-        <TooltipProvider>
-          <Suspense fallback={<PageSkeleton />}>
-            <Router />
-          </Suspense>
-          <Toaster />
-        </TooltipProvider>
-      </QueryClientProvider>
+      {queryPersister ? (
+        // Persisted cache: hydrates from localStorage on every app open so
+        // returning users see the last-known numbers instantly. Only success
+        // states are dehydrated — we never want to restore an error/loading
+        // state from a previous session.
+        <PersistQueryClientProvider
+          client={queryClient}
+          persistOptions={{
+            persister: queryPersister,
+            maxAge: PERSIST_MAX_AGE_MS,
+            // Bump this string when the cache shape changes in a way that
+            // would make rehydration unsafe — old entries will be discarded.
+            buster: "datalens-v1",
+            dehydrateOptions: {
+              shouldDehydrateQuery: (q) => q.state.status === "success",
+            },
+          }}
+        >
+          <ClerkQueryClientCacheInvalidator />
+          <ClerkAuthTokenBridge />
+          <TooltipProvider>
+            <Suspense fallback={<PageSkeleton />}>
+              <Router />
+            </Suspense>
+            <Toaster />
+          </TooltipProvider>
+        </PersistQueryClientProvider>
+      ) : (
+        <QueryClientProvider client={queryClient}>
+          <ClerkQueryClientCacheInvalidator />
+          <ClerkAuthTokenBridge />
+          <TooltipProvider>
+            <Suspense fallback={<PageSkeleton />}>
+              <Router />
+            </Suspense>
+            <Toaster />
+          </TooltipProvider>
+        </QueryClientProvider>
+      )}
     </ClerkProvider>
   );
 }
