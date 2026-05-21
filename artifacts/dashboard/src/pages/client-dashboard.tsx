@@ -159,6 +159,7 @@ export default function ClientDashboard() {
   const [mode, setMode] = useState<OverviewMode>("12w");
   const [customStart, setCustomStart] = useState(() => format(subDays(new Date(), 29), "yyyy-MM-dd"));
   const [customEnd, setCustomEnd] = useState(() => format(new Date(), "yyyy-MM-dd"));
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
 
   const isCustom = mode === "custom";
   const slots = isCustom ? [] : buildSlots(mode as Exclude<OverviewMode, "custom">);
@@ -299,7 +300,7 @@ export default function ClientDashboard() {
     const t = q.dataUpdatedAt ?? 0;
     return t > max ? t : max;
   }, 0);
-  const refreshing = activeQueries.some((q) => q.isFetching);
+  const refreshing = isManualRefreshing || activeQueries.some((q) => q.isFetching);
   const staleRefreshError = activeQueries.some(
     (q) => q.isError && hasUsable(q.data),
   );
@@ -428,12 +429,80 @@ export default function ClientDashboard() {
     downloadPdf(doc, buildPdfExportFilename(`client-${clientId}`, modeLabel));
   }
 
-  function handleRefresh() {
-    slots.forEach(({ params }) => {
-      qc.invalidateQueries({ queryKey: getGetClientAnalyticsQueryKey(clientId, params) });
-      qc.invalidateQueries({ queryKey: getGetClientGoogleAdsQueryKey(clientId, params) });
-      qc.invalidateQueries({ queryKey: getGetClientMetaAdsQueryKey(clientId, params) });
-    });
+  /**
+   * Manual refresh — bypasses the server's 15-min LRU cache by sending
+   * `?refresh=true`, unlike background polling which rides the cache. Works
+   * for both preset periods (multiple slots) and the custom date range, and
+   * also refreshes the summary used by exports.
+   *
+   * We bypass react-query's queryFn (which would not pass `refresh=true`) by
+   * fetching directly and then calling `setQueryData`. Errors are swallowed
+   * per-platform so a single failing platform does not wipe the others'
+   * freshly-fetched data — the freshness pill will surface the partial
+   * failure via its stale-error state on the next render.
+   */
+  async function refreshOne<T = unknown>(
+    platform: string,
+    params: Record<string, unknown>,
+    queryKey: readonly unknown[],
+  ): Promise<void> {
+    try {
+      const token = await getToken();
+      const qs = new URLSearchParams();
+      for (const [k, v] of Object.entries(params)) {
+        if (v !== undefined && v !== null) qs.set(k, String(v));
+      }
+      qs.set("refresh", "true");
+      const res = await fetch(`/api/clients/${clientId}/${platform}?${qs.toString()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      // 422 / 502 still carry a structured platform-error JSON body — keep
+      // it so the per-platform error path renders correctly.
+      const body = (await res.json()) as T;
+      qc.setQueryData(queryKey, body);
+    } catch {
+      // Network/parse failure: leave the previous data in place so the user
+      // keeps seeing the last good number with an amber freshness pill.
+    }
+  }
+
+  async function handleRefresh() {
+    setIsManualRefreshing(true);
+    try {
+      const targets = isCustom
+        ? [{
+            params: { period: "custom", startDate: customStart, endDate: customEnd },
+            ga4Key: ["custom-ov", "ga4", clientId, customStart, customEnd] as const,
+            gadsKey: ["custom-ov", "gads", clientId, customStart, customEnd] as const,
+            metaKey: ["custom-ov", "meta", clientId, customStart, customEnd] as const,
+          }]
+        : slots.map(({ params }) => ({
+            params: params as Record<string, unknown>,
+            ga4Key: getGetClientAnalyticsQueryKey(clientId, params),
+            gadsKey: getGetClientGoogleAdsQueryKey(clientId, params),
+            metaKey: getGetClientMetaAdsQueryKey(clientId, params),
+          }));
+
+      const jobs: Promise<void>[] = [];
+      for (const t of targets) {
+        jobs.push(refreshOne("analytics", t.params, t.ga4Key));
+        jobs.push(refreshOne("google-ads", t.params, t.gadsKey));
+        jobs.push(refreshOne("meta-ads", t.params, t.metaKey));
+      }
+      // Summary backs the Export buttons — refresh it alongside the KPIs so
+      // a freshly-exported PDF reflects the same numbers the user just saw.
+      jobs.push(
+        refreshOne(
+          "summary",
+          summaryParams as unknown as Record<string, unknown>,
+          getGetClientSummaryQueryKey(clientId, summaryParams),
+        ),
+      );
+
+      await Promise.all(jobs);
+    } finally {
+      setIsManualRefreshing(false);
+    }
   }
 
   return (
