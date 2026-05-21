@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Plus, Globe, ExternalLink, Search } from "lucide-react";
+import { Plus, Globe, ExternalLink, Search, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import { useMe } from "@/hooks/use-me";
 import { useListClients, useGetClientSummary, getGetClientSummaryQueryKey } from "@workspace/api-client-react";
 import type { SummaryData, GetClientSummaryParams } from "@workspace/api-client-react";
@@ -154,13 +154,83 @@ interface MetricCellProps {
 function MetricCell({ label, children, className }: MetricCellProps) {
   return (
     <div className={cn("flex flex-col items-end gap-1 min-w-0", className)}>
-      <span className="text-[10px] text-muted-foreground uppercase tracking-wide leading-none whitespace-nowrap">
+      <span className="lg:hidden text-[10px] text-muted-foreground uppercase tracking-wide leading-none whitespace-nowrap">
         {label}
       </span>
       <div className="text-sm font-semibold text-foreground leading-none tabular-nums">
         {children}
       </div>
     </div>
+  );
+}
+
+type SortKey = "traffic" | "conv" | "convRate" | "leads" | "spend" | "cpl";
+type SortDir = "asc" | "desc";
+
+interface SortState {
+  key: SortKey;
+  dir: SortDir;
+}
+
+const SORT_COLUMNS: { key: SortKey; label: string }[] = [
+  { key: "traffic", label: "Traffic" },
+  { key: "conv", label: "Conv." },
+  { key: "convRate", label: "Conv. Rate" },
+  { key: "leads", label: "Web / Phone" },
+  { key: "spend", label: "Ad Spend" },
+  { key: "cpl", label: "CPL" },
+];
+
+function getMetricValue(key: SortKey, summary: SummaryData | undefined): number | null {
+  if (!summary) return null;
+  let v: number;
+  switch (key) {
+    case "traffic":
+      v = summary.totalTraffic;
+      break;
+    case "conv":
+      v = summary.totalConversions;
+      break;
+    case "convRate":
+      v = summary.conversionRate;
+      break;
+    case "leads":
+      v = summary.webformLeads + summary.phoneCalls;
+      break;
+    case "spend":
+      v = summary.totalAdSpend;
+      break;
+    case "cpl":
+      v = summary.costPerLead;
+      break;
+  }
+  // Per task: zero / missing values always sort to the bottom.
+  return v > 0 ? v : null;
+}
+
+interface SortHeaderProps {
+  col: { key: SortKey; label: string };
+  sort: SortState | null;
+  onToggle: (key: SortKey) => void;
+}
+
+function SortHeader({ col, sort, onToggle }: SortHeaderProps) {
+  const active = sort?.key === col.key;
+  const Icon = active ? (sort!.dir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
+  return (
+    <button
+      type="button"
+      onClick={() => onToggle(col.key)}
+      className={cn(
+        "flex items-center justify-end gap-1 text-[10px] uppercase tracking-wide whitespace-nowrap hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded px-1 py-0.5 -mr-1",
+        active ? "text-foreground font-medium" : "text-muted-foreground",
+      )}
+      aria-sort={active ? (sort!.dir === "asc" ? "ascending" : "descending") : "none"}
+      data-testid={`sort-header-${col.key}`}
+    >
+      <span>{col.label}</span>
+      <Icon className={cn("w-3 h-3", active ? "opacity-100" : "opacity-50")} />
+    </button>
   );
 }
 
@@ -261,13 +331,14 @@ interface ClientRowProps {
   };
   period: Period;
   onHealthChange?: (clientId: number, status: HealthStatus) => void;
+  onSummaryChange?: (clientId: number, summary: SummaryData | undefined) => void;
 }
 
 function MetricSkeleton() {
   return <Skeleton className="h-4 w-12" />;
 }
 
-function ClientRow({ client, period, onHealthChange }: ClientRowProps) {
+function ClientRow({ client, period, onHealthChange, onSummaryChange }: ClientRowProps) {
   const [, navigate] = useLocation();
   const configured = isConfigured(client.credentialsConfigured);
   const currency = client.currency ?? "AUD";
@@ -297,6 +368,11 @@ function ClientRow({ client, period, onHealthChange }: ClientRowProps) {
     else status = "ok";
     onHealthChange(client.id, status);
   }, [client.id, configured, healthLoading, summary, onHealthChange]);
+
+  useEffect(() => {
+    if (!onSummaryChange) return;
+    onSummaryChange(client.id, configured ? summary : undefined);
+  }, [client.id, configured, summary, onSummaryChange]);
 
   const renderMetric = (node: React.ReactNode): React.ReactNode => {
     if (!configured) return <span className="text-muted-foreground">—</span>;
@@ -403,18 +479,31 @@ export default function Clients() {
   const [search, setSearch] = useState("");
   const [setupOnly, setSetupOnly] = useState(false);
   const [healthMap, setHealthMap] = useState<Record<number, HealthStatus>>({});
+  const [summaryMap, setSummaryMap] = useState<Record<number, SummaryData | undefined>>({});
+  const [sort, setSort] = useState<SortState | null>(null);
 
-  const handleHealthChange = useMemo(
-    () => (id: number, status: HealthStatus) => {
-      setHealthMap((prev) => (prev[id] === status ? prev : { ...prev, [id]: status }));
+  const handleHealthChange = useCallback((id: number, status: HealthStatus) => {
+    setHealthMap((prev) => (prev[id] === status ? prev : { ...prev, [id]: status }));
+  }, []);
+
+  const handleSummaryChange = useCallback(
+    (id: number, summary: SummaryData | undefined) => {
+      setSummaryMap((prev) => (prev[id] === summary ? prev : { ...prev, [id]: summary }));
     },
     [],
   );
 
+  const toggleSort = useCallback((key: SortKey) => {
+    setSort((prev) => {
+      if (!prev || prev.key !== key) return { key, dir: "desc" };
+      return { key, dir: prev.dir === "desc" ? "asc" : "desc" };
+    });
+  }, []);
+
   const filteredClients = useMemo(() => {
     if (!clients) return clients;
     const q = search.trim().toLowerCase();
-    return clients.filter((c) => {
+    const filtered = clients.filter((c) => {
       if (q) {
         const matches =
           c.name.toLowerCase().includes(q) || c.domain.toLowerCase().includes(q);
@@ -426,7 +515,25 @@ export default function Clients() {
       }
       return true;
     });
-  }, [clients, search, setupOnly, healthMap]);
+
+    if (!sort) return filtered;
+
+    // Stable sort: clients with no data (not configured, missing summary, or
+    // metric = 0) always go to the bottom, regardless of direction.
+    const decorated = filtered.map((c, i) => ({
+      c,
+      i,
+      v: getMetricValue(sort.key, summaryMap[c.id]),
+    }));
+    decorated.sort((a, b) => {
+      if (a.v === null && b.v === null) return a.i - b.i;
+      if (a.v === null) return 1;
+      if (b.v === null) return -1;
+      const diff = sort.dir === "asc" ? a.v - b.v : b.v - a.v;
+      return diff !== 0 ? diff : a.i - b.i;
+    });
+    return decorated.map((d) => d.c);
+  }, [clients, search, setupOnly, healthMap, sort, summaryMap]);
 
   return (
     <AppLayout>
@@ -558,16 +665,31 @@ export default function Clients() {
                 </p>
               </div>
             ) : (
-              <div className="space-y-2">
-                {filteredClients!.map((client) => (
-                  <ClientRow
-                    key={client.id}
-                    client={client}
-                    period={period}
-                    onHealthChange={handleHealthChange}
-                  />
-                ))}
-              </div>
+              <>
+                <div
+                  className="hidden lg:grid grid-cols-[auto_minmax(180px,1.6fr)_repeat(6,minmax(76px,1fr))] gap-x-4 px-4 pb-2 items-end"
+                  role="row"
+                >
+                  <div className="w-10" aria-hidden />
+                  <div aria-hidden />
+                  {SORT_COLUMNS.map((col) => (
+                    <div key={col.key} className="flex justify-end">
+                      <SortHeader col={col} sort={sort} onToggle={toggleSort} />
+                    </div>
+                  ))}
+                </div>
+                <div className="space-y-2">
+                  {filteredClients!.map((client) => (
+                    <ClientRow
+                      key={client.id}
+                      client={client}
+                      period={period}
+                      onHealthChange={handleHealthChange}
+                      onSummaryChange={handleSummaryChange}
+                    />
+                  ))}
+                </div>
+              </>
             )}
           </>
         )}
