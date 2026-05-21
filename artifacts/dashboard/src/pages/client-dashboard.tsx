@@ -269,15 +269,23 @@ export default function ClientDashboard() {
   // and the freshness pill turns amber to flag the failed refresh.
   const hasUsable = (d: unknown) =>
     d !== undefined && d !== null && !isPlatformError(d);
+  // A platform is considered fully unavailable only when EVERY period slot
+  // returned no usable data. If even a single slot succeeded we render
+  // whatever we have — the chart/KPI helpers already treat missing slots as
+  // zero, so partial data is far more useful than a blanket "Data
+  // unavailable". This matters in production because Google's GA4 API
+  // enforces a strict concurrent-request quota; firing 12 weekly queries in
+  // parallel can cause a few slots to fail with 502 while most succeed, and
+  // the previous `.some()` logic blanked the whole card in that case.
   const ga4Error = !ga4Loading && (isCustom
     ? !hasUsable(customGA4.data)
-    : ga4Results.some((r) => !hasUsable(r.data)));
+    : ga4Results.length > 0 && ga4Results.every((r) => !hasUsable(r.data)));
   const gadsError = !gadsLoading && (isCustom
     ? !hasUsable(customGads.data)
-    : gadsResults.some((r) => !hasUsable(r.data)));
+    : gadsResults.length > 0 && gadsResults.every((r) => !hasUsable(r.data)));
   const metaError = !metaLoading && (isCustom
     ? !hasUsable(customMeta.data)
-    : metaResults.some((r) => !hasUsable(r.data)));
+    : metaResults.length > 0 && metaResults.every((r) => !hasUsable(r.data)));
   // Only flag the combined Ad Spend / CPL as unavailable when BOTH ad
   // platforms have no data at all. If exactly one platform is missing we
   // render the partial total and tell the user which platform is missing,

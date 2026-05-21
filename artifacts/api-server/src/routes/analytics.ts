@@ -62,6 +62,35 @@ import { fetchSheetsData, type SheetsData } from "../integrations/sheets";
 const router = Router({ mergeParams: true });
 
 /**
+ * Tiny in-process semaphore used to cap how many GA4 Data API calls we make
+ * to Google concurrently. The dashboard fires ~12 weekly /analytics requests
+ * in parallel when it first opens; without throttling, several of those will
+ * fail with "Exhausted concurrent requests quota" because Google enforces a
+ * strict concurrent-request limit per property. We keep the cap conservative
+ * (4) so we stay well under the quota even when multiple dashboard tabs are
+ * open at once. Requests are queued FIFO; latency for the slowest few
+ * widgets goes up by a couple hundred ms but they all succeed instead of
+ * 502-ing.
+ */
+const GA4_MAX_CONCURRENT = 4;
+let ga4InFlight = 0;
+const ga4Queue: Array<() => void> = [];
+
+async function withGA4Slot<T>(fn: () => Promise<T>): Promise<T> {
+  if (ga4InFlight >= GA4_MAX_CONCURRENT) {
+    await new Promise<void>((resolve) => ga4Queue.push(resolve));
+  }
+  ga4InFlight++;
+  try {
+    return await fn();
+  } finally {
+    ga4InFlight--;
+    const next = ga4Queue.shift();
+    if (next) next();
+  }
+}
+
+/**
  * Ensures the authenticated user has access to the :id client.
  * Mounted right after requireAuth so every analytics handler is gated.
  */
@@ -236,7 +265,9 @@ router.get("/analytics", requireAuth, async (req, res): Promise<void> => {
   if ("authError" in authResult) { res.status(502).json(authResult.authError); return; }
 
   try {
-    const data = await fetchGA4Data(authResult.auth, credentials.ga4PropertyId, period, settings);
+    const data = await withGA4Slot(() =>
+      fetchGA4Data(authResult.auth, credentials.ga4PropertyId!, period, settings),
+    );
     analyticsCache.set(key, data);
     res.json(data);
   } catch (err) {
