@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -48,6 +49,8 @@ const schema = z.object({
   ga4MeasurementId: z.string().optional(),
   googleAdsCustomerId: z.string().optional(),
   metaAdsAccountId: z.string().optional(),
+  trackGoogleAds: z.boolean().default(true),
+  trackMetaAds: z.boolean().default(true),
   metaAccessToken: z.string().optional(),
   googleSheetId: z.string().optional(),
   allowedCountries: z.array(z.string()).default([]),
@@ -430,6 +433,8 @@ export default function ClientSettings() {
       ga4MeasurementId: "",
       googleAdsCustomerId: "",
       metaAdsAccountId: "",
+      trackGoogleAds: true,
+      trackMetaAds: true,
       metaAccessToken: "",
       googleSheetId: "",
       allowedCountries: [],
@@ -450,6 +455,8 @@ export default function ClientSettings() {
         ga4MeasurementId: client.credentials?.ga4MeasurementId ?? "",
         googleAdsCustomerId: client.credentials?.googleAdsCustomerId ?? "",
         metaAdsAccountId: client.credentials?.metaAdsAccountId ?? "",
+        trackGoogleAds: client.credentials?.trackGoogleAds ?? true,
+        trackMetaAds: client.credentials?.trackMetaAds ?? true,
         metaAccessToken: "",
         googleSheetId: client.credentials?.googleSheetId ?? "",
         allowedCountries: client.credentials?.allowedCountries ?? [],
@@ -481,6 +488,8 @@ export default function ClientSettings() {
             ga4MeasurementId: values.ga4MeasurementId || null,
             googleAdsCustomerId: values.googleAdsCustomerId || null,
             metaAdsAccountId: values.metaAdsAccountId || null,
+            trackGoogleAds: values.trackGoogleAds,
+            trackMetaAds: values.trackMetaAds,
             ...(newToken ? { metaAccessToken: newToken } : {}),
             googleSheetId: values.googleSheetId || null,
             allowedCountries: values.allowedCountries,
@@ -506,6 +515,8 @@ export default function ClientSettings() {
             ga4MeasurementId: (savedCreds?.ga4MeasurementId as string | null | undefined) ?? "",
             googleAdsCustomerId: (savedCreds?.googleAdsCustomerId as string | null | undefined) ?? "",
             metaAdsAccountId: (savedCreds?.metaAdsAccountId as string | null | undefined) ?? "",
+            trackGoogleAds: (savedCreds?.trackGoogleAds as boolean | undefined) ?? values.trackGoogleAds,
+            trackMetaAds: (savedCreds?.trackMetaAds as boolean | undefined) ?? values.trackMetaAds,
             metaAccessToken: "",
             googleSheetId: (savedCreds?.googleSheetId as string | null | undefined) ?? "",
             allowedCountries:
@@ -861,32 +872,74 @@ export default function ClientSettings() {
             </div>
 
             <div className="bg-card border border-border rounded-lg p-5 space-y-4">
-              <div>
-                <h2 className="text-sm font-semibold text-foreground">Google Ads</h2>
-                <p className="text-xs text-muted-foreground mt-0.5">Requires Google account connected in Settings.</p>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-foreground">Google Ads</h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">Turn off if this client doesn't run Google Ads.</p>
+                </div>
+                <Controller
+                  control={form.control}
+                  name="trackGoogleAds"
+                  render={({ field }) => (
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                      data-testid="switch-track-google-ads"
+                      aria-label="Track Google Ads for this client"
+                    />
+                  )}
+                />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="googleAdsCustomerId">Customer ID</Label>
-                <Input id="googleAdsCustomerId" placeholder="123-456-7890" data-testid="input-google-ads-customer-id" {...form.register("googleAdsCustomerId")} />
-              </div>
+              {form.watch("trackGoogleAds") ? (
+                <div className="space-y-1.5">
+                  <Label htmlFor="googleAdsCustomerId">Customer ID</Label>
+                  <Input id="googleAdsCustomerId" placeholder="123-456-7890" data-testid="input-google-ads-customer-id" {...form.register("googleAdsCustomerId")} />
+                  <p className="text-xs text-muted-foreground">Requires Google account connected in Settings.</p>
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground italic">Not tracked — Google Ads data will be skipped for this client.</p>
+              )}
             </div>
 
             <div className="bg-card border border-border rounded-lg p-5 space-y-4">
-              <h2 className="text-sm font-semibold text-foreground">Meta Ads</h2>
-              <div className="space-y-1.5">
-                <Label htmlFor="metaAdsAccountId">Ad Account ID</Label>
-                <Input id="metaAdsAccountId" placeholder="act_1234567890" data-testid="input-meta-ads-account-id" {...form.register("metaAdsAccountId")} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="metaAccessToken">System User Access Token</Label>
-                <Input
-                  id="metaAccessToken"
-                  type="password"
-                  placeholder="Leave blank to keep existing token"
-                  data-testid="input-meta-access-token"
-                  {...form.register("metaAccessToken")}
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-foreground">Meta Ads</h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">Turn off if this client doesn't run Meta Ads.</p>
+                </div>
+                <Controller
+                  control={form.control}
+                  name="trackMetaAds"
+                  render={({ field }) => (
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                      data-testid="switch-track-meta-ads"
+                      aria-label="Track Meta Ads for this client"
+                    />
+                  )}
                 />
               </div>
+              {form.watch("trackMetaAds") ? (
+                <>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="metaAdsAccountId">Ad Account ID</Label>
+                    <Input id="metaAdsAccountId" placeholder="act_1234567890" data-testid="input-meta-ads-account-id" {...form.register("metaAdsAccountId")} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="metaAccessToken">System User Access Token</Label>
+                    <Input
+                      id="metaAccessToken"
+                      type="password"
+                      placeholder="Leave blank to keep existing token"
+                      data-testid="input-meta-access-token"
+                      {...form.register("metaAccessToken")}
+                    />
+                  </div>
+                </>
+              ) : (
+                <p className="text-xs text-muted-foreground italic">Not tracked — Meta Ads data will be skipped for this client.</p>
+              )}
               <div className="space-y-1.5">
                 <Label htmlFor="metaPixelId">Meta Pixel ID</Label>
                 <Input id="metaPixelId" placeholder="1234567890" data-testid="input-meta-pixel-id" {...form.register("metaPixelId")} />

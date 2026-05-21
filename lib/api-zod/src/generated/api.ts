@@ -84,6 +84,18 @@ export const GetClientResponse = zod
             googleAdsCustomerId: zod.string().nullish(),
             googleSheetId: zod.string().nullish(),
             metaAdsAccountId: zod.string().nullish(),
+            trackGoogleAds: zod
+              .boolean()
+              .optional()
+              .describe(
+                "When false, the server skips all Google Ads fetches for this client. Defaults to true.",
+              ),
+            trackMetaAds: zod
+              .boolean()
+              .optional()
+              .describe(
+                "When false, the server skips all Meta Ads fetches for this client. Defaults to true.",
+              ),
             allowedCountries: zod
               .array(zod.string())
               .optional()
@@ -128,6 +140,8 @@ export const UpdateClientBody = zod.object({
       googleAdsCustomerId: zod.string().nullish(),
       googleSheetId: zod.string().nullish(),
       metaAdsAccountId: zod.string().nullish(),
+      trackGoogleAds: zod.boolean().optional(),
+      trackMetaAds: zod.boolean().optional(),
       metaAccessToken: zod.string().nullish(),
       allowedCountries: zod.array(zod.string()).optional(),
       selfReferralDomains: zod.array(zod.string()).optional(),
@@ -168,6 +182,18 @@ export const UpdateClientResponse = zod
             googleAdsCustomerId: zod.string().nullish(),
             googleSheetId: zod.string().nullish(),
             metaAdsAccountId: zod.string().nullish(),
+            trackGoogleAds: zod
+              .boolean()
+              .optional()
+              .describe(
+                "When false, the server skips all Google Ads fetches for this client. Defaults to true.",
+              ),
+            trackMetaAds: zod
+              .boolean()
+              .optional()
+              .describe(
+                "When false, the server skips all Meta Ads fetches for this client. Defaults to true.",
+              ),
             allowedCountries: zod
               .array(zod.string())
               .optional()
@@ -303,23 +329,33 @@ export const GetClientGoogleAdsQueryParams = zod.object({
     .describe("Pass refresh=true to bypass the 15-minute in-memory cache."),
 });
 
-export const GetClientGoogleAdsResponse = zod.object({
-  clicks: zod.number(),
-  impressions: zod.number(),
-  spendUsd: zod.number(),
-  cpc: zod.number().describe("Cost per click in USD"),
-  cpm: zod.number().describe("Cost per 1000 impressions in USD"),
-  ctr: zod.number().describe("Click-through rate as percentage (0–100)"),
-  campaigns: zod
-    .number()
-    .describe("Number of campaigns with data in the period"),
-  period: zod.object({
-    startDate: zod.coerce.date(),
-    endDate: zod.coerce.date(),
-    label: zod.string(),
+export const GetClientGoogleAdsResponse = zod.union([
+  zod.object({
+    clicks: zod.number(),
+    impressions: zod.number(),
+    spendUsd: zod.number(),
+    cpc: zod.number().describe("Cost per click in USD"),
+    cpm: zod.number().describe("Cost per 1000 impressions in USD"),
+    ctr: zod.number().describe("Click-through rate as percentage (0–100)"),
+    campaigns: zod
+      .number()
+      .describe("Number of campaigns with data in the period"),
+    period: zod.object({
+      startDate: zod.coerce.date(),
+      endDate: zod.coerce.date(),
+      label: zod.string(),
+    }),
+    cached: zod.boolean().optional(),
   }),
-  cached: zod.boolean().optional(),
-});
+  zod
+    .object({
+      notTracked: zod.boolean(),
+      platform: zod.string(),
+    })
+    .describe(
+      'Returned when a platform is intentionally turned off for this client via the Tracked Platforms toggle in Client Settings. Treat as \"no data, no error\".',
+    ),
+]);
 
 /**
  * Uses a long-lived System User token stored in client_credentials.metaAccessToken. To generate a token, see the integration setup docs in the metaAds.ts source file.
@@ -365,21 +401,31 @@ export const GetClientMetaAdsQueryParams = zod.object({
     .describe("Pass refresh=true to bypass the 15-minute in-memory cache."),
 });
 
-export const GetClientMetaAdsResponse = zod.object({
-  impressions: zod.number(),
-  reach: zod.number(),
-  clicks: zod.number(),
-  spendUsd: zod.number(),
-  cpc: zod.number().describe("Cost per click in USD"),
-  cpm: zod.number().describe("Cost per 1000 impressions in USD"),
-  ctr: zod.number().describe("Click-through rate as percentage (0–100)"),
-  period: zod.object({
-    startDate: zod.coerce.date(),
-    endDate: zod.coerce.date(),
-    label: zod.string(),
+export const GetClientMetaAdsResponse = zod.union([
+  zod.object({
+    impressions: zod.number(),
+    reach: zod.number(),
+    clicks: zod.number(),
+    spendUsd: zod.number(),
+    cpc: zod.number().describe("Cost per click in USD"),
+    cpm: zod.number().describe("Cost per 1000 impressions in USD"),
+    ctr: zod.number().describe("Click-through rate as percentage (0–100)"),
+    period: zod.object({
+      startDate: zod.coerce.date(),
+      endDate: zod.coerce.date(),
+      label: zod.string(),
+    }),
+    cached: zod.boolean().optional(),
   }),
-  cached: zod.boolean().optional(),
-});
+  zod
+    .object({
+      notTracked: zod.boolean(),
+      platform: zod.string(),
+    })
+    .describe(
+      'Returned when a platform is intentionally turned off for this client via the Tracked Platforms toggle in Client Settings. Treat as \"no data, no error\".',
+    ),
+]);
 
 /**
  * @summary Webform submissions from the client's linked Google Sheet
@@ -584,6 +630,14 @@ export const GetClientSummaryResponse = zod.object({
       platform: zod.string(),
       message: zod.string(),
     }),
+    zod
+      .object({
+        notTracked: zod.boolean(),
+        platform: zod.string(),
+      })
+      .describe(
+        'Returned when a platform is intentionally turned off for this client via the Tracked Platforms toggle in Client Settings. Treat as \"no data, no error\".',
+      ),
   ]),
   metaAds: zod.union([
     zod.object({
@@ -606,6 +660,14 @@ export const GetClientSummaryResponse = zod.object({
       platform: zod.string(),
       message: zod.string(),
     }),
+    zod
+      .object({
+        notTracked: zod.boolean(),
+        platform: zod.string(),
+      })
+      .describe(
+        'Returned when a platform is intentionally turned off for this client via the Tracked Platforms toggle in Client Settings. Treat as \"no data, no error\".',
+      ),
   ]),
   webforms: zod.union([
     zod.object({

@@ -38,6 +38,10 @@ export interface ClientCredentials {
   googleAdsCustomerId?: string | null;
   googleSheetId?: string | null;
   metaAdsAccountId?: string | null;
+  /** When false, the server skips all Google Ads fetches for this client. Defaults to true. */
+  trackGoogleAds?: boolean;
+  /** When false, the server skips all Meta Ads fetches for this client. Defaults to true. */
+  trackMetaAds?: boolean;
   /** ISO 3166-1 alpha-2 country codes (e.g. ["AU","NZ"]). Empty = allow all. */
   allowedCountries?: string[];
   /** Domains (or wildcard patterns like "*.replit.dev") that should NOT count as referral traffic. */
@@ -67,6 +71,8 @@ export type UpdateClientInputCredentials = {
   googleAdsCustomerId?: string | null;
   googleSheetId?: string | null;
   metaAdsAccountId?: string | null;
+  trackGoogleAds?: boolean;
+  trackMetaAds?: boolean;
   metaAccessToken?: string | null;
   allowedCountries?: string[];
   selfReferralDomains?: string[];
@@ -172,6 +178,14 @@ export interface PlatformError {
   message: string;
 }
 
+/**
+ * Returned when a platform is intentionally turned off for this client via the Tracked Platforms toggle in Client Settings. Treat as "no data, no error".
+ */
+export interface NotTrackedPayload {
+  notTracked: boolean;
+  platform: string;
+}
+
 export type SummaryDataClient = {
   id: number;
   name: string;
@@ -195,8 +209,8 @@ export interface SummaryData {
   /** totalAdSpend / totalConversions in USD */
   costPerLead: number;
   ga4: GA4Data | PlatformError;
-  googleAds: GoogleAdsData | PlatformError;
-  metaAds: MetaAdsData | PlatformError;
+  googleAds: GoogleAdsData | PlatformError | NotTrackedPayload;
+  metaAds: MetaAdsData | PlatformError | NotTrackedPayload;
   webforms: SheetsData | PlatformError;
   cached?: boolean;
 }

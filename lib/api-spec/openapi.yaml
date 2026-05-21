@@ -179,11 +179,13 @@ paths:
         - $ref: "#/components/parameters/Refresh"
       responses:
         "200":
-          description: Google Ads metrics
+          description: Google Ads metrics, or a NotTrackedPayload when the client has Google Ads tracking turned off.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/GoogleAdsData"
+                oneOf:
+                  - $ref: "#/components/schemas/GoogleAdsData"
+                  - $ref: "#/components/schemas/NotTrackedPayload"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -211,11 +213,13 @@ paths:
         - $ref: "#/components/parameters/Refresh"
       responses:
         "200":
-          description: Meta Ads metrics
+          description: Meta Ads metrics, or a NotTrackedPayload when the client has Meta Ads tracking turned off.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/MetaAdsData"
+                oneOf:
+                  - $ref: "#/components/schemas/MetaAdsData"
+                  - $ref: "#/components/schemas/NotTrackedPayload"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -704,6 +708,12 @@ components:
         metaAdsAccountId:
           type: string
           nullable: true
+        trackGoogleAds:
+          type: boolean
+          description: When false, the server skips all Google Ads fetches for this client. Defaults to true.
+        trackMetaAds:
+          type: boolean
+          description: When false, the server skips all Meta Ads fetches for this client. Defaults to true.
         allowedCountries:
           type: array
           items:
@@ -787,6 +797,10 @@ components:
             metaAdsAccountId:
               type: string
               nullable: true
+            trackGoogleAds:
+              type: boolean
+            trackMetaAds:
+              type: boolean
             metaAccessToken:
               type: string
               nullable: true
@@ -1015,6 +1029,18 @@ components:
         - platform
         - message
 
+    NotTrackedPayload:
+      type: object
+      description: Returned when a platform is intentionally turned off for this client via the Tracked Platforms toggle in Client Settings. Treat as "no data, no error".
+      properties:
+        notTracked:
+          type: boolean
+        platform:
+          type: string
+      required:
+        - notTracked
+        - platform
+
     SummaryData:
       type: object
       properties:
@@ -1059,10 +1085,12 @@ components:
           oneOf:
             - $ref: "#/components/schemas/GoogleAdsData"
             - $ref: "#/components/schemas/PlatformError"
+            - $ref: "#/components/schemas/NotTrackedPayload"
         metaAds:
           oneOf:
             - $ref: "#/components/schemas/MetaAdsData"
             - $ref: "#/components/schemas/PlatformError"
+            - $ref: "#/components/schemas/NotTrackedPayload"
         webforms:
           oneOf:
             - $ref: "#/components/schemas/SheetsData"

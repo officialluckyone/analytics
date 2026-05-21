@@ -58,6 +58,10 @@ function isPlatformError(d: unknown): d is PlatformError {
   return typeof d === "object" && d !== null && "error" in d && (d as PlatformError).error === true;
 }
 
+function isNotTracked(d: unknown): boolean {
+  return typeof d === "object" && d !== null && "notTracked" in d && (d as { notTracked?: boolean }).notTracked === true;
+}
+
 function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
 import { formatMoney, useClientCurrency, currencySymbol } from "@/lib/currency";
 function fmtPct(n: number) { return n.toFixed(1) + "%"; }
@@ -268,7 +272,13 @@ export default function ClientDashboard() {
   // do not flip this to true — the user keeps seeing the last known number
   // and the freshness pill turns amber to flag the failed refresh.
   const hasUsable = (d: unknown) =>
-    d !== undefined && d !== null && !isPlatformError(d);
+    d !== undefined && d !== null && !isPlatformError(d) && !isNotTracked(d);
+  // Helper: did this query come back saying the platform is intentionally
+  // not tracked for this client? (i.e. the user turned the toggle off in
+  // Client Settings). Used to distinguish "no spend because not tracked"
+  // from "no spend because the fetch failed".
+  const allNotTracked = (rs: { data?: unknown }[]) =>
+    rs.length > 0 && rs.every((r) => isNotTracked(r.data));
   // A platform is considered fully unavailable only when EVERY period slot
   // returned no usable data. If even a single slot succeeded we render
   // whatever we have — the chart/KPI helpers already treat missing slots as
@@ -280,22 +290,49 @@ export default function ClientDashboard() {
   const ga4Error = !ga4Loading && (isCustom
     ? !hasUsable(customGA4.data)
     : ga4Results.length > 0 && ga4Results.every((r) => !hasUsable(r.data)));
-  const gadsError = !gadsLoading && (isCustom
+  const gadsNotTracked = isCustom
+    ? isNotTracked(customGads.data)
+    : allNotTracked(gadsResults);
+  const metaNotTracked = isCustom
+    ? isNotTracked(customMeta.data)
+    : allNotTracked(metaResults);
+  // A platform is only "errored" when every slot returned no usable data
+  // AND the platform isn't intentionally turned off. Not-tracked platforms
+  // are excluded from the totals silently rather than surfaced as errors.
+  const gadsError = !gadsLoading && !gadsNotTracked && (isCustom
     ? !hasUsable(customGads.data)
     : gadsResults.length > 0 && gadsResults.every((r) => !hasUsable(r.data)));
-  const metaError = !metaLoading && (isCustom
+  const metaError = !metaLoading && !metaNotTracked && (isCustom
     ? !hasUsable(customMeta.data)
     : metaResults.length > 0 && metaResults.every((r) => !hasUsable(r.data)));
-  // Only flag the combined Ad Spend / CPL as unavailable when BOTH ad
-  // platforms have no data at all. If exactly one platform is missing we
-  // render the partial total and tell the user which platform is missing,
-  // because hiding everything when (say) Google Ads is broken but Meta is
-  // perfectly healthy was the main "Data unavailable" complaint.
-  const adsError = gadsError && metaError;
-  const adsPartial = !adsError && (gadsError || metaError);
-  const adsSubLabel = adsPartial
-    ? (gadsError ? "Meta only · Google Ads unavailable" : "Google only · Meta Ads unavailable")
-    : "Google + Meta";
+  // Combined Ad Spend / CPL availability depends on which platforms are
+  // expected (tracked). The card is in an error state when every expected
+  // platform is failing. A "tracked + errored" platform paired with a
+  // "not-tracked" platform still flips the card to error — otherwise we'd
+  // silently render $0 with no warning while the only platform the client
+  // actually uses is broken.
+  const gadsExpected = !gadsNotTracked;
+  const metaExpected = !metaNotTracked;
+  const bothNotTracked = !gadsExpected && !metaExpected;
+  const adsError =
+    !bothNotTracked &&
+    (!gadsExpected || gadsError) &&
+    (!metaExpected || metaError);
+  // Partial = at least one expected platform errored, but at least one
+  // other expected platform is still healthy.
+  const adsPartial =
+    !adsError &&
+    ((gadsExpected && gadsError && metaExpected && !metaError) ||
+      (metaExpected && metaError && gadsExpected && !gadsError));
+  const adsSubLabel = bothNotTracked
+    ? "Not tracked"
+    : !gadsExpected
+      ? "Meta only"
+      : !metaExpected
+        ? "Google only"
+        : adsPartial
+          ? (gadsError ? "Meta only · Google Ads unavailable" : "Google only · Meta Ads unavailable")
+          : "Google + Meta";
 
   // Freshness metadata for the "Updated X ago" pill. The pill reflects the
   // freshest successful fetch across all active queries, and shows an amber

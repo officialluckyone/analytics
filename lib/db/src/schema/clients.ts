@@ -1,4 +1,4 @@
-import { pgTable, text, serial, timestamp, integer, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, integer, jsonb, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -25,6 +25,8 @@ export const clientCredentialsTable = pgTable("client_credentials", {
   googleSheetId: text("google_sheet_id"),
   metaAdsAccountId: text("meta_ads_account_id"),
   metaAccessToken: text("meta_access_token"),
+  trackGoogleAds: boolean("track_google_ads").notNull().default(true),
+  trackMetaAds: boolean("track_meta_ads").notNull().default(true),
   allowedCountries: jsonb("allowed_countries").$type<string[]>().notNull().default([]),
   selfReferralDomains: jsonb("self_referral_domains").$type<string[]>().notNull().default([]),
   conversionEventMap: jsonb("conversion_event_map").$type<Record<string, "webform" | "phone" | "ignore">>().notNull().default({}),

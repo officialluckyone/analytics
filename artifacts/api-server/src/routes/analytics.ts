@@ -126,6 +126,25 @@ function platformError(platform: string, err: unknown): PlatformErrorPayload {
   return { error: true, platform, message };
 }
 
+interface NotTrackedPayload {
+  notTracked: true;
+  platform: string;
+}
+
+function notTracked(platform: string): NotTrackedPayload {
+  return { notTracked: true, platform };
+}
+
+// Sentinel rejection reason used in /summary so we can tell "this platform
+// is intentionally not tracked for this client" apart from a real fetch
+// failure when we build the summary payload below.
+const NOT_TRACKED_REASON = "__not_tracked__";
+
+function isNotTrackedReason(reason: unknown): boolean {
+  if (reason instanceof Error) return reason.message === NOT_TRACKED_REASON;
+  return String(reason).includes(NOT_TRACKED_REASON);
+}
+
 async function getClientWithCreds(clientId: number) {
   const [client] = await db
     .select()
@@ -295,6 +314,11 @@ router.get("/google-ads", requireAuth, async (req, res): Promise<void> => {
   const { client, credentials } = await getClientWithCreds(clientId);
   if (!client) { res.status(404).json({ error: "Client not found" }); return; }
 
+  if (credentials && credentials.trackGoogleAds === false) {
+    res.json(notTracked("google-ads"));
+    return;
+  }
+
   if (!credentials?.googleAdsCustomerId) {
     res.status(422).json(platformError("google-ads", "Google Ads customer ID not configured for this client."));
     return;
@@ -332,6 +356,11 @@ router.get("/meta-ads", requireAuth, async (req, res): Promise<void> => {
 
   const { client, credentials } = await getClientWithCreds(clientId);
   if (!client) { res.status(404).json({ error: "Client not found" }); return; }
+
+  if (credentials && credentials.trackMetaAds === false) {
+    res.json(notTracked("meta-ads"));
+    return;
+  }
 
   const metaToken = resolveMetaToken(credentials);
   if (!metaToken || !credentials?.metaAdsAccountId) {
@@ -420,15 +449,20 @@ router.get("/summary", requireAuth, async (req, res): Promise<void> => {
       ? Promise.reject(new Error("GA4 property ID not configured"))
       : fetchGA4Data(auth!, credentials.ga4PropertyId, period, settings);
 
-  const googleAdsPromise: Promise<GoogleAdsData> = googleOAuthError
-    ? Promise.reject(new Error(googleOAuthError.message))
-    : !credentials?.googleAdsCustomerId
-      ? Promise.reject(new Error("Google Ads customer ID not configured"))
-      : fetchGoogleAdsData(auth!, credentials.googleAdsCustomerId, period);
+  const googleAdsTracked = credentials?.trackGoogleAds !== false;
+  const googleAdsPromise: Promise<GoogleAdsData> = !googleAdsTracked
+    ? Promise.reject(new Error(NOT_TRACKED_REASON))
+    : googleOAuthError
+      ? Promise.reject(new Error(googleOAuthError.message))
+      : !credentials?.googleAdsCustomerId
+        ? Promise.reject(new Error("Google Ads customer ID not configured"))
+        : fetchGoogleAdsData(auth!, credentials.googleAdsCustomerId, period);
 
+  const metaAdsTracked = credentials?.trackMetaAds !== false;
   const metaToken = resolveMetaToken(credentials);
-  const metaAdsPromise: Promise<MetaAdsData> =
-    !metaToken || !credentials?.metaAdsAccountId
+  const metaAdsPromise: Promise<MetaAdsData> = !metaAdsTracked
+    ? Promise.reject(new Error(NOT_TRACKED_REASON))
+    : !metaToken || !credentials?.metaAdsAccountId
       ? Promise.reject(new Error("Meta Ads token or account ID not configured"))
       : fetchMetaAdsData(metaToken, credentials.metaAdsAccountId, period);
 
@@ -470,8 +504,16 @@ router.get("/summary", requireAuth, async (req, res): Promise<void> => {
     totalAdSpend: parseFloat(totalAdSpend.toFixed(2)),
     costPerLead: parseFloat(costPerLead.toFixed(2)),
     ga4: ga4 ?? platformError("ga4", (ga4Result as PromiseRejectedResult).reason),
-    googleAds: googleAds ?? platformError("google-ads", (googleAdsResult as PromiseRejectedResult).reason),
-    metaAds: metaAds ?? platformError("meta-ads", (metaAdsResult as PromiseRejectedResult).reason),
+    googleAds: googleAds ?? (
+      isNotTrackedReason((googleAdsResult as PromiseRejectedResult).reason)
+        ? notTracked("google-ads")
+        : platformError("google-ads", (googleAdsResult as PromiseRejectedResult).reason)
+    ),
+    metaAds: metaAds ?? (
+      isNotTrackedReason((metaAdsResult as PromiseRejectedResult).reason)
+        ? notTracked("meta-ads")
+        : platformError("meta-ads", (metaAdsResult as PromiseRejectedResult).reason)
+    ),
     webforms: sheets ?? platformError("sheets", (sheetsResult as PromiseRejectedResult).reason),
   };
 

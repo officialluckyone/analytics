@@ -37,6 +37,7 @@ import type {
   HealthStatus,
   MetaAdsData,
   NotFoundResponse,
+  NotTrackedPayload,
   PlatformErrorResponse,
   PlatformNotConfiguredResponse,
   ResetPasswordInput,
@@ -629,11 +630,14 @@ export const getClientGoogleAds = async (
   id: number,
   params?: GetClientGoogleAdsParams,
   options?: RequestInit,
-): Promise<GoogleAdsData> => {
-  return customFetch<GoogleAdsData>(getGetClientGoogleAdsUrl(id, params), {
-    ...options,
-    method: "GET",
-  });
+): Promise<GoogleAdsData | NotTrackedPayload> => {
+  return customFetch<GoogleAdsData | NotTrackedPayload>(
+    getGetClientGoogleAdsUrl(id, params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 export const getGetClientGoogleAdsQueryKey = (
@@ -759,11 +763,14 @@ export const getClientMetaAds = async (
   id: number,
   params?: GetClientMetaAdsParams,
   options?: RequestInit,
-): Promise<MetaAdsData> => {
-  return customFetch<MetaAdsData>(getGetClientMetaAdsUrl(id, params), {
-    ...options,
-    method: "GET",
-  });
+): Promise<MetaAdsData | NotTrackedPayload> => {
+  return customFetch<MetaAdsData | NotTrackedPayload>(
+    getGetClientMetaAdsUrl(id, params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
 export const getGetClientMetaAdsQueryKey = (
