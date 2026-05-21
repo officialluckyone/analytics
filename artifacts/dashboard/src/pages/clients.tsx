@@ -3,7 +3,8 @@ import { Link, useLocation } from "wouter";
 import { Plus, Globe, ExternalLink } from "lucide-react";
 import { useMe } from "@/hooks/use-me";
 import { useListClients, useGetClientSummary, getGetClientSummaryQueryKey } from "@workspace/api-client-react";
-import type { SummaryData } from "@workspace/api-client-react";
+import type { SummaryData, GetClientSummaryParams } from "@workspace/api-client-react";
+import { PeriodParameter } from "@workspace/api-client-react";
 
 import { AppLayout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
@@ -84,14 +85,62 @@ function ClientLogo({ logoUrl, domain, name, size = 40 }: ClientLogoProps) {
   );
 }
 
-type Period = "last4weeks" | "last12weeks" | "last6months" | "last12months";
+type Period = "last4weeks" | "thisMonth" | "lastMonth" | "last30days";
 
 const PERIOD_OPTIONS: { value: Period; label: string }[] = [
   { value: "last4weeks", label: "Last 4 weeks" },
-  { value: "last12weeks", label: "Last 12 weeks" },
-  { value: "last6months", label: "Last 6 months" },
-  { value: "last12months", label: "Last 12 months" },
+  { value: "thisMonth", label: "This month" },
+  { value: "lastMonth", label: "Last month" },
+  { value: "last30days", label: "Last 30 days" },
 ];
+
+function pad2(n: number): string {
+  return n.toString().padStart(2, "0");
+}
+
+function ymd(d: Date): string {
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+}
+
+/**
+ * Translate a UI period choice into the query params the /summary endpoint
+ * understands (see artifacts/api-server/src/lib/dateRange.ts).
+ *
+ * - last4weeks → rolling 28-day window
+ * - thisMonth  → period=monthly, month=current YYYY-MM
+ * - lastMonth  → period=monthly, month=previous YYYY-MM
+ * - last30days → period=custom with explicit start/end dates
+ */
+function periodToParams(period: Period): GetClientSummaryParams {
+  if (period === "last4weeks") {
+    return { period: PeriodParameter.last4weeks };
+  }
+  if (period === "thisMonth") {
+    const now = new Date();
+    return {
+      period: PeriodParameter.monthly,
+      month: `${now.getUTCFullYear()}-${pad2(now.getUTCMonth() + 1)}`,
+    };
+  }
+  if (period === "lastMonth") {
+    const now = new Date();
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+    return {
+      period: PeriodParameter.monthly,
+      month: `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}`,
+    };
+  }
+  // last30days — server's parsePeriod doesn't natively recognise "last30days"
+  // as a single token, so translate to an explicit custom date range.
+  const end = new Date();
+  const start = new Date();
+  start.setUTCDate(start.getUTCDate() - 29);
+  return {
+    period: PeriodParameter.custom,
+    startDate: ymd(start),
+    endDate: ymd(end),
+  } as GetClientSummaryParams;
+}
 
 interface MetricCellProps {
   label: string;
@@ -132,15 +181,19 @@ function getFailingPlatforms(summary: SummaryData | undefined): string[] {
 interface HealthDotProps {
   configured: boolean;
   summary: SummaryData | undefined;
+  loading: boolean;
 }
 
-function HealthDot({ configured, summary }: HealthDotProps) {
+function HealthDot({ configured, summary, loading }: HealthDotProps) {
   let color: string;
   let tooltipText: string;
 
   if (!configured) {
     color = "bg-muted-foreground/40";
     tooltipText = "Not connected — set up credentials in Client Settings.";
+  } else if (loading || !summary) {
+    color = "bg-muted-foreground/30 animate-pulse";
+    tooltipText = "Checking connection…";
   } else {
     const failing = getFailingPlatforms(summary);
     if (failing.length > 0) {
@@ -213,7 +266,7 @@ function ClientRow({ client, period }: ClientRowProps) {
   const configured = isConfigured(client.credentialsConfigured);
   const currency = client.currency ?? "AUD";
 
-  const summaryParams = { period };
+  const summaryParams = periodToParams(period);
   const { data: summary, isLoading } = useGetClientSummary(
     client.id,
     summaryParams,
@@ -227,6 +280,7 @@ function ClientRow({ client, period }: ClientRowProps) {
   );
 
   const showSkeleton = configured && isLoading && !summary;
+  const healthLoading = configured && isLoading && !summary;
 
   const renderMetric = (node: React.ReactNode): React.ReactNode => {
     if (!configured) return <span className="text-muted-foreground">—</span>;
@@ -264,7 +318,7 @@ function ClientRow({ client, period }: ClientRowProps) {
               >
                 {client.name}
               </p>
-              <HealthDot configured={configured} summary={summary} />
+              <HealthDot configured={configured} summary={summary} loading={healthLoading} />
             </div>
             <a
               href={`https://${client.domain}`}
@@ -295,10 +349,7 @@ function ClientRow({ client, period }: ClientRowProps) {
             <MetricCell label="Web / Phone" className="items-end">
               {renderMetric(
                 summary ? (
-                  <LeadsSplit
-                    web={(summary.webforms as { total?: number })?.total ?? 0}
-                    phone={(summary.ga4 as { phoneCalls?: number })?.phoneCalls ?? 0}
-                  />
+                  <LeadsSplit web={summary.webformLeads} phone={summary.phoneCalls} />
                 ) : (
                   "—"
                 ),

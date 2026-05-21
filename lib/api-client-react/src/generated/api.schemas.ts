@@ -184,6 +184,10 @@ export interface SummaryData {
   totalTraffic: number;
   /** GA4 key events + webform submissions */
   totalConversions: number;
+  /** GA4 phone-call events for the period */
+  phoneCalls: number;
+  /** Webform submissions (Google Sheets) for the period */
+  webformLeads: number;
   /** totalConversions / totalTraffic * 100 */
   conversionRate: number;
   /** Google Ads + Meta Ads combined spend in USD */

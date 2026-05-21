@@ -1036,6 +1036,12 @@ components:
         totalConversions:
           type: integer
           description: GA4 key events + webform submissions
+        phoneCalls:
+          type: integer
+          description: GA4 phone-call events for the period
+        webformLeads:
+          type: integer
+          description: Webform submissions (Google Sheets) for the period
         conversionRate:
           type: number
           description: totalConversions / totalTraffic * 100
@@ -1068,6 +1074,8 @@ components:
         - client
         - totalTraffic
         - totalConversions
+        - phoneCalls
+        - webformLeads
         - conversionRate
         - totalAdSpend
         - costPerLead

@@ -514,6 +514,10 @@ export const GetClientSummaryResponse = zod.object({
   totalConversions: zod
     .number()
     .describe("GA4 key events + webform submissions"),
+  phoneCalls: zod.number().describe("GA4 phone-call events for the period"),
+  webformLeads: zod
+    .number()
+    .describe("Webform submissions (Google Sheets) for the period"),
   conversionRate: zod
     .number()
     .describe("totalConversions \/ totalTraffic \* 100"),
