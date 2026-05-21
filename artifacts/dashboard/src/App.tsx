@@ -326,6 +326,47 @@ function RoleAwareClients() {
   return <Clients />;
 }
 
+/**
+ * Wraps the app in a react-query provider. When the user is signed in we
+ * use the persisting variant keyed on their Clerk user id, so the dashboard
+ * shows last-known numbers instantly on open and quietly refreshes in the
+ * background. When the user is signed out — or before Clerk has confirmed
+ * who they are — we render the plain in-memory provider with NO hydration,
+ * so a different user logging in on the same browser can never see another
+ * user's prior data, even for the brief window before the runtime
+ * user-switch listener fires.
+ */
+function AppQueryProvider({ children }: { children: React.ReactNode }) {
+  const { isLoaded, isSignedIn, userId } = useAuth();
+
+  if (queryPersister && isLoaded && isSignedIn && userId) {
+    return (
+      <PersistQueryClientProvider
+        // Re-mount the provider (and re-evaluate `buster`) whenever the
+        // signed-in user changes — guarantees a fresh hydration check.
+        key={userId}
+        client={queryClient}
+        persistOptions={{
+          persister: queryPersister,
+          maxAge: PERSIST_MAX_AGE_MS,
+          // Persisted cache is bucketed per user id. If anyone other than
+          // the previous owner of this browser tab signs in, the stored
+          // buster will not match and the cache is discarded BEFORE any
+          // queries are hydrated — eliminating cross-user data exposure.
+          buster: `datalens-v2-${userId}`,
+          dehydrateOptions: {
+            shouldDehydrateQuery: (q) => q.state.status === "success",
+          },
+        }}
+      >
+        {children}
+      </PersistQueryClientProvider>
+    );
+  }
+
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+}
+
 function ClerkProviderWithRoutes() {
   const [, setLocation] = useLocation();
 
@@ -346,45 +387,16 @@ function ClerkProviderWithRoutes() {
       routerPush={(to) => setLocation(stripBase(to))}
       routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
     >
-      {queryPersister ? (
-        // Persisted cache: hydrates from localStorage on every app open so
-        // returning users see the last-known numbers instantly. Only success
-        // states are dehydrated — we never want to restore an error/loading
-        // state from a previous session.
-        <PersistQueryClientProvider
-          client={queryClient}
-          persistOptions={{
-            persister: queryPersister,
-            maxAge: PERSIST_MAX_AGE_MS,
-            // Bump this string when the cache shape changes in a way that
-            // would make rehydration unsafe — old entries will be discarded.
-            buster: "datalens-v1",
-            dehydrateOptions: {
-              shouldDehydrateQuery: (q) => q.state.status === "success",
-            },
-          }}
-        >
-          <ClerkQueryClientCacheInvalidator />
-          <ClerkAuthTokenBridge />
-          <TooltipProvider>
-            <Suspense fallback={<PageSkeleton />}>
-              <Router />
-            </Suspense>
-            <Toaster />
-          </TooltipProvider>
-        </PersistQueryClientProvider>
-      ) : (
-        <QueryClientProvider client={queryClient}>
-          <ClerkQueryClientCacheInvalidator />
-          <ClerkAuthTokenBridge />
-          <TooltipProvider>
-            <Suspense fallback={<PageSkeleton />}>
-              <Router />
-            </Suspense>
-            <Toaster />
-          </TooltipProvider>
-        </QueryClientProvider>
-      )}
+      <AppQueryProvider>
+        <ClerkQueryClientCacheInvalidator />
+        <ClerkAuthTokenBridge />
+        <TooltipProvider>
+          <Suspense fallback={<PageSkeleton />}>
+            <Router />
+          </Suspense>
+          <Toaster />
+        </TooltipProvider>
+      </AppQueryProvider>
     </ClerkProvider>
   );
 }
