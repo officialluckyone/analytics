@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Plus, Globe, ExternalLink } from "lucide-react";
+import { Plus, Globe, ExternalLink, Search } from "lucide-react";
 import { useMe } from "@/hooks/use-me";
 import { useListClients, useGetClientSummary, getGetClientSummaryQueryKey } from "@workspace/api-client-react";
 import type { SummaryData, GetClientSummaryParams } from "@workspace/api-client-react";
@@ -9,6 +9,9 @@ import { PeriodParameter } from "@workspace/api-client-react";
 import { AppLayout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -245,6 +248,8 @@ function LeadsSplit({ web, phone }: LeadsSplitProps) {
   );
 }
 
+type HealthStatus = "not-connected" | "loading" | "issues" | "ok";
+
 interface ClientRowProps {
   client: {
     id: number;
@@ -255,13 +260,14 @@ interface ClientRowProps {
     credentialsConfigured: boolean;
   };
   period: Period;
+  onHealthChange?: (clientId: number, status: HealthStatus) => void;
 }
 
 function MetricSkeleton() {
   return <Skeleton className="h-4 w-12" />;
 }
 
-function ClientRow({ client, period }: ClientRowProps) {
+function ClientRow({ client, period, onHealthChange }: ClientRowProps) {
   const [, navigate] = useLocation();
   const configured = isConfigured(client.credentialsConfigured);
   const currency = client.currency ?? "AUD";
@@ -281,6 +287,16 @@ function ClientRow({ client, period }: ClientRowProps) {
 
   const showSkeleton = configured && isLoading && !summary;
   const healthLoading = configured && isLoading && !summary;
+
+  useEffect(() => {
+    if (!onHealthChange) return;
+    let status: HealthStatus;
+    if (!configured) status = "not-connected";
+    else if (healthLoading || !summary) status = "loading";
+    else if (getFailingPlatforms(summary).length > 0) status = "issues";
+    else status = "ok";
+    onHealthChange(client.id, status);
+  }, [client.id, configured, healthLoading, summary, onHealthChange]);
 
   const renderMetric = (node: React.ReactNode): React.ReactNode => {
     if (!configured) return <span className="text-muted-foreground">—</span>;
@@ -384,6 +400,33 @@ export default function Clients() {
   const { data: clients, isLoading, error } = useListClients();
   const { isOwner } = useMe();
   const [period, setPeriod] = useState<Period>("last4weeks");
+  const [search, setSearch] = useState("");
+  const [setupOnly, setSetupOnly] = useState(false);
+  const [healthMap, setHealthMap] = useState<Record<number, HealthStatus>>({});
+
+  const handleHealthChange = useMemo(
+    () => (id: number, status: HealthStatus) => {
+      setHealthMap((prev) => (prev[id] === status ? prev : { ...prev, [id]: status }));
+    },
+    [],
+  );
+
+  const filteredClients = useMemo(() => {
+    if (!clients) return clients;
+    const q = search.trim().toLowerCase();
+    return clients.filter((c) => {
+      if (q) {
+        const matches =
+          c.name.toLowerCase().includes(q) || c.domain.toLowerCase().includes(q);
+        if (!matches) return false;
+      }
+      if (setupOnly) {
+        const status = healthMap[c.id];
+        if (status !== "not-connected" && status !== "issues") return false;
+      }
+      return true;
+    });
+  }, [clients, search, setupOnly, healthMap]);
 
   return (
     <AppLayout>
@@ -395,7 +438,9 @@ export default function Clients() {
             </h1>
             <p className="text-sm text-muted-foreground mt-0.5">
               {clients
-                ? `${clients.length} client${clients.length !== 1 ? "s" : ""}`
+                ? filteredClients && filteredClients.length !== clients.length
+                  ? `${filteredClients.length} of ${clients.length} client${clients.length !== 1 ? "s" : ""}`
+                  : `${clients.length} client${clients.length !== 1 ? "s" : ""}`
                 : "Manage your client accounts"}
             </p>
           </div>
@@ -471,11 +516,60 @@ export default function Clients() {
         )}
 
         {clients && clients.length > 0 && (
-          <div className="space-y-2">
-            {clients.map((client) => (
-              <ClientRow key={client.id} client={client} period={period} />
-            ))}
-          </div>
+          <>
+            <div className="flex items-center gap-3 mb-3 flex-wrap">
+              <div className="relative flex-1 min-w-[200px] max-w-sm">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+                <Input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search by name or domain"
+                  className="pl-9"
+                  data-testid="input-search-clients"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <Switch
+                  id="setup-only"
+                  checked={setupOnly}
+                  onCheckedChange={setSetupOnly}
+                  data-testid="switch-setup-only"
+                />
+                <Label
+                  htmlFor="setup-only"
+                  className="text-sm text-muted-foreground cursor-pointer"
+                >
+                  Show only setup-needed
+                </Label>
+              </div>
+            </div>
+
+            {filteredClients && filteredClients.length === 0 ? (
+              <div
+                className="text-center py-12 border border-dashed border-border rounded-lg"
+                data-testid="empty-filtered-clients"
+              >
+                <p className="text-sm font-medium text-foreground mb-1">
+                  No clients match
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Try a different search or turn off the filter.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {filteredClients!.map((client) => (
+                  <ClientRow
+                    key={client.id}
+                    client={client}
+                    period={period}
+                    onHealthChange={handleHealthChange}
+                  />
+                ))}
+              </div>
+            )}
+          </>
         )}
       </div>
     </AppLayout>
