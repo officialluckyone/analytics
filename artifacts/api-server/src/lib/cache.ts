@@ -1,6 +1,6 @@
 /**
  * Simple in-memory cache with per-entry TTL.
- * Used to avoid hammering platform rate limits — 15-minute default TTL.
+ * Used to avoid hammering platform rate limits - 15-minute default TTL.
  * Pass ?refresh=true on any analytics endpoint to bypass the cache.
  */
 

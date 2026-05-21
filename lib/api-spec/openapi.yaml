@@ -426,7 +426,7 @@ paths:
       description: >
         Redirects the browser to Google's OAuth consent screen.
         Requires an active Clerk session cookie. This is a browser-redirect
-        endpoint — not an API JSON endpoint — and should be navigated to directly
+        endpoint - not an API JSON endpoint - and should be navigated to directly
         (e.g. window.location.href = '/api/auth/google'), not called via fetch.
       security:
         - clerkAuth: []
@@ -475,7 +475,7 @@ paths:
     get:
       operationId: listTeamUsers
       tags: [team]
-      summary: List external users (managers + client users) — owner only
+      summary: List external users (managers + client users) - owner only
       security:
         - clerkAuth: []
       responses:
@@ -609,7 +609,7 @@ components:
         type: string
         enum: [weekly, monthly, last4weeks, last12weeks, last6months, last12months, custom]
         default: weekly
-      description: "Time granularity: weekly (Mon–Sun), monthly, or rolling window (last4weeks, last12weeks, last6months, last12months, custom)"
+      description: "Time granularity: weekly (Mon-Sun), monthly, or rolling window (last4weeks, last12weeks, last6months, last12months, custom)"
     DateParam:
       name: date
       in: query
@@ -886,7 +886,7 @@ components:
           type: integer
         conversionRate:
           type: number
-          description: Conversion rate as percentage (0–100)
+          description: Conversion rate as percentage (0-100)
         conversionsByEvent:
           type: array
           description: Breakdown of key events by type, sorted descending by count
@@ -921,7 +921,7 @@ components:
           description: Cost per 1000 impressions in USD
         ctr:
           type: number
-          description: Click-through rate as percentage (0–100)
+          description: Click-through rate as percentage (0-100)
         campaigns:
           type: integer
           description: Number of campaigns with data in the period
@@ -958,7 +958,7 @@ components:
           description: Cost per 1000 impressions in USD
         ctr:
           type: number
-          description: Click-through rate as percentage (0–100)
+          description: Click-through rate as percentage (0-100)
         period:
           $ref: "#/components/schemas/DateRange"
         cached:
@@ -1239,7 +1239,7 @@ components:
           format: date-time
         password:
           type: string
-          description: One-time plaintext password — shown only in this response.
+          description: One-time plaintext password - shown only in this response.
 
     ResetPasswordResult:
       type: object
@@ -1249,7 +1249,7 @@ components:
           type: boolean
         password:
           type: string
-          description: One-time plaintext password — shown only in this response.
+          description: One-time plaintext password - shown only in this response.
 
   responses:
     Unauthorized:
@@ -1259,7 +1259,7 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorEnvelope"
     Forbidden:
-      description: Forbidden — the authenticated user lacks the required role or client assignment.
+      description: Forbidden - the authenticated user lacks the required role or client assignment.
       content:
         application/json:
           schema:

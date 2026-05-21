@@ -33,7 +33,7 @@ export function getPeriodLabel(state: PeriodState): string {
   if (state.mode === "weekly") {
     const mon = startOfWeek(d, { weekStartsOn: 1 });
     const sun = endOfWeek(d, { weekStartsOn: 1 });
-    return `${format(mon, "EEE d MMM")} – ${format(sun, "EEE d MMM")}`;
+    return `${format(mon, "EEE d MMM")} - ${format(sun, "EEE d MMM")}`;
   }
   return format(d, "MMMM yyyy");
 }

@@ -33,7 +33,7 @@ app.use(
 
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 
-// Explicit CORS allowlist — never reflect arbitrary origins with credentials.
+// Explicit CORS allowlist - never reflect arbitrary origins with credentials.
 // Trusts the Replit dev domain and any published .replit.app domain.
 const ALLOWED_ORIGINS = [
   process.env.APP_URL,

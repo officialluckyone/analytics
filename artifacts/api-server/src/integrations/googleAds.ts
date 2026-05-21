@@ -3,7 +3,7 @@
  *
  * Requires:
  *  - GOOGLE_ADS_DEVELOPER_TOKEN secret
- *  - GOOGLE_ADS_MANAGER_CUSTOMER_ID secret (optional — MCC accounts only)
+ *  - GOOGLE_ADS_MANAGER_CUSTOMER_ID secret (optional - MCC accounts only)
  *  - googleAdsCustomerId in client_credentials (10-digit, no dashes)
  *  - Google OAuth tokens with https://www.googleapis.com/auth/adwords scope
  *
@@ -22,10 +22,10 @@ export interface GoogleAdsCampaign {
   spendUsd: number;
   impressions: number;
   clicks: number;
-  ctr: number;          // 0–100 percent
+  ctr: number;          // 0-100 percent
   cpc: number;          // USD
   conversions: number;
-  conversionRate: number; // 0–100 percent
+  conversionRate: number; // 0-100 percent
   cpl: number;          // cost per lead/conversion, USD
 }
 
@@ -35,7 +35,7 @@ export interface GoogleAdsDailyRow {
   impressions: number;
   cpm: number;          // cost per thousand impressions USD
   clicks: number;
-  ctr: number;          // 0–100 percent
+  ctr: number;          // 0-100 percent
   cpc: number;          // USD
   conversions: number;
   costPerConversion: number;
@@ -55,7 +55,7 @@ export interface GoogleAdsData {
   cpm: number;
   ctr: number;
   conversions: number;
-  conversionRate: number; // 0–100 percent
+  conversionRate: number; // 0-100 percent
   costPerConversion: number;
   campaigns: number;           // total campaign count (backward compat)
   campaignList: GoogleAdsCampaign[]; // per-campaign breakdown array

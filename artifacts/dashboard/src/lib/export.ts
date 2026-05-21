@@ -370,7 +370,7 @@ export async function buildPdfExport(summary: SummaryData, clientName: string, p
     { label: "Total Conversions", value: fmtNum(summary.totalConversions) },
     { label: "Conversion Rate", value: fmtPct(summary.conversionRate) },
     { label: "Ad Spend (AUD)", value: fmtAUD(summary.totalAdSpend) },
-    { label: "Cost / Lead (AUD)", value: summary.costPerLead != null ? fmtAUD(summary.costPerLead) : "—" },
+    { label: "Cost / Lead (AUD)", value: summary.costPerLead != null ? fmtAUD(summary.costPerLead) : "-" },
     { label: "Report Period", value: summary.period.label },
   ], 3);
 
@@ -378,7 +378,7 @@ export async function buildPdfExport(summary: SummaryData, clientName: string, p
 
   if (!isPlatformError(summary.ga4)) {
     const ga4 = summary.ga4 as GA4Data;
-    drawSectionTitle("Google Analytics 4 — Traffic & Conversions");
+    drawSectionTitle("Google Analytics 4 - Traffic & Conversions");
     drawMetricRow([
       { label: "Sessions", value: fmtNum(ga4.sessions) },
       { label: "Active Users", value: fmtNum(ga4.activeUsers) },

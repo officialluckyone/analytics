@@ -2,7 +2,7 @@
  * Meta Ads (Facebook) integration using the Marketing API v19.0.
  *
  * Authentication:
- *  Meta Ads uses a long-lived access token — NOT OAuth.
+ *  Meta Ads uses a long-lived access token - NOT OAuth.
  *  Per-client token in client_credentials.meta_access_token takes priority;
  *  falls back to the shared META_ACCESS_TOKEN environment secret.
  *
@@ -38,7 +38,7 @@ export interface MetaAdsDailyRow {
   clicks: number;
   spendUsd: number;
   cpm: number;
-  ctr: number;          // 0–100 percent
+  ctr: number;          // 0-100 percent
   cpc: number;
   conversions: number;  // sum of recognised conversion action types
   cpl: number;          // cost per lead/conversion (USD)
@@ -51,7 +51,7 @@ export interface MetaAdsData {
   spendUsd: number;
   cpc: number;
   cpm: number;
-  ctr: number;          // 0–100 percent
+  ctr: number;          // 0-100 percent
   conversions: number;
   cpl: number;
   dailySeries: MetaAdsDailyRow[];

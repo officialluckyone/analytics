@@ -2,7 +2,7 @@
  * Date range utilities for analytics endpoints.
  *
  * Supported query param patterns:
- *   ?period=weekly&date=2025-05-05          → Monday–Sunday of the week containing that date
+ *   ?period=weekly&date=2025-05-05          → Monday-Sunday of the week containing that date
  *   ?period=monthly&month=2025-05           → Full calendar month
  *   ?period=last4weeks                      → Last 28 days ending today
  *   ?period=last12weeks                     → Last 84 days ending today
@@ -81,7 +81,7 @@ export function parsePeriod(
     if (s > e) {
       throw new Error(`startDate "${s}" must not be after endDate "${e}".`);
     }
-    return { startDate: s, endDate: e, label: `${s} – ${e}` };
+    return { startDate: s, endDate: e, label: `${s} - ${e}` };
   }
 
   if (period === "monthly") {
@@ -99,7 +99,7 @@ export function parsePeriod(
     };
   }
 
-  // Default: weekly (Mon–Sun)
+  // Default: weekly (Mon-Sun)
   const refDate = dateParam ? new Date(dateParam + "T00:00:00Z") : new Date();
   if (isNaN(refDate.getTime())) {
     throw new Error(`Invalid date param: "${dateParam}". Expected YYYY-MM-DD.`);
@@ -110,6 +110,6 @@ export function parsePeriod(
   return {
     startDate: toYMD(monday),
     endDate: toYMD(sunday),
-    label: `${toYMD(monday)} – ${toYMD(sunday)}`,
+    label: `${toYMD(monday)} - ${toYMD(sunday)}`,
   };
 }

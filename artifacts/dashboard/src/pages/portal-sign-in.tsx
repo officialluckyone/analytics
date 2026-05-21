@@ -21,7 +21,7 @@ export default function PortalSignIn() {
     setError(null);
 
     if (!isLoaded || !client) {
-      setError("Authentication is still loading — please wait a moment and try again.");
+      setError("Authentication is still loading - please wait a moment and try again.");
       return;
     }
 
@@ -101,7 +101,7 @@ export default function PortalSignIn() {
 
       <div className="w-full max-w-sm bg-card border border-border rounded-xl p-6 shadow-sm">
         <h1 className="text-lg font-semibold text-foreground mb-1">Welcome back</h1>
-        <p className="text-sm text-muted-foreground mb-5">DataLens — Clear Data, Clear Decisions.</p>
+        <p className="text-sm text-muted-foreground mb-5">DataLens - Clear Data, Clear Decisions.</p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">

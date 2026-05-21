@@ -133,7 +133,7 @@ function FreshnessIndicator({
     : "border-border bg-muted/40 text-muted-foreground";
 
   const title = staleError
-    ? "Latest background refresh failed — showing the last data we successfully fetched. Will retry automatically."
+    ? "Latest background refresh failed - showing the last data we successfully fetched. Will retry automatically."
     : refreshing
       ? "Refreshing in the background…"
       : `Last updated ${rel}. Auto-refreshes every 5 minutes.`;
@@ -177,13 +177,13 @@ export default function ClientDashboard() {
   }
 
   // Shared options for the dashboard's data queries:
-  //   - retry: 0 — we own retry behaviour explicitly via the polling interval
+  //   - retry: 0 - we own retry behaviour explicitly via the polling interval
   //     and manual Refresh; one fast failure surfaces in the freshness pill.
-  //   - refetchInterval — quietly refresh in the background every 5 minutes
+  //   - refetchInterval - quietly refresh in the background every 5 minutes
   //     so the user never has to babysit the page. `inBackground: false`
   //     pauses the timer when the browser tab is hidden, so we don't burn
   //     upstream API quota for tabs the user isn't looking at.
-  //   - The interval rides on the server's 15-minute LRU cache — we never
+  //   - The interval rides on the server's 15-minute LRU cache - we never
   //     pass ?refresh=true on auto-refresh, only on the manual Refresh
   //     button, so upstream APIs aren't hammered.
   const liveQueryOpts = {
@@ -251,7 +251,7 @@ export default function ClientDashboard() {
   // Per-platform loading flags so KPI cards and charts only show a number
   // once *their* data source is ready. Previously a single GA4-only gate
   // meant Ads / Meta numbers rendered as 0 while still in-flight, and
-  // channel charts dropped columns whose query hadn't returned yet — the
+  // channel charts dropped columns whose query hadn't returned yet - the
   // user had to toggle the period to force a re-render with full data.
   const ga4Loading = isCustom
     ? customGA4.isLoading
@@ -269,7 +269,7 @@ export default function ClientDashboard() {
   // have NO usable data for it (i.e. the request threw / returned a
   // platform-error payload AND react-query is not still holding the last
   // successful response). Background refetch failures with stale-good data
-  // do not flip this to true — the user keeps seeing the last known number
+  // do not flip this to true - the user keeps seeing the last known number
   // and the freshness pill turns amber to flag the failed refresh.
   const hasUsable = (d: unknown) =>
     d !== undefined && d !== null && !isPlatformError(d) && !isNotTracked(d);
@@ -281,7 +281,7 @@ export default function ClientDashboard() {
     rs.length > 0 && rs.every((r) => isNotTracked(r.data));
   // A platform is considered fully unavailable only when EVERY period slot
   // returned no usable data. If even a single slot succeeded we render
-  // whatever we have — the chart/KPI helpers already treat missing slots as
+  // whatever we have - the chart/KPI helpers already treat missing slots as
   // zero, so partial data is far more useful than a blanket "Data
   // unavailable". This matters in production because Google's GA4 API
   // enforces a strict concurrent-request quota; firing 12 weekly queries in
@@ -308,7 +308,7 @@ export default function ClientDashboard() {
   // Combined Ad Spend / CPL availability depends on which platforms are
   // expected (tracked). The card is in an error state when every expected
   // platform is failing. A "tracked + errored" platform paired with a
-  // "not-tracked" platform still flips the card to error — otherwise we'd
+  // "not-tracked" platform still flips the card to error - otherwise we'd
   // silently render $0 with no warning while the only platform the client
   // actually uses is broken.
   const gadsExpected = !gadsNotTracked;
@@ -387,7 +387,7 @@ export default function ClientDashboard() {
   const totConvRate = totals.sessions > 0 ? (totals.conversions / totals.sessions) * 100 : 0;
   const totCpl = totals.conversions > 0 ? totals.spend / totals.conversions : null;
 
-  const modeLabel = isCustom ? `${customStart} – ${customEnd}` : MODE_CONFIG[mode as Exclude<OverviewMode, "custom">].label;
+  const modeLabel = isCustom ? `${customStart} - ${customEnd}` : MODE_CONFIG[mode as Exclude<OverviewMode, "custom">].label;
 
   const ga4ForPeriods = slots.map((_, i) => {
     const d = ga4Results[i]?.data;
@@ -436,7 +436,7 @@ export default function ClientDashboard() {
   });
 
   // Only render channels that actually contributed to the metric across the
-  // selected period — otherwise the legend bloats with always-zero series.
+  // selected period - otherwise the legend bloats with always-zero series.
   const visibleTrafficChannels = allDashChannelNames.filter((ch) =>
     channelTrafficData.reduce((s, row) => s + (Number(row[ch]) || 0), 0) > 0
   );
@@ -475,7 +475,7 @@ export default function ClientDashboard() {
   }
 
   /**
-   * Manual refresh — bypasses the server's 15-min LRU cache by sending
+   * Manual refresh - bypasses the server's 15-min LRU cache by sending
    * `?refresh=true`, unlike background polling which rides the cache. Works
    * for both preset periods (multiple slots) and the custom date range, and
    * also refreshes the summary used by exports.
@@ -483,7 +483,7 @@ export default function ClientDashboard() {
    * We bypass react-query's queryFn (which would not pass `refresh=true`) by
    * fetching directly and then calling `setQueryData`. Errors are swallowed
    * per-platform so a single failing platform does not wipe the others'
-   * freshly-fetched data — the freshness pill will surface the partial
+   * freshly-fetched data - the freshness pill will surface the partial
    * failure via its stale-error state on the next render.
    */
   async function refreshOne<T = unknown>(
@@ -501,7 +501,7 @@ export default function ClientDashboard() {
       const res = await fetch(`/api/clients/${clientId}/${platform}?${qs.toString()}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
-      // 422 / 502 still carry a structured platform-error JSON body — keep
+      // 422 / 502 still carry a structured platform-error JSON body - keep
       // it so the per-platform error path renders correctly.
       const body = (await res.json()) as T;
       qc.setQueryData(queryKey, body);
@@ -534,7 +534,7 @@ export default function ClientDashboard() {
         jobs.push(refreshOne("google-ads", t.params, t.gadsKey));
         jobs.push(refreshOne("meta-ads", t.params, t.metaKey));
       }
-      // Summary backs the Export buttons — refresh it alongside the KPIs so
+      // Summary backs the Export buttons - refresh it alongside the KPIs so
       // a freshly-exported PDF reflects the same numbers the user just saw.
       jobs.push(
         refreshOne(
@@ -599,7 +599,7 @@ export default function ClientDashboard() {
           </div>
         </div>
 
-        {/* KPI Strip — each card gated only by the platform(s) it depends on. */}
+        {/* KPI Strip - each card gated only by the platform(s) it depends on. */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
           <KpiCard label="Traffic" value={fmtNum(totals.sessions)} sub="Sessions" loading={ga4Loading} error={ga4Error} />
           <KpiCard label="Conversions" value={fmtNum(totals.conversions)} loading={ga4Loading} error={ga4Error} />
@@ -607,7 +607,7 @@ export default function ClientDashboard() {
           <KpiCard label="Ad Spend" value={fmt$(totals.spend)} sub={adsSubLabel} subWarning={adsPartial} loading={adsLoading} error={adsError} />
           <KpiCard
             label="Cost / Lead"
-            value={totCpl ? fmt$(totCpl) : "—"}
+            value={totCpl ? fmt$(totCpl) : "-"}
             sub={adsPartial ? adsSubLabel : undefined}
             subWarning={adsPartial}
             loading={ga4Loading || adsLoading}
@@ -619,7 +619,7 @@ export default function ClientDashboard() {
           <>
             {/* Row 1: Traffic + Conversions */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <ChartCard title={`Traffic (Sessions) — ${modeLabel}`} loading={ga4Loading} error={ga4Error}>
+              <ChartCard title={`Traffic (Sessions) - ${modeLabel}`} loading={ga4Loading} error={ga4Error}>
                 <TrendBarChart
                   data={chartData}
                   dataKey="sessions"
@@ -630,7 +630,7 @@ export default function ClientDashboard() {
                 />
               </ChartCard>
 
-              <ChartCard title={`Conversions — ${modeLabel}`} loading={ga4Loading} error={ga4Error}>
+              <ChartCard title={`Conversions - ${modeLabel}`} loading={ga4Loading} error={ga4Error}>
                 <TrendBarChart
                   data={chartData}
                   dataKey="conversions"
@@ -658,7 +658,7 @@ export default function ClientDashboard() {
                   return { ...row, __total, __topChannel };
                 });
                 return (
-                  <ChartCard title={`Ad Spend by Platform (${currencySymbol(currency).trim()}) — ${modeLabel}`} loading={adsLoading} error={adsError}>
+                  <ChartCard title={`Ad Spend by Platform (${currencySymbol(currency).trim()}) - ${modeLabel}`} loading={adsLoading} error={adsError}>
                     <ResponsiveContainer width="100%" height={300}>
                       <BarChart data={adSpendData} margin={{ top: 16, right: 8, left: -10, bottom: 16 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
@@ -835,11 +835,11 @@ export default function ClientDashboard() {
                     : chartData.map((d) => (
                         <tr key={d.label} className="border-b border-border last:border-0 hover:bg-muted/20">
                           <td className="px-4 py-2 font-medium text-foreground whitespace-nowrap">{d.label}</td>
-                          <td className="px-4 py-2 text-foreground">{d.sessions !== null ? fmtNum(d.sessions) : "—"}</td>
+                          <td className="px-4 py-2 text-foreground">{d.sessions !== null ? fmtNum(d.sessions) : "-"}</td>
                           <td className="px-4 py-2 text-foreground">{fmtNum(d.conversions)}</td>
-                          <td className="px-4 py-2 text-foreground">{d.convRate !== null ? fmtPct(d.convRate) : "—"}</td>
+                          <td className="px-4 py-2 text-foreground">{d.convRate !== null ? fmtPct(d.convRate) : "-"}</td>
                           <td className="px-4 py-2 text-foreground">{fmt$(d.totalSpend)}</td>
-                          <td className="px-4 py-2 text-foreground">{d.cpl !== null ? fmt$(d.cpl) : "—"}</td>
+                          <td className="px-4 py-2 text-foreground">{d.cpl !== null ? fmt$(d.cpl) : "-"}</td>
                         </tr>
                       ))
                   }
@@ -850,7 +850,7 @@ export default function ClientDashboard() {
                       <td className="px-4 py-2 text-foreground">{fmtNum(totals.conversions)}</td>
                       <td className="px-4 py-2 text-foreground">{fmtPct(totConvRate)}</td>
                       <td className="px-4 py-2 text-foreground">{fmt$(totals.spend)}</td>
-                      <td className="px-4 py-2 text-foreground">{totCpl ? fmt$(totCpl) : "—"}</td>
+                      <td className="px-4 py-2 text-foreground">{totCpl ? fmt$(totCpl) : "-"}</td>
                     </tr>
                   )}
                 </tbody>

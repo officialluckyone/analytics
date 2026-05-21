@@ -1,5 +1,5 @@
 /**
- * Team management routes — owner-only.
+ * Team management routes - owner-only.
  *
  * Lets the owner create / edit / delete external users (managers and
  * client users), assign which clients they can see, and reset passwords.
@@ -158,7 +158,7 @@ router.post("/users", async (req, res): Promise<void> => {
     // External Clerk tenants validate email constraints on the admin
     // createUser endpoint regardless of whether "Sign-up with email" is
     // disabled in the dashboard, so we always pass one. The Clerk dashboard
-    // must have "Verify at sign-up" turned OFF for the email tab — we never
+    // must have "Verify at sign-up" turned OFF for the email tab - we never
     // actually use this address.
     const syntheticEmail = `${username.toLowerCase()}@users.datalens.app`;
     const clerkUser = await clerkClient.users.createUser({
@@ -197,7 +197,7 @@ router.post("/users", async (req, res): Promise<void> => {
 /**
  * Clerk's Node SDK throws errors with a `.errors` array containing
  * `{ code, message, longMessage, meta }`. The default `.message` is a
- * generic "Unprocessable Entity" — useless for diagnosing why Clerk
+ * generic "Unprocessable Entity" - useless for diagnosing why Clerk
  * rejected the request. Expand into a human-readable summary.
  */
 function formatClerkError(err: unknown, fallback: string): string {
@@ -309,7 +309,7 @@ router.delete("/users/:id", async (req, res): Promise<void> => {
     try {
       await clerkClient.users.deleteUser(userId);
     } catch (err) {
-      logger.warn({ err, userId }, "Clerk deleteUser failed — proceeding with local cleanup");
+      logger.warn({ err, userId }, "Clerk deleteUser failed - proceeding with local cleanup");
     }
     await db.delete(usersTable).where(eq(usersTable.id, userId));
     res.status(204).send();

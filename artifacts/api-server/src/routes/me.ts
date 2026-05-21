@@ -13,7 +13,7 @@ router.get("/", requireAuth, (req, res) => {
   res.json({
     userId: r.userId,
     role: r.userRole,
-    // For owners, omit the field entirely — they implicitly have access to all
+    // For owners, omit the field entirely - they implicitly have access to all
     // clients and the UI should not gate anything on this list.
     assignedClientIds: r.userRole === "owner" ? null : r.assignedClientIds ?? [],
   });

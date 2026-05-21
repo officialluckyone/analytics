@@ -36,12 +36,12 @@ function getPeriodParam(mode: PeriodMode): string {
 }
 
 function fmtNum(n: number | null | undefined) {
-  if (n == null) return "—";
+  if (n == null) return "-";
   return Number(n).toLocaleString("en-AU", { maximumFractionDigits: 4 });
 }
 import { formatMoney, useClientCurrency } from "@/lib/currency";
 function fmtPct(n: number | null | undefined) {
-  if (n == null) return "—";
+  if (n == null) return "-";
   return Number(n).toFixed(2) + "%";
 }
 
@@ -146,7 +146,7 @@ function DataTable<T extends Record<string, unknown>>({
               <tr key={i} className="group border-b border-border last:border-0 hover:bg-accent">
                 {columns.map((col, idx) => {
                   const v = row[col.key];
-                  const display = col.fmt ? col.fmt(v) : (v != null ? String(v) : "—");
+                  const display = col.fmt ? col.fmt(v) : (v != null ? String(v) : "-");
                   return (
                     <td
                       key={String(col.key)}
@@ -168,7 +168,7 @@ function DataTable<T extends Record<string, unknown>>({
       {totalPages > 1 && (
         <div className="flex items-center justify-between px-4 py-2 border-t border-border">
           <p className="text-xs text-muted-foreground">
-            {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, sorted.length)} of {sorted.length.toLocaleString()} rows
+            {(page - 1) * PAGE_SIZE + 1}-{Math.min(page * PAGE_SIZE, sorted.length)} of {sorted.length.toLocaleString()} rows
           </p>
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="icon" className="h-7 w-7" disabled={page === 1} onClick={() => setPage((p) => p - 1)}>

@@ -63,7 +63,7 @@ export default function ClientConversions() {
   const isCustom = mode === "custom";
   const slots = isCustom ? [] : buildSlots(mode as Exclude<OverviewMode, "custom">);
   const modeLabel = isCustom
-    ? `${customStart} – ${customEnd}`
+    ? `${customStart} - ${customEnd}`
     : MODE_CONFIG[mode as Exclude<OverviewMode, "custom">].label;
 
   async function fetchCustom(endpoint: string) {
@@ -236,9 +236,9 @@ export default function ClientConversions() {
 
         {/* KPI Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
-          <KpiCard label="Total Conversions" value={isLoading ? "—" : fmtNum(totalConversions)} sub="GA4 key events" loading={isLoading} />
-          <KpiCard label="Phone Calls" value={isLoading ? "—" : fmtNum(phoneCallCount)} sub="click_to_call events" loading={isLoading} />
-          <KpiCard label="Webform Submissions" value={isLoading ? "—" : fmtNum(webformCount)} sub="From Google Sheets" loading={isLoading} />
+          <KpiCard label="Total Conversions" value={isLoading ? "-" : fmtNum(totalConversions)} sub="GA4 key events" loading={isLoading} />
+          <KpiCard label="Phone Calls" value={isLoading ? "-" : fmtNum(phoneCallCount)} sub="click_to_call events" loading={isLoading} />
+          <KpiCard label="Webform Submissions" value={isLoading ? "-" : fmtNum(webformCount)} sub="From Google Sheets" loading={isLoading} />
         </div>
 
         {(isGA4NotConfigured || isWebformsNotConfigured) && (
@@ -275,14 +275,14 @@ export default function ClientConversions() {
         )}
 
         <div className="space-y-5">
-          {/* Conversion volume over time — hide series with no data so the
+          {/* Conversion volume over time - hide series with no data so the
               legend stays clean. */}
           {(() => {
             const totalConv = trendData.reduce((a, d) => a + (d.conversions ?? 0), 0);
             const totalWf = trendData.reduce((a, d) => a + (d.webforms ?? 0), 0);
             const totalPh = trendData.reduce((a, d) => a + (d.phoneCalls ?? 0), 0);
             return (
-              <ChartCard title={`Conversion Volume Over Time — ${modeLabel}`} loading={isLoading}>
+              <ChartCard title={`Conversion Volume Over Time - ${modeLabel}`} loading={isLoading}>
                 <ResponsiveContainer width="100%" height={300}>
                   <BarChart data={trendData} margin={{ top: 16, right: 8, left: -16, bottom: 16 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(214,32%,91%)" vertical={false} />
@@ -343,10 +343,10 @@ export default function ClientConversions() {
             </ChartCard>
           )}
 
-          {/* Phone calls trend chart — only render when there is data so we
+          {/* Phone calls trend chart - only render when there is data so we
               don't surface an empty axis. */}
           {trendData.some((d) => (d.phoneCalls ?? 0) > 0) && (
-            <ChartCard title={`Phone Calls Over Time — ${modeLabel}`} loading={isLoading}>
+            <ChartCard title={`Phone Calls Over Time - ${modeLabel}`} loading={isLoading}>
               <TrendBarChart
                 data={trendData}
                 dataKey="phoneCalls"
@@ -390,7 +390,7 @@ export default function ClientConversions() {
                           const v = d[row.key];
                           return (
                             <td key={i} className="px-4 py-2 text-right text-muted-foreground tabular-nums group-hover:bg-muted/20">
-                              {v !== null ? fmtNum(v as number) : "—"}
+                              {v !== null ? fmtNum(v as number) : "-"}
                             </td>
                           );
                         })}

@@ -1,5 +1,5 @@
 /**
- * Analytics routes — platform data integration endpoints.
+ * Analytics routes - platform data integration endpoints.
  *
  * All endpoints:
  *  - Require Clerk auth (requireAuth middleware)
@@ -8,17 +8,17 @@
  *  - Return a structured { error, platform, message } on platform failure
  *
  * Standard endpoints (backward-compatible):
- *  GET /api/clients/:id/analytics     — GA4 traffic + conversion data (now includes dailyByChannel, phoneCalls)
- *  GET /api/clients/:id/google-ads    — Google Ads (now includes campaignList + dailySeries)
- *  GET /api/clients/:id/meta-ads      — Meta Ads (now includes dailySeries)
- *  GET /api/clients/:id/webforms      — Google Sheets webform submissions
- *  GET /api/clients/:id/summary       — Aggregated cross-platform summary
+ *  GET /api/clients/:id/analytics     - GA4 traffic + conversion data (now includes dailyByChannel, phoneCalls)
+ *  GET /api/clients/:id/google-ads    - Google Ads (now includes campaignList + dailySeries)
+ *  GET /api/clients/:id/meta-ads      - Meta Ads (now includes dailySeries)
+ *  GET /api/clients/:id/webforms      - Google Sheets webform submissions
+ *  GET /api/clients/:id/summary       - Aggregated cross-platform summary
  *
  * Raw data endpoints:
- *  GET /api/clients/:id/raw/ga4-traffic  — Row-level GA4 traffic (date, channel, source/medium, sessions, users, keyEvents)
- *  GET /api/clients/:id/raw/ga4-events   — Row-level GA4 key events (date, eventName, channel, users, keyEvents)
- *  GET /api/clients/:id/raw/google-ads   — Daily Google Ads rows (date, cost, impressions, clicks, ctr, cpc, conv, cpl)
- *  GET /api/clients/:id/raw/meta-ads     — Daily Meta Ads rows (date, spend, impressions, cpm, clicks, ctr, cpc)
+ *  GET /api/clients/:id/raw/ga4-traffic  - Row-level GA4 traffic (date, channel, source/medium, sessions, users, keyEvents)
+ *  GET /api/clients/:id/raw/ga4-events   - Row-level GA4 key events (date, eventName, channel, users, keyEvents)
+ *  GET /api/clients/:id/raw/google-ads   - Daily Google Ads rows (date, cost, impressions, clicks, ctr, cpc, conv, cpl)
+ *  GET /api/clients/:id/raw/meta-ads     - Daily Meta Ads rows (date, spend, impressions, cpm, clicks, ctr, cpc)
  *
  * Period params accepted by all endpoints:
  *  ?period=weekly&date=YYYY-MM-DD
@@ -244,7 +244,7 @@ function settingsHash(settings: GA4Settings): string {
     .map(([k, v]) => `${k}=${v}`)
     .join(",");
   const raw = `c:${ac}|s:${sr}|m:${cmEntries}`;
-  // Tiny non-cryptographic hash (djb2) — collision risk is negligible at
+  // Tiny non-cryptographic hash (djb2) - collision risk is negligible at
   // this scale and we just need stable cache-key segmentation.
   let h = 5381;
   for (let i = 0; i < raw.length; i++) h = ((h << 5) + h + raw.charCodeAt(i)) | 0;
@@ -481,7 +481,7 @@ router.get("/summary", requireAuth, async (req, res): Promise<void> => {
   const metaAds = metaAdsResult.status === "fulfilled" ? metaAdsResult.value : null;
   const sheets = sheetsResult.status === "fulfilled" ? sheetsResult.value : null;
 
-  // Summary metrics — use phoneCalls + webformConversions from GA4 when available
+  // Summary metrics - use phoneCalls + webformConversions from GA4 when available
   const totalTraffic = ga4?.sessions ?? 0;
   const phoneCalls = ga4?.phoneCalls ?? 0;
   const webformLeads = sheets?.total ?? 0;

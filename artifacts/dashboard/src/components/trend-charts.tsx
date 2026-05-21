@@ -97,7 +97,7 @@ export function GA4TrendChart({ clientId, mode, anchor }: TrendProps) {
   return (
     <div>
       <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
-        Sessions &amp; conversions — last {count} {mode === "weekly" ? "weeks" : "months"}
+        Sessions &amp; conversions - last {count} {mode === "weekly" ? "weeks" : "months"}
       </p>
       <ResponsiveContainer width="100%" height={200}>
         <AreaChart data={chartData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
@@ -164,7 +164,7 @@ export function GoogleAdsTrendChart({ clientId, mode, anchor, currency }: TrendP
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5 pt-5 border-t border-border">
       <div>
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
-          Spend over time ($) — last {count} {mode === "weekly" ? "weeks" : "months"}
+          Spend over time ($) - last {count} {mode === "weekly" ? "weeks" : "months"}
         </p>
         <ResponsiveContainer width="100%" height={160}>
           <AreaChart data={chartData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
@@ -184,7 +184,7 @@ export function GoogleAdsTrendChart({ clientId, mode, anchor, currency }: TrendP
       </div>
       <div>
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
-          Clicks over time — last {count} {mode === "weekly" ? "weeks" : "months"}
+          Clicks over time - last {count} {mode === "weekly" ? "weeks" : "months"}
         </p>
         <ResponsiveContainer width="100%" height={160}>
           <AreaChart data={chartData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
@@ -289,7 +289,7 @@ export function CombinedTrendsSection({ clientId, anchor, currency }: { clientId
         <div>
           <h2 className="text-sm font-semibold text-foreground">Trends</h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Sessions, conversions &amp; ad spend — last {count}{" "}
+            Sessions, conversions &amp; ad spend - last {count}{" "}
             {mode === "weekly" ? "weeks" : "months"}
           </p>
         </div>
@@ -450,7 +450,7 @@ export function MetaAdsTrendChart({ clientId, mode, anchor, currency }: TrendPro
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5 pt-5 border-t border-border">
       <div>
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
-          Spend over time ($) — last {count} {mode === "weekly" ? "weeks" : "months"}
+          Spend over time ($) - last {count} {mode === "weekly" ? "weeks" : "months"}
         </p>
         <ResponsiveContainer width="100%" height={160}>
           <AreaChart data={chartData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>
@@ -470,7 +470,7 @@ export function MetaAdsTrendChart({ clientId, mode, anchor, currency }: TrendPro
       </div>
       <div>
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
-          Clicks over time — last {count} {mode === "weekly" ? "weeks" : "months"}
+          Clicks over time - last {count} {mode === "weekly" ? "weeks" : "months"}
         </p>
         <ResponsiveContainer width="100%" height={160}>
           <AreaChart data={chartData} margin={{ top: 4, right: 4, left: -10, bottom: 0 }}>

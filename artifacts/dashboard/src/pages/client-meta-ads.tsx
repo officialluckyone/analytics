@@ -65,7 +65,7 @@ export default function ClientMetaAdsPage() {
   const isCustom = mode === "custom";
   const slots = isCustom ? [] : buildSlots(mode as Exclude<OverviewMode, "custom">);
   const modeLabel = isCustom
-    ? `${customStart} – ${customEnd}`
+    ? `${customStart} - ${customEnd}`
     : MODE_CONFIG[mode as Exclude<OverviewMode, "custom">].label;
 
   async function fetchCustom() {
@@ -255,7 +255,7 @@ export default function ClientMetaAdsPage() {
             {trendData.length > 0 && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <ChartCard title={`Ad Spend (${currencySymbol(currency).trim()}) — ${modeLabel}`}>
+                  <ChartCard title={`Ad Spend (${currencySymbol(currency).trim()}) - ${modeLabel}`}>
                     <TrendBarChart
                       data={trendData}
                       dataKey="spend"
@@ -266,7 +266,7 @@ export default function ClientMetaAdsPage() {
                     />
                   </ChartCard>
 
-                  <ChartCard title={`Impressions — ${modeLabel}`}>
+                  <ChartCard title={`Impressions - ${modeLabel}`}>
                     <TrendBarChart
                       data={trendData}
                       dataKey="impressions"
@@ -279,7 +279,7 @@ export default function ClientMetaAdsPage() {
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <ChartCard title={`Reach — ${modeLabel}`}>
+                  <ChartCard title={`Reach - ${modeLabel}`}>
                     <TrendBarChart
                       data={trendData}
                       dataKey="reach"
@@ -290,7 +290,7 @@ export default function ClientMetaAdsPage() {
                     />
                   </ChartCard>
 
-                  <ChartCard title={`Clicks — ${modeLabel}`}>
+                  <ChartCard title={`Clicks - ${modeLabel}`}>
                     <TrendBarChart
                       data={trendData}
                       dataKey="clicks"
@@ -302,7 +302,7 @@ export default function ClientMetaAdsPage() {
                   </ChartCard>
                 </div>
 
-                <ChartCard title={`Leads / Conversions — ${modeLabel}`}>
+                <ChartCard title={`Leads / Conversions - ${modeLabel}`}>
                   <TrendBarChart
                     data={trendData}
                     dataKey="conversions"

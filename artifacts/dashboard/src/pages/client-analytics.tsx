@@ -60,7 +60,7 @@ export default function ClientAnalyticsPage() {
   const isCustom = mode === "custom";
   const slots = isCustom ? [] : buildSlots(mode as Exclude<OverviewMode, "custom">);
   const modeLabel = isCustom
-    ? `${customStart} – ${customEnd}`
+    ? `${customStart} - ${customEnd}`
     : MODE_CONFIG[mode as Exclude<OverviewMode, "custom">].label;
 
   async function fetchCustom() {
@@ -217,15 +217,15 @@ export default function ClientAnalyticsPage() {
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <KpiCard label="Sessions" value={fmtNum(aggGA4.sessions)} />
               <KpiCard label="Users" value={fmtNum(aggGA4.activeUsers)} />
-              <KpiCard label="New Users" value={aggGA4.newUsers != null ? fmtNum(aggGA4.newUsers) : "—"} />
+              <KpiCard label="New Users" value={aggGA4.newUsers != null ? fmtNum(aggGA4.newUsers) : "-"} />
               <KpiCard label="Conversions" value={fmtNum(aggGA4.conversions)} />
               <KpiCard label="Conv. Rate" value={fmtPct(aggGA4.conversionRate)} />
-              <KpiCard label="Bounce Rate" value={aggGA4.bounceRate != null ? fmtPct(aggGA4.bounceRate) : "—"} />
+              <KpiCard label="Bounce Rate" value={aggGA4.bounceRate != null ? fmtPct(aggGA4.bounceRate) : "-"} />
             </div>
 
             {trendData.length > 0 && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <ChartCard title={`Sessions — ${modeLabel}`}>
+                <ChartCard title={`Sessions - ${modeLabel}`}>
                   <TrendBarChart
                     data={trendData}
                     dataKey="sessions"
@@ -236,7 +236,7 @@ export default function ClientAnalyticsPage() {
                   />
                 </ChartCard>
 
-                <ChartCard title={`Conversions — ${modeLabel}`}>
+                <ChartCard title={`Conversions - ${modeLabel}`}>
                   <TrendBarChart
                     data={trendData}
                     dataKey="conversions"

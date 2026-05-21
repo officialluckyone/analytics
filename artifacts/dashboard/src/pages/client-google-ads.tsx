@@ -65,7 +65,7 @@ export default function ClientGoogleAdsPage() {
   const isCustom = mode === "custom";
   const slots = isCustom ? [] : buildSlots(mode as Exclude<OverviewMode, "custom">);
   const modeLabel = isCustom
-    ? `${customStart} – ${customEnd}`
+    ? `${customStart} - ${customEnd}`
     : MODE_CONFIG[mode as Exclude<OverviewMode, "custom">].label;
 
   async function fetchCustom() {
@@ -240,15 +240,15 @@ export default function ClientGoogleAdsPage() {
               <KpiCard label="Impressions" value={fmtNum(aggAds.impressions)} />
               <KpiCard label="CTR" value={fmtPct(aggAds.ctr)} />
               <KpiCard label="CPC" value={fmt$(aggAds.cpc)} />
-              <KpiCard label="Conversions" value={aggAds.conversions != null ? fmtNum(aggAds.conversions) : "—"} />
-              <KpiCard label="Conv. Rate" value={aggAds.conversionRate != null ? fmtPct(aggAds.conversionRate) : "—"} />
-              <KpiCard label="CPL" value={aggAds.cpl != null && aggAds.cpl > 0 ? fmt$(aggAds.cpl) : "—"} />
+              <KpiCard label="Conversions" value={aggAds.conversions != null ? fmtNum(aggAds.conversions) : "-"} />
+              <KpiCard label="Conv. Rate" value={aggAds.conversionRate != null ? fmtPct(aggAds.conversionRate) : "-"} />
+              <KpiCard label="CPL" value={aggAds.cpl != null && aggAds.cpl > 0 ? fmt$(aggAds.cpl) : "-"} />
             </div>
 
             {trendData.length > 0 && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <ChartCard title={`Ad Spend (${currencySymbol(currency).trim()}) — ${modeLabel}`}>
+                  <ChartCard title={`Ad Spend (${currencySymbol(currency).trim()}) - ${modeLabel}`}>
                     <TrendBarChart
                       data={trendData}
                       dataKey="spend"
@@ -259,7 +259,7 @@ export default function ClientGoogleAdsPage() {
                     />
                   </ChartCard>
 
-                  <ChartCard title={`Clicks — ${modeLabel}`}>
+                  <ChartCard title={`Clicks - ${modeLabel}`}>
                     <TrendBarChart
                       data={trendData}
                       dataKey="clicks"
@@ -272,7 +272,7 @@ export default function ClientGoogleAdsPage() {
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <ChartCard title={`Impressions — ${modeLabel}`}>
+                  <ChartCard title={`Impressions - ${modeLabel}`}>
                     <TrendBarChart
                       data={trendData}
                       dataKey="impressions"
@@ -283,7 +283,7 @@ export default function ClientGoogleAdsPage() {
                     />
                   </ChartCard>
 
-                  <ChartCard title={`Conversions — ${modeLabel}`}>
+                  <ChartCard title={`Conversions - ${modeLabel}`}>
                     <TrendBarChart
                       data={trendData}
                       dataKey="conversions"
@@ -347,7 +347,7 @@ export default function ClientGoogleAdsPage() {
                           <td className="px-4 py-2.5 text-foreground tabular-nums group-hover:bg-muted/20">{fmt$(c.cpc)}</td>
                           <td className="px-4 py-2.5 text-foreground tabular-nums group-hover:bg-muted/20">{fmtNum(c.conversions)}</td>
                           <td className="px-4 py-2.5 text-foreground tabular-nums group-hover:bg-muted/20">{fmtPct(c.conversionRate)}</td>
-                          <td className="px-4 py-2.5 text-foreground tabular-nums group-hover:bg-muted/20">{c.cpl > 0 ? fmt$(c.cpl) : "—"}</td>
+                          <td className="px-4 py-2.5 text-foreground tabular-nums group-hover:bg-muted/20">{c.cpl > 0 ? fmt$(c.cpl) : "-"}</td>
                         </tr>
                       ))}
                     </tbody>

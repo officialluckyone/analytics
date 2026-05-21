@@ -322,7 +322,7 @@ function ConversionEventsEditor({
   if (events.length === 0) {
     return (
       <p className="text-xs text-muted-foreground" data-testid="ga4-events-empty">
-        No conversion events found in GA4 yet — connect GA4 (set a Property ID) to see events here.
+        No conversion events found in GA4 yet - connect GA4 (set a Property ID) to see events here.
       </p>
     );
   }
@@ -338,7 +338,7 @@ function ConversionEventsEditor({
         // Each event maps to a single EventCategory. If no explicit override
         // is saved (override === undefined) we display the backend's inferred
         // default (phone_call_* → Phone, everything else → Webform) without
-        // writing anything to the form — so just opening the page does not
+        // writing anything to the form - so just opening the page does not
         // dirty the form. Ticking either checkbox writes an explicit value;
         // unticking the currently-ticked checkbox writes "ignore" so the user
         // can deliberately exclude an event from both totals.
@@ -358,7 +358,7 @@ function ConversionEventsEditor({
               </span>
               {isUntouched && (
                 <span className="text-[10px] text-muted-foreground">
-                  Default — counts as {isPhone ? "Phone" : "Webform"}
+                  Default - counts as {isPhone ? "Phone" : "Webform"}
                 </span>
               )}
             </div>
@@ -398,7 +398,7 @@ export default function ClientSettings() {
 
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   // Tracks the last persisted (or freshly loaded) logoUrl so we can detect
-  // logo-only edits — the file upload/remove flow lives outside react-hook-form
+  // logo-only edits - the file upload/remove flow lives outside react-hook-form
   // and would otherwise leave formState.isDirty false, disabling Save.
   const [savedLogoUrl, setSavedLogoUrl] = useState<string | null>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
@@ -531,7 +531,7 @@ export default function ClientSettings() {
             setLogoUrl(saved.logoUrl ?? null);
             setSavedLogoUrl(saved.logoUrl ?? null);
           } else {
-            // Mutation didn't return logoUrl explicitly — assume the value we
+            // Mutation didn't return logoUrl explicitly - assume the value we
             // submitted is now the persisted one so the Save button disables.
             setSavedLogoUrl(logoUrl);
           }
@@ -628,9 +628,9 @@ export default function ClientSettings() {
               column on tablet/mobile. Each column is its own vertical stack of
               cards so the columns can grow independently without forcing the
               tallest one to dictate row height.
-                • Column 1 — Basic info (identity, currency, logo) + Data Filters
-                • Column 2 — Google Analytics (GA4, GTM, Events)
-                • Column 3 — Google Sheets webforms, Google Ads, Meta Ads + Pixel
+                • Column 1 - Basic info (identity, currency, logo) + Data Filters
+                • Column 2 - Google Analytics (GA4, GTM, Events)
+                • Column 3 - Google Sheets webforms, Google Ads, Meta Ads + Pixel
             */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
 
@@ -897,7 +897,7 @@ export default function ClientSettings() {
                   <p className="text-xs text-muted-foreground">Requires Google account connected in Settings.</p>
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground italic">Not tracked — Google Ads data will be skipped for this client.</p>
+                <p className="text-xs text-muted-foreground italic">Not tracked - Google Ads data will be skipped for this client.</p>
               )}
             </div>
 
@@ -938,7 +938,7 @@ export default function ClientSettings() {
                   </div>
                 </>
               ) : (
-                <p className="text-xs text-muted-foreground italic">Not tracked — Meta Ads data will be skipped for this client.</p>
+                <p className="text-xs text-muted-foreground italic">Not tracked - Meta Ads data will be skipped for this client.</p>
               )}
               <div className="space-y-1.5">
                 <Label htmlFor="metaPixelId">Meta Pixel ID</Label>

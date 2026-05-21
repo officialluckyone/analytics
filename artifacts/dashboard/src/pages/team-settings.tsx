@@ -385,7 +385,7 @@ function ClientPicker({
     }
   }
   if (clients.length === 0) {
-    return <p className="text-xs text-muted-foreground">No clients exist yet — create a client first.</p>;
+    return <p className="text-xs text-muted-foreground">No clients exist yet - create a client first.</p>;
   }
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-56 overflow-y-auto">
@@ -448,7 +448,7 @@ function CreateUserDialog({ clients, onClose }: { clients: Client[]; onClose: ()
             <DialogHeader>
               <DialogTitle>User created</DialogTitle>
               <DialogDescription>
-                Copy these credentials now — the password is shown only once and cannot be retrieved again. Share them with the user; they sign in at <span className="font-mono">/portal</span>.
+                Copy these credentials now - the password is shown only once and cannot be retrieved again. Share them with the user; they sign in at <span className="font-mono">/portal</span>.
               </DialogDescription>
             </DialogHeader>
             <CredentialsPanel username={username} password={credentials.password} />
@@ -461,7 +461,7 @@ function CreateUserDialog({ clients, onClose }: { clients: Client[]; onClose: ()
             <DialogHeader>
               <DialogTitle>New external user</DialogTitle>
               <DialogDescription>
-                A strong password will be generated automatically. You'll see it once on the next screen — copy it and share it with the user.
+                A strong password will be generated automatically. You'll see it once on the next screen - copy it and share it with the user.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-3">
@@ -529,7 +529,7 @@ function ResetPasswordDialog({ user, onClose }: { user: TeamUser; onClose: () =>
             <DialogHeader>
               <DialogTitle>Password reset</DialogTitle>
               <DialogDescription>
-                Copy the new password now — it's shown only once and cannot be retrieved again. The user has been signed out of all sessions.
+                Copy the new password now - it's shown only once and cannot be retrieved again. The user has been signed out of all sessions.
               </DialogDescription>
             </DialogHeader>
             <CredentialsPanel username={user.username ?? user.id} password={newPassword} />

@@ -24,7 +24,7 @@ function getKey(): Buffer {
 
 /**
  * Encrypts a plaintext string.
- * Returns a base64 string: iv(12b) + tag(16b) + ciphertext — all concatenated.
+ * Returns a base64 string: iv(12b) + tag(16b) + ciphertext - all concatenated.
  */
 export function encryptToken(plaintext: string): string {
   const key = getKey();

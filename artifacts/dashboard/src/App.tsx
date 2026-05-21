@@ -111,7 +111,7 @@ const clerkAppearance = {
 function SignInPage() {
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4">
-      {/* No signUpUrl passed — hides the "Don't have an account? Sign up"
+      {/* No signUpUrl passed - hides the "Don't have an account? Sign up"
           link inside Clerk's SignIn component. Self-sign-up is disabled. */}
       <SignIn
         routing="path"
@@ -131,7 +131,7 @@ function ClerkQueryClientCacheInvalidator() {
       const userId = user?.id ?? null;
       if (prevUserIdRef.current !== undefined && prevUserIdRef.current !== userId) {
         // Clear both the in-memory cache and the persisted localStorage
-        // cache — otherwise a second user signing in on the same browser
+        // cache - otherwise a second user signing in on the same browser
         // would briefly see the previous user's hydrated data.
         qc.clear();
         queryPersister?.removeClient();
@@ -209,7 +209,7 @@ function ClientAccessGate({
     const allowed = (me.assignedClientIds ?? []).includes(id);
     if (!allowed) return <NoAccess />;
   }
-  // Client users can only view their own client — block sibling client URLs.
+  // Client users can only view their own client - block sibling client URLs.
   if (me.role === "client_user" && me.assignedClientIds?.[0] !== id) {
     return <NoAccess />;
   }
@@ -331,8 +331,8 @@ function RoleAwareClients() {
  * Wraps the app in a react-query provider. When the user is signed in we
  * use the persisting variant keyed on their Clerk user id, so the dashboard
  * shows last-known numbers instantly on open and quietly refreshes in the
- * background. When the user is signed out — or before Clerk has confirmed
- * who they are — we render the plain in-memory provider with NO hydration,
+ * background. When the user is signed out - or before Clerk has confirmed
+ * who they are - we render the plain in-memory provider with NO hydration,
  * so a different user logging in on the same browser can never see another
  * user's prior data, even for the brief window before the runtime
  * user-switch listener fires.
@@ -344,7 +344,7 @@ function AppQueryProvider({ children }: { children: React.ReactNode }) {
     return (
       <PersistQueryClientProvider
         // Re-mount the provider (and re-evaluate `buster`) whenever the
-        // signed-in user changes — guarantees a fresh hydration check.
+        // signed-in user changes - guarantees a fresh hydration check.
         key={userId}
         client={queryClient}
         persistOptions={{
@@ -353,7 +353,7 @@ function AppQueryProvider({ children }: { children: React.ReactNode }) {
           // Persisted cache is bucketed per user id. If anyone other than
           // the previous owner of this browser tab signs in, the stored
           // buster will not match and the cache is discarded BEFORE any
-          // queries are hydrated — eliminating cross-user data exposure.
+          // queries are hydrated - eliminating cross-user data exposure.
           buster: `datalens-v2-${userId}`,
           dehydrateOptions: {
             shouldDehydrateQuery: (q) => q.state.status === "success",
@@ -381,7 +381,7 @@ function ClerkProviderWithRoutes() {
         signIn: {
           start: {
             title: "Welcome back",
-            subtitle: "DataLens — Clear Data, Clear Decisions.",
+            subtitle: "DataLens - Clear Data, Clear Decisions.",
           },
         },
       }}

@@ -1,5 +1,5 @@
 /**
- * Seed script — inserts JCH Builders as the first client with known credentials.
+ * Seed script - inserts JCH Builders as the first client with known credentials.
  * Run: pnpm --filter @workspace/api-server run seed
  *
  * META APP SETUP INSTRUCTIONS:
@@ -64,7 +64,7 @@ async function seed() {
     .limit(1);
 
   if (existing.length > 0) {
-    console.log("JCH Builders already exists — skipping client insert.");
+    console.log("JCH Builders already exists - skipping client insert.");
     const client = existing[0];
 
     const existingCreds = await db
@@ -80,7 +80,7 @@ async function seed() {
       });
       console.log("Inserted credentials for JCH Builders.");
     } else {
-      console.log("Credentials already exist for JCH Builders — skipping.");
+      console.log("Credentials already exist for JCH Builders - skipping.");
     }
 
     console.log("Seeding complete.");

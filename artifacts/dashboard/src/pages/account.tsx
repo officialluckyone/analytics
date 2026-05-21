@@ -1,10 +1,10 @@
 /**
- * Per-user account settings — available to every signed-in role
+ * Per-user account settings - available to every signed-in role
  * (owner, manager, client_user). Lets the user manage their own:
  *
  *  - Profile picture (Clerk user.setProfileImage)
- *  - Display name (Clerk user.update — first/last name)
- *  - Password (Clerk user.updatePassword — or createPassword if the
+ *  - Display name (Clerk user.update - first/last name)
+ *  - Password (Clerk user.updatePassword - or createPassword if the
  *    account doesn't have one yet, e.g. OAuth-only owners)
  *
  * The username is displayed read-only; email and connected accounts
@@ -128,7 +128,7 @@ function ProfileCard() {
 
   if (!user) return null;
 
-  const username = user.username ?? "—";
+  const username = user.username ?? "-";
   const initials =
     (user.firstName?.[0] ?? username[0] ?? "U").toUpperCase();
 

@@ -55,7 +55,7 @@ function buildWeekSlots(mode: WeekMode, customStart: string, customEnd: string) 
       weeks.push({
         params: { period: "weekly" as const, date: format(cur, "yyyy-MM-dd") },
         label: format(cur, "d MMM"),
-        sublabel: "–" + format(we, "d MMM"),
+        sublabel: "-" + format(we, "d MMM"),
       });
       cur = addWeeks(cur, 1);
     }
@@ -69,7 +69,7 @@ function buildWeekSlots(mode: WeekMode, customStart: string, customEnd: string) 
     return {
       params: { period: "weekly" as const, date: format(ws, "yyyy-MM-dd") },
       label: format(ws, "d MMM"),
-      sublabel: "–" + format(we, "d MMM"),
+      sublabel: "-" + format(we, "d MMM"),
     };
   });
 }
@@ -291,7 +291,7 @@ export default function ClientWeekly() {
   }
 
   const subtitle = weekMode === "custom"
-    ? `${customStart} – ${customEnd}`
+    ? `${customStart} - ${customEnd}`
     : `Last ${MODE_LABELS[weekMode].toLowerCase()} of performance data`;
 
   return (
@@ -325,7 +325,7 @@ export default function ClientWeekly() {
                   onChange={(e) => setCustomStart(e.target.value)}
                   className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
                 />
-                <span className="text-muted-foreground">–</span>
+                <span className="text-muted-foreground">-</span>
                 <input
                   type="date"
                   value={customEnd}

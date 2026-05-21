@@ -45,7 +45,7 @@ router.get("/", requireAuth, async (req, res) => {
               .orderBy(clientsTable.name)
           : [];
 
-    // Fetch presence of credential rows — only expose a boolean, never raw token fields
+    // Fetch presence of credential rows - only expose a boolean, never raw token fields
     const configuredClientIds = new Set(
       (
         await db

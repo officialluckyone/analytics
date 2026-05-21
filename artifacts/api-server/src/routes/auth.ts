@@ -26,7 +26,7 @@ const SCOPES = [
   "https://www.googleapis.com/auth/userinfo.email",
 ];
 
-// Initiate Google OAuth — requires authenticated Clerk session.
+// Initiate Google OAuth - requires authenticated Clerk session.
 // State is a signed HMAC nonce embedding the userId to prevent account-linking attacks.
 // Supports two response modes:
 //   - Accept: application/json  → returns { url } (for fetch-then-redirect flows)
@@ -48,7 +48,7 @@ router.get("/google", requireAuth, requireOwner, (req, res) => {
   }
 });
 
-// Google OAuth callback — verifies signed state before trusting the userId.
+// Google OAuth callback - verifies signed state before trusting the userId.
 // Tokens are encrypted (AES-256-GCM) before storage.
 router.get("/google/callback", async (req, res): Promise<void> => {
   const { code, state, error } = req.query as Record<string, string>;
@@ -68,7 +68,7 @@ router.get("/google/callback", async (req, res): Promise<void> => {
   try {
     userId = verifyOAuthState(state);
   } catch (e) {
-    // Invalid / expired / tampered state — reject
+    // Invalid / expired / tampered state - reject
     res.redirect(`${appUrl}/settings?error=google_auth_invalid_state`);
     return;
   }
@@ -164,10 +164,10 @@ router.delete("/google", requireAuth, requireOwner, async (req, res) => {
  * Returns a configured OAuth2 client for Google API calls.
  *
  * Priority:
- *   1. GOOGLE_REFRESH_TOKEN env secret — shared server credential, no OAuth
+ *   1. GOOGLE_REFRESH_TOKEN env secret - shared server credential, no OAuth
  *      redirect flow required. Used when the secret is present (recommended
  *      approach when service-account keys are blocked by org policy).
- *   2. Per-user DB tokens — stored after a user completes the OAuth redirect
+ *   2. Per-user DB tokens - stored after a user completes the OAuth redirect
  *      flow via /api/auth/google. Legacy / fallback path.
  */
 export async function getAuthenticatedOAuth2Client(userId: string) {
@@ -191,7 +191,7 @@ export async function getAuthenticatedOAuth2Client(userId: string) {
 /**
  * Returns a Google OAuth2 client using the workspace owner's stored token.
  * This is the credential used for all client-data fetches (GA4, Ads,
- * Sheets) regardless of which role is making the API request — managers
+ * Sheets) regardless of which role is making the API request - managers
  * and client_users can never connect their own Google account, so all
  * analytics traffic is signed by the owner's single shared Google identity.
  */

@@ -145,7 +145,7 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
                     {group.headerValues
                       ? group.headerValues.map((v, i) => (
                           <td key={i} className="text-right px-3 py-2 text-xs font-semibold text-foreground whitespace-nowrap bg-muted">
-                            {v ?? "—"}
+                            {v ?? "-"}
                           </td>
                         ))
                       : periods.map((_, i) => (
@@ -187,7 +187,7 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
                               v === null ? "text-muted-foreground" : ""
                             )}
                           >
-                            {v !== null && v !== undefined ? v : "—"}
+                            {v !== null && v !== undefined ? v : "-"}
                           </td>
                         ))}
                         <td
@@ -196,7 +196,7 @@ export function PeriodTable({ periods, rowGroups, isLoading, title, onExportCsv 
                             STICKY_RIGHT_BASE,
                           )}
                         >
-                          {row.total !== null && row.total !== undefined ? row.total : "—"}
+                          {row.total !== null && row.total !== undefined ? row.total : "-"}
                         </td>
                       </tr>
                     ))

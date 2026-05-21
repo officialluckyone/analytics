@@ -28,7 +28,7 @@ export default function Home() {
           </h1>
 
           <p className="text-muted-foreground text-base mb-10 max-w-lg mx-auto">
-            DataLens brings GA4, Google Ads, Meta Ads, and webform data into one organised view — so your team can see what's connected, what's missing, and what needs attention.
+            DataLens brings GA4, Google Ads, Meta Ads, and webform data into one organised view - so your team can see what's connected, what's missing, and what needs attention.
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-3 mb-14">

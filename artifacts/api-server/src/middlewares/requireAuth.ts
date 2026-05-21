@@ -20,8 +20,8 @@ export interface AuthenticatedRequest extends Request {
  * Authenticates the request, then loads the user's role and assigned client
  * IDs onto the request.
  *
- * Owner bootstrap: ONLY the very first authenticated user — when the users
- * table is empty — is provisioned as the owner. Every subsequent first-time
+ * Owner bootstrap: ONLY the very first authenticated user - when the users
+ * table is empty - is provisioned as the owner. Every subsequent first-time
  * Clerk login must have been pre-provisioned via the owner-only Team page
  * (which inserts a row with role manager/client_user before the user signs
  * in). Any unknown Clerk user that lands here without an existing row is

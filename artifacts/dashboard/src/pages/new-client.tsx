@@ -173,7 +173,7 @@ export default function NewClient() {
           </Link>
           <h1 className="text-xl font-semibold text-foreground">Add client</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Fill in the client's details. Platform credentials are optional — you can update them at any time in settings.
+            Fill in the client's details. Platform credentials are optional - you can update them at any time in settings.
           </p>
         </div>
 

@@ -318,7 +318,7 @@ export default function ClientMonthly() {
   }
 
   const subtitle = monthMode === "custom"
-    ? `${customStart} – ${customEnd}`
+    ? `${customStart} - ${customEnd}`
     : `Last ${MODE_LABELS[monthMode].toLowerCase()} of performance data`;
 
   return (
@@ -352,7 +352,7 @@ export default function ClientMonthly() {
                   onChange={(e) => setCustomStart(e.target.value)}
                   className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
                 />
-                <span className="text-muted-foreground">–</span>
+                <span className="text-muted-foreground">-</span>
                 <input
                   type="month"
                   value={customEnd}

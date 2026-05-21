@@ -286,7 +286,7 @@ export default function ClientDaily() {
                   onChange={(e) => setCustomStart(e.target.value)}
                   className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
                 />
-                <span className="text-muted-foreground">–</span>
+                <span className="text-muted-foreground">-</span>
                 <input
                   type="date"
                   value={customEnd}

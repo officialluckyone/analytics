@@ -8,14 +8,14 @@ export function useClientCurrency(clientId: number): string {
 }
 
 export const CURRENCY_OPTIONS: { code: string; label: string }[] = [
-  { code: "AUD", label: "AUD — Australian Dollar" },
-  { code: "IDR", label: "IDR — Indonesian Rupiah" },
-  { code: "USD", label: "USD — US Dollar" },
-  { code: "EUR", label: "EUR — Euro" },
-  { code: "GBP", label: "GBP — British Pound" },
-  { code: "SGD", label: "SGD — Singapore Dollar" },
-  { code: "MYR", label: "MYR — Malaysian Ringgit" },
-  { code: "NZD", label: "NZD — New Zealand Dollar" },
+  { code: "AUD", label: "AUD - Australian Dollar" },
+  { code: "IDR", label: "IDR - Indonesian Rupiah" },
+  { code: "USD", label: "USD - US Dollar" },
+  { code: "EUR", label: "EUR - Euro" },
+  { code: "GBP", label: "GBP - British Pound" },
+  { code: "SGD", label: "SGD - Singapore Dollar" },
+  { code: "MYR", label: "MYR - Malaysian Ringgit" },
+  { code: "NZD", label: "NZD - New Zealand Dollar" },
 ];
 
 const SYMBOLS: Record<string, string> = {
@@ -46,7 +46,7 @@ export function formatMoney(
   n: number | null | undefined,
   currency: string | null | undefined = "AUD",
 ): string {
-  if (n == null || !isFinite(n)) return "—";
+  if (n == null || !isFinite(n)) return "-";
   const code = currency || "AUD";
   const decimals = DECIMALS[code] ?? 2;
   const locale = LOCALES[code] ?? "en-AU";

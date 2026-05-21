@@ -7,9 +7,9 @@
  *    NOT the measurement ID (G-XXXXXXX). Find it in GA4 Admin → Property Settings.
  *
  * Per-client settings (see GA4Settings) optionally filter results:
- *  - allowedCountries (ISO alpha-2 codes) — restrict to those country IDs.
- *  - selfReferralDomains — re-classify sessions whose source matches as Direct.
- *  - conversionEventMap — override phone vs webform classification per event name.
+ *  - allowedCountries (ISO alpha-2 codes) - restrict to those country IDs.
+ *  - selfReferralDomains - re-classify sessions whose source matches as Direct.
+ *  - conversionEventMap - override phone vs webform classification per event name.
  */
 
 import { google } from "googleapis";
@@ -21,7 +21,7 @@ const PHONE_CALL_EVENT = "phone_call_click";
 /**
  * Default category for an unmapped event.
  * Any GA4 event whose name contains "phone_call" / "phone call"
- * (case-insensitive) is treated as a phone call by default — matches what the
+ * (case-insensitive) is treated as a phone call by default - matches what the
  * client-settings UI shows as the inferred default so the two cannot drift.
  * Everything else defaults to webform.
  */
@@ -67,7 +67,7 @@ export interface GA4Settings {
 /**
  * Compile self-referral patterns (supports leading "*." wildcard) into a matcher.
  * Accepts either a bare domain (`sessionSource`, e.g. "staging.example.com") or a
- * full URL (`pageReferrer`, e.g. "https://staging.example.com/foo") — both are
+ * full URL (`pageReferrer`, e.g. "https://staging.example.com/foo") - both are
  * normalized to a hostname before matching.
  */
 function buildReferralMatcher(domains: string[] | null | undefined): (input: string) => boolean {
@@ -157,7 +157,7 @@ export interface GA4Data {
   conversions: number;       // total key events (excluding "ignore"-mapped events)
   phoneCalls: number;        // sum of events mapped to "phone"
   webformConversions: number; // sum of events mapped to "webform"
-  conversionRate: number;    // 0–100 (percent), based on total conversions
+  conversionRate: number;    // 0-100 (percent), based on total conversions
   conversionsByEvent: ConversionByEvent[];
   dailyByChannel: DailyChannelRow[]; // one row per date×channel
   dailySeries: GA4DailyRow[];        // one row per date (aggregated across channels)

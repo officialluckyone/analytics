@@ -8,7 +8,7 @@
  * AUTH CONFIGURATION: To manage users, enable/disable login providers
  * (Google, GitHub, etc.), change app branding, or configure OAuth credentials,
  * use the Auth pane in the workspace toolbar. There is no external Clerk
- * dashboard — all auth configuration is done through the Auth pane.
+ * dashboard - all auth configuration is done through the Auth pane.
  *
  * IMPORTANT:
  * - Only active in production (Clerk proxying doesn't work for dev instances)
@@ -61,7 +61,7 @@ function deriveFapiFromPublishableKey(pk: string | undefined): string | null {
  * In the multi-value case, the leftmost value is the original client-
  * facing host. Take that one in all forms. Exported so that app.ts
  * (clerkMiddleware callback) and this proxy middleware agree on which
- * hostname is canonical — otherwise multi-domain/custom-domain flows
+ * hostname is canonical - otherwise multi-domain/custom-domain flows
  * break.
  */
 export function getClerkProxyHost(req: {
@@ -74,7 +74,7 @@ export function getClerkProxyHost(req: {
 }
 
 export function clerkProxyMiddleware(): RequestHandler {
-  // Only run proxy in production — Clerk proxying doesn't work for dev instances
+  // Only run proxy in production - Clerk proxying doesn't work for dev instances
   if (process.env.NODE_ENV !== "production") {
     return (_req, _res, next) => next();
   }

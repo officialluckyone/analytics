@@ -282,7 +282,7 @@ function HealthDot({ configured, summary, loading }: HealthDotProps) {
 
   if (!configured) {
     color = "bg-muted-foreground/40";
-    tooltipText = "Not connected — set up credentials in Client Settings.";
+    tooltipText = "Not connected - set up credentials in Client Settings.";
   } else if (loading || !summary) {
     color = "bg-muted-foreground/30 animate-pulse";
     tooltipText = "Checking connection…";
@@ -395,7 +395,7 @@ function ClientRow({ client, period, customRange, onHealthChange, onSummaryChang
   }, [client.id, configured, summary, onSummaryChange]);
 
   const renderMetric = (node: React.ReactNode): React.ReactNode => {
-    if (!configured) return <span className="text-muted-foreground">—</span>;
+    if (!configured) return <span className="text-muted-foreground">-</span>;
     if (showSkeleton) return <MetricSkeleton />;
     return node;
   };
@@ -446,24 +446,24 @@ function ClientRow({ client, period, customRange, onHealthChange, onSummaryChang
           </div>
         </div>
 
-        {/* Metrics — wrap to a separate row on md, inline on lg+ */}
+        {/* Metrics - wrap to a separate row on md, inline on lg+ */}
         <div className="contents lg:contents">
           <div className="md:col-span-2 lg:col-span-6 grid grid-cols-3 lg:grid-cols-6 gap-x-4 gap-y-3 lg:gap-x-4">
             <MetricCell label="Traffic">
-              {renderMetric(summary ? fmtNum(summary.totalTraffic) : "—")}
+              {renderMetric(summary ? fmtNum(summary.totalTraffic) : "-")}
             </MetricCell>
             <MetricCell label="Conv.">
-              {renderMetric(summary ? fmtNum(summary.totalConversions) : "—")}
+              {renderMetric(summary ? fmtNum(summary.totalConversions) : "-")}
             </MetricCell>
             <MetricCell label="Conv. Rate">
-              {renderMetric(summary ? `${summary.conversionRate.toFixed(2)}%` : "—")}
+              {renderMetric(summary ? `${summary.conversionRate.toFixed(2)}%` : "-")}
             </MetricCell>
             <MetricCell label="Web / Phone" className="items-end">
               {renderMetric(
                 summary ? (
                   <LeadsSplit web={summary.webformLeads} phone={summary.phoneCalls} />
                 ) : (
-                  "—"
+                  "-"
                 ),
               )}
             </MetricCell>
@@ -472,8 +472,8 @@ function ClientRow({ client, period, customRange, onHealthChange, onSummaryChang
                 summary
                   ? summary.totalAdSpend > 0
                     ? fmtMoneyShort(summary.totalAdSpend, currency)
-                    : "—"
-                  : "—",
+                    : "-"
+                  : "-",
               )}
             </MetricCell>
             <MetricCell label="CPL">
@@ -481,8 +481,8 @@ function ClientRow({ client, period, customRange, onHealthChange, onSummaryChang
                 summary
                   ? summary.costPerLead > 0
                     ? fmtMoneyShort(summary.costPerLead, currency)
-                    : "—"
-                  : "—",
+                    : "-"
+                  : "-",
               )}
             </MetricCell>
           </div>
@@ -683,7 +683,7 @@ export default function Clients() {
                   >
                     <CalendarIcon className="w-4 h-4" />
                     {customRange
-                      ? `${customRange.startDate} – ${customRange.endDate}`
+                      ? `${customRange.startDate} - ${customRange.endDate}`
                       : "Pick dates"}
                   </Button>
                 </PopoverTrigger>

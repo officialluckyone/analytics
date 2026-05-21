@@ -2,7 +2,7 @@
  * HMAC-signed OAuth state nonce.
  * Prevents OAuth state parameter tampering / account-linking attacks.
  *
- * The state payload is: userId|timestamp|random — HMAC-SHA256 signed with SESSION_SECRET.
+ * The state payload is: userId|timestamp|random - HMAC-SHA256 signed with SESSION_SECRET.
  * The callback verifies the signature, checks expiry (10 min TTL), and returns the userId.
  */
 

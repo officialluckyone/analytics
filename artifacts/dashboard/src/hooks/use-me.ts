@@ -25,7 +25,7 @@ export function useMe() {
     isOwner: q.data?.role === "owner",
     isManager: q.data?.role === "manager",
     isClientUser: q.data?.role === "client_user",
-    /** True for owners and managers — anyone who sees a client list */
+    /** True for owners and managers - anyone who sees a client list */
     canSeeClientList: q.data?.role === "owner" || q.data?.role === "manager",
   };
 }

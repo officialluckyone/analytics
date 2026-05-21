@@ -95,7 +95,7 @@ interface BarShapeProps {
  * rectangles so the visual radius always appears at the actual top of the bar.
  *
  * The parameter is `unknown` because `ActiveShape<BarProps, SVGPathElement>`
- * includes `(props: unknown) => JSX.Element` as a union member — the only
+ * includes `(props: unknown) => JSX.Element` as a union member - the only
  * member that lets `shape={RoundedTopBar}` compile cast-free at call sites.
  * The single internal cast targets the named `BarShapeProps` interface above.
  */
@@ -188,7 +188,7 @@ export function PeriodSelector({
             onChange={(e) => setCustomStart(e.target.value)}
             className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
           />
-          <span className="text-muted-foreground">–</span>
+          <span className="text-muted-foreground">-</span>
           <input
             type="date"
             value={customEnd}

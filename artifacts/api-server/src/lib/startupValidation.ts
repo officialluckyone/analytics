@@ -1,5 +1,5 @@
 /**
- * Startup validation — fail fast with clear error messages if required
+ * Startup validation - fail fast with clear error messages if required
  * environment variables are missing. Called once before the server starts.
  */
 
@@ -46,20 +46,20 @@ export function validateStartupSecrets(): void {
     );
   }
 
-  // Warn (not throw) for Google OAuth — app can still start, just OAuth won't work
+  // Warn (not throw) for Google OAuth - app can still start, just OAuth won't work
   const missingGoogle = REQUIRED_FOR_GOOGLE_OAUTH.filter(({ key }) => !process.env[key]);
   if (missingGoogle.length > 0) {
     console.warn(
-      "[startup] WARNING: Google OAuth will not work — missing secrets:\n" +
+      "[startup] WARNING: Google OAuth will not work - missing secrets:\n" +
         missingGoogle.map(({ key, description }) => `  - ${key}: ${description}`).join("\n"),
     );
   }
 
-  // Warn for Google Ads developer token — app starts fine, Ads endpoint returns 502
+  // Warn for Google Ads developer token - app starts fine, Ads endpoint returns 502
   const missingAds = REQUIRED_FOR_GOOGLE_ADS.filter(({ key }) => !process.env[key]);
   if (missingAds.length > 0) {
     console.warn(
-      "[startup] WARNING: Google Ads API will not work — missing secrets:\n" +
+      "[startup] WARNING: Google Ads API will not work - missing secrets:\n" +
         missingAds.map(({ key, description }) => `  - ${key}: ${description}`).join("\n"),
     );
   }
