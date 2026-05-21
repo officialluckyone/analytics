@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useLocation } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { Plus, Globe, ExternalLink, Search, ArrowUp, ArrowDown, ArrowUpDown, CalendarIcon } from "lucide-react";
 import type { DateRange } from "react-day-picker";
 import { useMe } from "@/hooks/use-me";
@@ -495,11 +495,40 @@ function ClientRow({ client, period, customRange, onHealthChange, onSummaryChang
 export default function Clients() {
   const { data: clients, isLoading, error } = useListClients();
   const { isOwner } = useMe();
+  const [location, navigate] = useLocation();
+  const searchString = useSearch();
   const [period, setPeriod] = useState<Period>("last4weeks");
   const [customRange, setCustomRange] = useState<CustomRange | null>(null);
   const [customPickerOpen, setCustomPickerOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const [setupOnly, setSetupOnly] = useState(false);
+
+  const [search, setSearch] = useState(
+    () => new URLSearchParams(searchString).get("q") ?? "",
+  );
+  const [setupOnly, setSetupOnly] = useState(
+    () => new URLSearchParams(searchString).get("setup") === "1",
+  );
+
+  // Sync state → URL (replace so typing doesn't spam history).
+  useEffect(() => {
+    const params = new URLSearchParams(searchString);
+    if (search) params.set("q", search);
+    else params.delete("q");
+    if (setupOnly) params.set("setup", "1");
+    else params.delete("setup");
+    const next = params.toString();
+    if (next === searchString) return;
+    navigate(location + (next ? `?${next}` : ""), { replace: true });
+  }, [search, setupOnly, searchString, location, navigate]);
+
+  // Sync URL → state (back/forward navigation).
+  useEffect(() => {
+    const params = new URLSearchParams(searchString);
+    const q = params.get("q") ?? "";
+    const setup = params.get("setup") === "1";
+    setSearch((prev) => (prev === q ? prev : q));
+    setSetupOnly((prev) => (prev === setup ? prev : setup));
+  }, [searchString]);
+
   const [healthMap, setHealthMap] = useState<Record<number, HealthStatus>>({});
   const [summaryMap, setSummaryMap] = useState<Record<number, SummaryData | undefined>>({});
   const [sort, setSort] = useState<SortState | null>(null);
