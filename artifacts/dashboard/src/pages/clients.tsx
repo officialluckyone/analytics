@@ -63,7 +63,7 @@ function ClientLogo({ logoUrl, domain, name, size = 40 }: ClientLogoProps) {
     return (
       <div
         style={{ width: size, height: size }}
-        className="rounded-md bg-primary/8 flex items-center justify-center text-primary font-semibold text-sm shrink-0"
+        className="rounded-md bg-gradient-to-br from-primary/15 to-primary/5 ring-1 ring-primary/10 flex items-center justify-center text-primary font-semibold text-sm shrink-0"
       >
         {letter}
       </div>
@@ -73,7 +73,7 @@ function ClientLogo({ logoUrl, domain, name, size = 40 }: ClientLogoProps) {
   return (
     <div
       style={{ width: size, height: size }}
-      className="rounded-md bg-muted flex items-center justify-center shrink-0 overflow-hidden"
+      className="rounded-md bg-white ring-1 ring-border/60 dark:ring-white/10 flex items-center justify-center shrink-0 overflow-hidden shadow-sm"
     >
       <img
         src={useUploadedLogo ? logoUrl! : faviconSrc}
@@ -296,7 +296,7 @@ function ClientRow({ client, period }: ClientRowProps) {
       onKeyDown={(e) => {
         if (e.key === "Enter") navigate(`/clients/${client.id}`);
       }}
-      className="group bg-card border border-border rounded-lg px-4 py-3 hover:border-primary/40 hover:shadow-sm transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group relative bg-card border border-border rounded-lg px-4 py-3 cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:border-primary/40 hover:shadow-md hover:bg-gradient-to-r hover:from-primary/[0.04] hover:via-card hover:to-card dark:hover:from-primary/10 dark:hover:via-card dark:hover:to-card"
       data-testid={`row-client-${client.id}`}
     >
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[auto_minmax(180px,1.6fr)_repeat(6,minmax(76px,1fr))] gap-x-4 gap-y-3 items-center">
@@ -390,7 +390,9 @@ export default function Clients() {
       <div className="p-6 max-w-[1400px] mx-auto">
         <div className="flex items-center justify-between mb-6 gap-4 flex-wrap">
           <div>
-            <h1 className="text-xl font-semibold text-foreground">Clients</h1>
+            <h1 className="text-xl font-semibold bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
+              Clients
+            </h1>
             <p className="text-sm text-muted-foreground mt-0.5">
               {clients
                 ? `${clients.length} client${clients.length !== 1 ? "s" : ""}`
@@ -412,7 +414,11 @@ export default function Clients() {
             </Select>
             {isOwner && (
               <Link href="/clients/new">
-                <Button size="sm" className="gap-2" data-testid="button-add-client">
+                <Button
+                  size="sm"
+                  className="gap-2 bg-gradient-to-r from-primary to-primary/85 hover:from-primary hover:to-primary shadow-sm"
+                  data-testid="button-add-client"
+                >
                   <Plus className="w-4 h-4" />
                   Add client
                 </Button>
