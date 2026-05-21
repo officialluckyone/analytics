@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -325,40 +326,59 @@ function ConversionEventsEditor({
 
   return (
     <div className="space-y-2" data-testid="ga4-events-list">
+      <div className="flex items-center gap-3 px-3 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+        <span className="flex-1">Event name</span>
+        <span className="w-16 text-center">Webform</span>
+        <span className="w-14 text-center">Phone</span>
+      </div>
       {events.map((eventName) => {
-        // "Default" means: no explicit override is saved — let the backend
-        // categorise the event using its built-in rules (phone_call_* → phone,
-        // everything else → webform; both sides use the same logic so the
-        // dropdown label below previews what the backend will pick).
+        // Each event maps to a single EventCategory. If no explicit override
+        // is saved (override === undefined) we display the backend's inferred
+        // default (phone_call_* → Phone, everything else → Webform) without
+        // writing anything to the form — so just opening the page does not
+        // dirty the form. Ticking either checkbox writes an explicit value;
+        // unticking the currently-ticked checkbox writes "ignore" so the user
+        // can deliberately exclude an event from both totals.
         const override = value[eventName];
-        const current: EventCategory | "default" = override ?? "default";
-        const inferred = inferredDefaultCategory(eventName);
-        const inferredLabel = inferred === "phone" ? "Phone" : "Webform";
+        const current: EventCategory = override ?? inferredDefaultCategory(eventName);
+        const isWebform = current === "webform";
+        const isPhone = current === "phone";
+        const isUntouched = override === undefined;
         return (
           <div
             key={eventName}
-            className="flex items-center justify-between gap-3 rounded-md border border-border bg-muted/30 px-3 py-2"
+            className="flex items-center gap-3 rounded-md border border-border bg-muted/30 px-3 py-2"
           >
-            <span className="flex-1 truncate font-mono text-xs" title={eventName}>
-              {eventName}
-            </span>
-            <Select
-              value={current}
-              onValueChange={(v) => setCategory(eventName, v as EventCategory | "default")}
-            >
-              <SelectTrigger
-                className="h-8 w-44 text-xs"
-                data-testid={`event-category-${eventName}`}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="default">Default ({inferredLabel})</SelectItem>
-                <SelectItem value="webform">Webform</SelectItem>
-                <SelectItem value="phone">Phone</SelectItem>
-                <SelectItem value="ignore">Ignore</SelectItem>
-              </SelectContent>
-            </Select>
+            <div className="flex-1 min-w-0">
+              <span className="block truncate font-mono text-xs" title={eventName}>
+                {eventName}
+              </span>
+              {isUntouched && (
+                <span className="text-[10px] text-muted-foreground">
+                  Default — counts as {isPhone ? "Phone" : "Webform"}
+                </span>
+              )}
+            </div>
+            <div className="w-16 flex justify-center">
+              <Checkbox
+                checked={isWebform}
+                onCheckedChange={(checked) =>
+                  setCategory(eventName, checked ? "webform" : "ignore")
+                }
+                data-testid={`event-webform-${eventName}`}
+                aria-label={`Mark ${eventName} as webform lead`}
+              />
+            </div>
+            <div className="w-14 flex justify-center">
+              <Checkbox
+                checked={isPhone}
+                onCheckedChange={(checked) =>
+                  setCategory(eventName, checked ? "phone" : "ignore")
+                }
+                data-testid={`event-phone-${eventName}`}
+                aria-label={`Mark ${eventName} as phone call`}
+              />
+            </div>
           </div>
         );
       })}
@@ -566,7 +586,7 @@ export default function ClientSettings() {
 
   return (
     <ClientLayout>
-      <div className="p-6 max-w-xl mx-auto min-h-full flex flex-col">
+      <div className="p-6 max-w-[1400px] mx-auto min-h-full flex flex-col">
         <div className="mb-6">
           <Link href={`/clients/${clientId}`}>
             <button className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-4" data-testid="link-back">
@@ -585,13 +605,26 @@ export default function ClientSettings() {
         </div>
 
         {isLoading ? (
-          <div className="space-y-4">
-            <Skeleton className="h-40 w-full rounded-lg" />
-            <Skeleton className="h-52 w-full rounded-lg" />
-            <Skeleton className="h-40 w-full rounded-lg" />
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <Skeleton className="h-96 w-full rounded-lg" />
+            <Skeleton className="h-96 w-full rounded-lg" />
+            <Skeleton className="h-96 w-full rounded-lg" />
           </div>
         ) : (
           <form onSubmit={form.handleSubmit(onSubmit)} className="flex-1 flex flex-col gap-5">
+            {/*
+              3-column layout on lg+ screens (≥1024 px), stacks to a single
+              column on tablet/mobile. Each column is its own vertical stack of
+              cards so the columns can grow independently without forcing the
+              tallest one to dictate row height.
+                • Column 1 — Basic info (identity, currency, logo) + Data Filters
+                • Column 2 — Google Analytics (GA4, GTM, Events, Sheets webforms)
+                • Column 3 — Paid Ads (Google Ads, Meta Ads + Pixel)
+            */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+
+            {/* ─── Column 1: Basic info ─────────────────────────────────── */}
+            <div className="space-y-5">
             <div className="bg-card border border-border rounded-lg p-5 space-y-4">
               <h2 className="text-sm font-semibold text-foreground">Basic info</h2>
               <div className="space-y-1.5">
@@ -629,14 +662,6 @@ export default function ClientSettings() {
                     </Select>
                   )}
                 />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="gtmId">GTM Container ID</Label>
-                <Input id="gtmId" placeholder="GTM-XXXXXXX" data-testid="input-gtm-id" {...form.register("gtmId")} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="metaPixelId">Meta Pixel ID</Label>
-                <Input id="metaPixelId" placeholder="1234567890" data-testid="input-meta-pixel-id" {...form.register("metaPixelId")} />
               </div>
 
               <div className="space-y-1.5">
@@ -738,21 +763,6 @@ export default function ClientSettings() {
 
             <div className="bg-card border border-border rounded-lg p-5 space-y-4">
               <div>
-                <h2 className="text-sm font-semibold text-foreground">Google Analytics 4</h2>
-                <p className="text-xs text-muted-foreground mt-0.5">Requires Google account connected in Settings.</p>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ga4PropertyId">GA4 Property ID</Label>
-                <Input id="ga4PropertyId" placeholder="123456789" data-testid="input-ga4-property-id" {...form.register("ga4PropertyId")} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ga4MeasurementId">GA4 Measurement ID</Label>
-                <Input id="ga4MeasurementId" placeholder="G-XXXXXXXXXX" data-testid="input-ga4-measurement-id" {...form.register("ga4MeasurementId")} />
-              </div>
-            </div>
-
-            <div className="bg-card border border-border rounded-lg p-5 space-y-4">
-              <div>
                 <h2 className="text-sm font-semibold text-foreground">Data Filters</h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   Restrict the GA4 data shown for this client. Filters apply on the next data fetch.
@@ -788,13 +798,37 @@ export default function ClientSettings() {
                 />
               </div>
             </div>
+            </div>
+            {/* ─── End column 1 ─────────────────────────────────────────── */}
+
+            {/* ─── Column 2: Google Analytics ───────────────────────────── */}
+            <div className="space-y-5">
+            <div className="bg-card border border-border rounded-lg p-5 space-y-4">
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">Google Analytics 4</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">Requires Google account connected in Settings.</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ga4PropertyId">GA4 Property ID</Label>
+                <Input id="ga4PropertyId" placeholder="123456789" data-testid="input-ga4-property-id" {...form.register("ga4PropertyId")} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ga4MeasurementId">GA4 Measurement ID</Label>
+                <Input id="ga4MeasurementId" placeholder="G-XXXXXXXXXX" data-testid="input-ga4-measurement-id" {...form.register("ga4MeasurementId")} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="gtmId">GTM Container ID</Label>
+                <Input id="gtmId" placeholder="GTM-XXXXXXX" data-testid="input-gtm-id" {...form.register("gtmId")} />
+              </div>
+            </div>
 
             <div className="bg-card border border-border rounded-lg p-5 space-y-4">
               <div>
-                <h2 className="text-sm font-semibold text-foreground">Conversion Events (GA4)</h2>
+                <h2 className="text-sm font-semibold text-foreground">Events</h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Tag each GA4 conversion event as a webform lead, phone call, or ignore it.
-                  Default uses the built-in mapping (<code>phone_call_click</code> → Phone, everything else → Webform).
+                  Tick which GA4 events count as a webform lead or a phone call. Untick both
+                  to exclude the event entirely. Untouched events use the built-in default
+                  (<code>phone_call_click</code> → Phone, everything else → Webform).
                 </p>
               </div>
               <Controller
@@ -810,6 +844,21 @@ export default function ClientSettings() {
               />
             </div>
 
+            <div className="bg-card border border-border rounded-lg p-5 space-y-4">
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">Google Sheets (Webforms)</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">Requires Google account connected in Settings.</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="googleSheetId">Sheet ID</Label>
+                <Input id="googleSheetId" placeholder="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms" data-testid="input-google-sheet-id" {...form.register("googleSheetId")} />
+              </div>
+            </div>
+            </div>
+            {/* ─── End column 2 ─────────────────────────────────────────── */}
+
+            {/* ─── Column 3: Paid Ads ───────────────────────────────────── */}
+            <div className="space-y-5">
             <div className="bg-card border border-border rounded-lg p-5 space-y-4">
               <div>
                 <h2 className="text-sm font-semibold text-foreground">Google Ads</h2>
@@ -837,23 +886,22 @@ export default function ClientSettings() {
                   {...form.register("metaAccessToken")}
                 />
               </div>
-            </div>
-
-            <div className="bg-card border border-border rounded-lg p-5 space-y-4">
-              <div>
-                <h2 className="text-sm font-semibold text-foreground">Google Sheets (Webforms)</h2>
-                <p className="text-xs text-muted-foreground mt-0.5">Requires Google account connected in Settings.</p>
-              </div>
               <div className="space-y-1.5">
-                <Label htmlFor="googleSheetId">Sheet ID</Label>
-                <Input id="googleSheetId" placeholder="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms" data-testid="input-google-sheet-id" {...form.register("googleSheetId")} />
+                <Label htmlFor="metaPixelId">Meta Pixel ID</Label>
+                <Input id="metaPixelId" placeholder="1234567890" data-testid="input-meta-pixel-id" {...form.register("metaPixelId")} />
               </div>
             </div>
+            </div>
+            {/* ─── End column 3 ─────────────────────────────────────────── */}
+
+            </div>
+            {/* ─── End 3-column grid ────────────────────────────────────── */}
 
             {/*
               Sticky save bar so the user never has to scroll to find Save on a
               tall form. Pinned to the bottom of the scrollable settings panel
               with a translucent background and top border for separation.
+              Lives outside the 3-column grid so it spans the full width.
             */}
             <div
               className="sticky bottom-0 -mx-6 mt-auto flex items-center justify-between gap-3 border-t border-border bg-background/95 px-6 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80"
