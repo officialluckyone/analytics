@@ -497,8 +497,28 @@ export default function Clients() {
   const { isOwner } = useMe();
   const [location, navigate] = useLocation();
   const searchString = useSearch();
-  const [period, setPeriod] = useState<Period>("last4weeks");
-  const [customRange, setCustomRange] = useState<CustomRange | null>(null);
+  const isValidPeriod = (v: string | null): v is Period =>
+    v === "last4weeks" ||
+    v === "thisMonth" ||
+    v === "lastMonth" ||
+    v === "last30days" ||
+    v === "custom";
+
+  const isValidYmd = (v: string | null): v is string =>
+    !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+  const [period, setPeriod] = useState<Period>(() => {
+    const p = new URLSearchParams(searchString).get("period");
+    return isValidPeriod(p) ? p : "last4weeks";
+  });
+  const [customRange, setCustomRange] = useState<CustomRange | null>(() => {
+    const params = new URLSearchParams(searchString);
+    if (params.get("period") !== "custom") return null;
+    const s = params.get("start");
+    const e = params.get("end");
+    if (isValidYmd(s) && isValidYmd(e)) return { startDate: s, endDate: e };
+    return null;
+  });
   const [customPickerOpen, setCustomPickerOpen] = useState(false);
 
   const [search, setSearch] = useState(
@@ -515,18 +535,48 @@ export default function Clients() {
     else params.delete("q");
     if (setupOnly) params.set("setup", "1");
     else params.delete("setup");
+    if (period !== "last4weeks") params.set("period", period);
+    else params.delete("period");
+    if (period === "custom" && customRange) {
+      params.set("start", customRange.startDate);
+      params.set("end", customRange.endDate);
+    } else {
+      params.delete("start");
+      params.delete("end");
+    }
     const next = params.toString();
     if (next === searchString) return;
     navigate(location + (next ? `?${next}` : ""), { replace: true });
-  }, [search, setupOnly, searchString, location, navigate]);
+  }, [search, setupOnly, period, customRange, searchString, location, navigate]);
 
   // Sync URL → state (back/forward navigation).
   useEffect(() => {
     const params = new URLSearchParams(searchString);
     const q = params.get("q") ?? "";
     const setup = params.get("setup") === "1";
+    const p = params.get("period");
+    const nextPeriod: Period = isValidPeriod(p) ? p : "last4weeks";
+    const s = params.get("start");
+    const e = params.get("end");
+    const nextRange: CustomRange | null =
+      nextPeriod === "custom" && isValidYmd(s) && isValidYmd(e)
+        ? { startDate: s, endDate: e }
+        : null;
     setSearch((prev) => (prev === q ? prev : q));
     setSetupOnly((prev) => (prev === setup ? prev : setup));
+    setPeriod((prev) => (prev === nextPeriod ? prev : nextPeriod));
+    setCustomRange((prev) => {
+      if (prev === nextRange) return prev;
+      if (
+        prev &&
+        nextRange &&
+        prev.startDate === nextRange.startDate &&
+        prev.endDate === nextRange.endDate
+      ) {
+        return prev;
+      }
+      return nextRange;
+    });
   }, [searchString]);
 
   const [healthMap, setHealthMap] = useState<Record<number, HealthStatus>>({});
