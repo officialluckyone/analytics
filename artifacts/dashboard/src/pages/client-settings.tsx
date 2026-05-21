@@ -566,7 +566,7 @@ export default function ClientSettings() {
 
   return (
     <ClientLayout>
-      <div className="p-6 max-w-xl mx-auto">
+      <div className="p-6 max-w-xl mx-auto min-h-full flex flex-col">
         <div className="mb-6">
           <Link href={`/clients/${clientId}`}>
             <button className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-4" data-testid="link-back">
@@ -591,7 +591,7 @@ export default function ClientSettings() {
             <Skeleton className="h-40 w-full rounded-lg" />
           </div>
         ) : (
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="flex-1 flex flex-col gap-5">
             <div className="bg-card border border-border rounded-lg p-5 space-y-4">
               <h2 className="text-sm font-semibold text-foreground">Basic info</h2>
               <div className="space-y-1.5">
@@ -856,7 +856,7 @@ export default function ClientSettings() {
               with a translucent background and top border for separation.
             */}
             <div
-              className="sticky bottom-0 -mx-6 mt-2 flex items-center justify-between gap-3 border-t border-border bg-background/95 px-6 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80"
+              className="sticky bottom-0 -mx-6 mt-auto flex items-center justify-between gap-3 border-t border-border bg-background/95 px-6 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80"
               data-testid="settings-save-bar"
             >
               <p className="text-xs text-muted-foreground">
