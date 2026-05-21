@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Plus, Globe, ExternalLink, Search, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
+import { Plus, Globe, ExternalLink, Search, ArrowUp, ArrowDown, ArrowUpDown, CalendarIcon } from "lucide-react";
+import type { DateRange } from "react-day-picker";
 import { useMe } from "@/hooks/use-me";
 import { useListClients, useGetClientSummary, getGetClientSummaryQueryKey } from "@workspace/api-client-react";
 import type { SummaryData, GetClientSummaryParams } from "@workspace/api-client-react";
@@ -19,6 +20,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { currencySymbol } from "@/lib/currency";
@@ -88,14 +91,20 @@ function ClientLogo({ logoUrl, domain, name, size = 40 }: ClientLogoProps) {
   );
 }
 
-type Period = "last4weeks" | "thisMonth" | "lastMonth" | "last30days";
+type Period = "last4weeks" | "thisMonth" | "lastMonth" | "last30days" | "custom";
 
 const PERIOD_OPTIONS: { value: Period; label: string }[] = [
   { value: "last4weeks", label: "Last 4 weeks" },
   { value: "thisMonth", label: "This month" },
   { value: "lastMonth", label: "Last month" },
   { value: "last30days", label: "Last 30 days" },
+  { value: "custom", label: "Custom range…" },
 ];
+
+interface CustomRange {
+  startDate: string; // YYYY-MM-DD
+  endDate: string;   // YYYY-MM-DD
+}
 
 function pad2(n: number): string {
   return n.toString().padStart(2, "0");
@@ -114,7 +123,10 @@ function ymd(d: Date): string {
  * - lastMonth  → period=monthly, month=previous YYYY-MM
  * - last30days → period=custom with explicit start/end dates
  */
-function periodToParams(period: Period): GetClientSummaryParams {
+function periodToParams(
+  period: Period,
+  customRange: CustomRange | null,
+): GetClientSummaryParams {
   if (period === "last4weeks") {
     return { period: PeriodParameter.last4weeks };
   }
@@ -133,8 +145,15 @@ function periodToParams(period: Period): GetClientSummaryParams {
       month: `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}`,
     };
   }
-  // last30days — server's parsePeriod doesn't natively recognise "last30days"
-  // as a single token, so translate to an explicit custom date range.
+  if (period === "custom" && customRange) {
+    return {
+      period: PeriodParameter.custom,
+      startDate: customRange.startDate,
+      endDate: customRange.endDate,
+    } as GetClientSummaryParams;
+  }
+  // last30days (and "custom" with no range yet → fall back to a 30-day window
+  // so we render something sensible until the user picks dates).
   const end = new Date();
   const start = new Date();
   start.setUTCDate(start.getUTCDate() - 29);
@@ -330,6 +349,7 @@ interface ClientRowProps {
     credentialsConfigured: boolean;
   };
   period: Period;
+  customRange: CustomRange | null;
   onHealthChange?: (clientId: number, status: HealthStatus) => void;
   onSummaryChange?: (clientId: number, summary: SummaryData | undefined) => void;
 }
@@ -338,12 +358,12 @@ function MetricSkeleton() {
   return <Skeleton className="h-4 w-12" />;
 }
 
-function ClientRow({ client, period, onHealthChange, onSummaryChange }: ClientRowProps) {
+function ClientRow({ client, period, customRange, onHealthChange, onSummaryChange }: ClientRowProps) {
   const [, navigate] = useLocation();
   const configured = isConfigured(client.credentialsConfigured);
   const currency = client.currency ?? "AUD";
 
-  const summaryParams = periodToParams(period);
+  const summaryParams = periodToParams(period, customRange);
   const { data: summary, isLoading } = useGetClientSummary(
     client.id,
     summaryParams,
@@ -476,6 +496,8 @@ export default function Clients() {
   const { data: clients, isLoading, error } = useListClients();
   const { isOwner } = useMe();
   const [period, setPeriod] = useState<Period>("last4weeks");
+  const [customRange, setCustomRange] = useState<CustomRange | null>(null);
+  const [customPickerOpen, setCustomPickerOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [setupOnly, setSetupOnly] = useState(false);
   const [healthMap, setHealthMap] = useState<Record<number, HealthStatus>>({});
@@ -552,7 +574,14 @@ export default function Clients() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
+            <Select
+              value={period}
+              onValueChange={(v) => {
+                const next = v as Period;
+                setPeriod(next);
+                if (next === "custom") setCustomPickerOpen(true);
+              }}
+            >
               <SelectTrigger className="w-[160px]" data-testid="select-period">
                 <SelectValue />
               </SelectTrigger>
@@ -564,6 +593,71 @@ export default function Clients() {
                 ))}
               </SelectContent>
             </Select>
+            {period === "custom" && (
+              <Popover open={customPickerOpen} onOpenChange={setCustomPickerOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-2 font-normal"
+                    data-testid="button-custom-range"
+                  >
+                    <CalendarIcon className="w-4 h-4" />
+                    {customRange
+                      ? `${customRange.startDate} – ${customRange.endDate}`
+                      : "Pick dates"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="end">
+                  <Calendar
+                    mode="range"
+                    numberOfMonths={2}
+                    defaultMonth={
+                      customRange
+                        ? new Date(customRange.startDate + "T00:00:00")
+                        : (() => {
+                            const d = new Date();
+                            d.setMonth(d.getMonth() - 1);
+                            return d;
+                          })()
+                    }
+                    selected={
+                      customRange
+                        ? {
+                            from: new Date(customRange.startDate + "T00:00:00"),
+                            to: new Date(customRange.endDate + "T00:00:00"),
+                          }
+                        : undefined
+                    }
+                    onSelect={(range: DateRange | undefined) => {
+                      if (range?.from && range?.to) {
+                        const s = ymd(
+                          new Date(
+                            Date.UTC(
+                              range.from.getFullYear(),
+                              range.from.getMonth(),
+                              range.from.getDate(),
+                            ),
+                          ),
+                        );
+                        const e = ymd(
+                          new Date(
+                            Date.UTC(
+                              range.to.getFullYear(),
+                              range.to.getMonth(),
+                              range.to.getDate(),
+                            ),
+                          ),
+                        );
+                        setCustomRange({ startDate: s, endDate: e });
+                        setCustomPickerOpen(false);
+                      }
+                    }}
+                    disabled={{ after: new Date() }}
+                  />
+                </PopoverContent>
+              </Popover>
+            )}
             {isOwner && (
               <Link href="/clients/new">
                 <Button
@@ -684,6 +778,7 @@ export default function Clients() {
                       key={client.id}
                       client={client}
                       period={period}
+                      customRange={customRange}
                       onHealthChange={handleHealthChange}
                       onSummaryChange={handleSummaryChange}
                     />
