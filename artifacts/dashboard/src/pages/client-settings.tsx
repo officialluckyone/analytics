@@ -618,8 +618,8 @@ export default function ClientSettings() {
               cards so the columns can grow independently without forcing the
               tallest one to dictate row height.
                 • Column 1 — Basic info (identity, currency, logo) + Data Filters
-                • Column 2 — Google Analytics (GA4, GTM, Events, Sheets webforms)
-                • Column 3 — Paid Ads (Google Ads, Meta Ads + Pixel)
+                • Column 2 — Google Analytics (GA4, GTM, Events)
+                • Column 3 — Google Ads, Google Sheets webforms, Meta Ads + Pixel
             */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
 
@@ -844,20 +844,10 @@ export default function ClientSettings() {
               />
             </div>
 
-            <div className="bg-card border border-border rounded-lg p-5 space-y-4">
-              <div>
-                <h2 className="text-sm font-semibold text-foreground">Google Sheets (Webforms)</h2>
-                <p className="text-xs text-muted-foreground mt-0.5">Requires Google account connected in Settings.</p>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="googleSheetId">Sheet ID</Label>
-                <Input id="googleSheetId" placeholder="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms" data-testid="input-google-sheet-id" {...form.register("googleSheetId")} />
-              </div>
-            </div>
             </div>
             {/* ─── End column 2 ─────────────────────────────────────────── */}
 
-            {/* ─── Column 3: Paid Ads ───────────────────────────────────── */}
+            {/* ─── Column 3: Paid Ads + Sheets ──────────────────────────── */}
             <div className="space-y-5">
             <div className="bg-card border border-border rounded-lg p-5 space-y-4">
               <div>
@@ -867,6 +857,17 @@ export default function ClientSettings() {
               <div className="space-y-1.5">
                 <Label htmlFor="googleAdsCustomerId">Customer ID</Label>
                 <Input id="googleAdsCustomerId" placeholder="123-456-7890" data-testid="input-google-ads-customer-id" {...form.register("googleAdsCustomerId")} />
+              </div>
+            </div>
+
+            <div className="bg-card border border-border rounded-lg p-5 space-y-4">
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">Google Sheets (Webforms)</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">Requires Google account connected in Settings.</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="googleSheetId">Sheet ID</Label>
+                <Input id="googleSheetId" placeholder="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms" data-testid="input-google-sheet-id" {...form.register("googleSheetId")} />
               </div>
             </div>
 
