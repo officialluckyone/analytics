@@ -19,7 +19,9 @@ import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { Camera, Loader2 } from "lucide-react";
+import { Camera, Loader2, Sun, Moon, Monitor } from "lucide-react";
+import { useTheme, type ThemeMode } from "@/hooks/use-theme";
+import { cn } from "@/lib/utils";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -58,9 +60,59 @@ export default function AccountPage() {
         </div>
 
         <ProfileCard />
+        <AppearanceCard />
         <PasswordCard />
       </div>
     </AppLayout>
+  );
+}
+
+function AppearanceCard() {
+  const { mode, setMode } = useTheme();
+
+  const options: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
+    { value: "light", label: "Light", icon: Sun },
+    { value: "dark", label: "Dark", icon: Moon },
+    { value: "system", label: "System", icon: Monitor },
+  ];
+
+  return (
+    <section className="bg-card border border-border rounded-lg p-6 space-y-4" data-testid="card-appearance">
+      <div>
+        <h2 className="text-base font-semibold text-foreground">Appearance</h2>
+        <p className="text-sm text-muted-foreground mt-1">
+          Choose how DataLens looks. System follows your operating system setting.
+        </p>
+      </div>
+      <div
+        role="radiogroup"
+        aria-label="Theme"
+        className="grid grid-cols-3 gap-2"
+      >
+        {options.map(({ value, label, icon: Icon }) => {
+          const active = mode === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => setMode(value)}
+              data-testid={`button-theme-${value}`}
+              className={cn(
+                "flex flex-col items-center justify-center gap-1.5 rounded-md border px-3 py-3 text-xs font-medium transition-colors",
+                active
+                  ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary"
+                  : "border-border bg-background text-muted-foreground hover:text-foreground hover:bg-accent",
+              )}
+            >
+              <Icon className="w-4 h-4" />
+              {label}
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 

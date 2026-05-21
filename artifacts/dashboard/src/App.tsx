@@ -10,6 +10,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { setAuthTokenGetter } from "@workspace/api-client-react";
 import { useMe } from "@/hooks/use-me";
+import { ThemeProvider } from "@/hooks/use-theme";
 
 const Clients = lazy(() => import("@/pages/clients"));
 const NewClient = lazy(() => import("@/pages/new-client"));
@@ -403,9 +404,11 @@ function ClerkProviderWithRoutes() {
 
 function App() {
   return (
-    <WouterRouter base={basePath}>
-      <ClerkProviderWithRoutes />
-    </WouterRouter>
+    <ThemeProvider>
+      <WouterRouter base={basePath}>
+        <ClerkProviderWithRoutes />
+      </WouterRouter>
+    </ThemeProvider>
   );
 }
 
