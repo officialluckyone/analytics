@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams, Link } from "wouter";
 import { useAuth } from "@clerk/react";
 import { useQuery, useQueries } from "@tanstack/react-query";
@@ -36,7 +36,7 @@ import {
   Legend,
 } from "recharts";
 import { format, subDays } from "date-fns";
-import { queryClient as qc } from "@/lib/queryClient";
+import { queryClient as qc, DASHBOARD_REFETCH_MS } from "@/lib/queryClient";
 import {
   type OverviewMode,
   MODE_CONFIG,
@@ -62,7 +62,7 @@ function fmtNum(n: number) { return n.toLocaleString("en-AU"); }
 import { formatMoney, useClientCurrency, currencySymbol } from "@/lib/currency";
 function fmtPct(n: number) { return n.toFixed(1) + "%"; }
 
-function KpiCard({ label, value, sub, loading, error }: { label: string; value: string; sub?: string; loading?: boolean; error?: boolean }) {
+function KpiCard({ label, value, sub, subWarning, loading, error }: { label: string; value: string; sub?: string; subWarning?: boolean; loading?: boolean; error?: boolean }) {
   return (
     <div
       className="group bg-card border border-border rounded-xl p-4 shadow-sm transition-all hover:shadow-md hover:border-border/80"
@@ -80,8 +80,73 @@ function KpiCard({ label, value, sub, loading, error }: { label: string; value: 
           )
           : <p className="text-2xl font-bold text-foreground leading-tight tabular-nums">{value}</p>
       }
-      {sub && !loading && !error && <p className="text-[11px] text-muted-foreground mt-1">{sub}</p>}
+      {sub && !loading && !error && (
+        <p
+          className={`text-[11px] mt-1 flex items-center gap-1 ${subWarning ? "text-amber-600 dark:text-amber-500" : "text-muted-foreground"}`}
+        >
+          {subWarning && <AlertTriangle className="w-3 h-3 shrink-0" />}
+          {sub}
+        </p>
+      )}
     </div>
+  );
+}
+
+/**
+ * Tiny "Updated 3 min ago" pill that shows how fresh the dashboard data is
+ * and turns amber when the latest background refresh failed (but stale data
+ * is still on screen). The user gets at-a-glance freshness without having to
+ * babysit the page.
+ */
+function FreshnessIndicator({
+  updatedAt,
+  staleError,
+  refreshing,
+}: {
+  updatedAt: number | null;
+  staleError: boolean;
+  refreshing: boolean;
+}) {
+  const [, force] = useState(0);
+  // Re-render every 30s so "X min ago" stays accurate while idle.
+  useEffect(() => {
+    const id = setInterval(() => force((n) => n + 1), 30_000);
+    return () => clearInterval(id);
+  }, []);
+
+  if (!updatedAt) return null;
+
+  const secs = Math.max(0, Math.round((Date.now() - updatedAt) / 1000));
+  const rel =
+    secs < 45 ? "just now"
+    : secs < 90 ? "1 min ago"
+    : secs < 3600 ? `${Math.round(secs / 60)} min ago`
+    : secs < 7200 ? "1 hr ago"
+    : `${Math.round(secs / 3600)} hr ago`;
+
+  const tone = staleError
+    ? "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300"
+    : "border-border bg-muted/40 text-muted-foreground";
+
+  const title = staleError
+    ? "Latest background refresh failed — showing the last data we successfully fetched. Will retry automatically."
+    : refreshing
+      ? "Refreshing in the background…"
+      : `Last updated ${rel}. Auto-refreshes every 5 minutes.`;
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${tone}`}
+      title={title}
+      data-testid="dashboard-freshness"
+    >
+      {staleError ? (
+        <AlertTriangle className="w-3 h-3" />
+      ) : (
+        <RefreshCw className={`w-3 h-3 ${refreshing ? "animate-spin" : ""}`} />
+      )}
+      {staleError ? `Stale · updated ${rel}` : `Updated ${rel}`}
+    </span>
   );
 }
 
@@ -106,23 +171,39 @@ export default function ClientDashboard() {
     return res.json();
   }
 
+  // Shared options for the dashboard's data queries:
+  //   - retry: 0 — we own retry behaviour explicitly via the polling interval
+  //     and manual Refresh; one fast failure surfaces in the freshness pill.
+  //   - refetchInterval — quietly refresh in the background every 5 minutes
+  //     so the user never has to babysit the page. `inBackground: false`
+  //     pauses the timer when the browser tab is hidden, so we don't burn
+  //     upstream API quota for tabs the user isn't looking at.
+  //   - The interval rides on the server's 15-minute LRU cache — we never
+  //     pass ?refresh=true on auto-refresh, only on the manual Refresh
+  //     button, so upstream APIs aren't hammered.
+  const liveQueryOpts = {
+    retry: 0,
+    refetchInterval: DASHBOARD_REFETCH_MS,
+    refetchIntervalInBackground: false,
+  } as const;
+
   const customGA4 = useQuery({
     queryKey: ["custom-ov", "ga4", clientId, customStart, customEnd],
     queryFn: () => fetchCustomPlatform("analytics"),
     enabled: isCustom && !!clientId,
-    retry: 0,
+    ...liveQueryOpts,
   });
   const customGads = useQuery({
     queryKey: ["custom-ov", "gads", clientId, customStart, customEnd],
     queryFn: () => fetchCustomPlatform("google-ads"),
     enabled: isCustom && !!clientId,
-    retry: 0,
+    ...liveQueryOpts,
   });
   const customMeta = useQuery({
     queryKey: ["custom-ov", "meta", clientId, customStart, customEnd],
     queryFn: () => fetchCustomPlatform("meta-ads"),
     enabled: isCustom && !!clientId,
-    retry: 0,
+    ...liveQueryOpts,
   });
 
   const ga4Results = useQueries({
@@ -130,7 +211,7 @@ export default function ClientDashboard() {
       queryKey: getGetClientAnalyticsQueryKey(clientId, params),
       queryFn: () => getClientAnalytics(clientId, params),
       enabled: !!clientId,
-      retry: 0,
+      ...liveQueryOpts,
     })),
   });
 
@@ -139,7 +220,7 @@ export default function ClientDashboard() {
       queryKey: getGetClientGoogleAdsQueryKey(clientId, params),
       queryFn: () => getClientGoogleAds(clientId, params),
       enabled: !!clientId,
-      retry: 0,
+      ...liveQueryOpts,
     })),
   });
 
@@ -148,13 +229,18 @@ export default function ClientDashboard() {
       queryKey: getGetClientMetaAdsQueryKey(clientId, params),
       queryFn: () => getClientMetaAds(clientId, params),
       enabled: !!clientId,
-      retry: 0,
+      ...liveQueryOpts,
     })),
   });
 
   const summaryParams = slots[slots.length - 1]?.params ?? {};
   const { data: summary, isLoading: summaryLoading } = useGetClientSummary(clientId, summaryParams, {
-    query: { enabled: !!clientId, queryKey: getGetClientSummaryQueryKey(clientId, summaryParams) },
+    query: {
+      enabled: !!clientId,
+      queryKey: getGetClientSummaryQueryKey(clientId, summaryParams),
+      refetchInterval: DASHBOARD_REFETCH_MS,
+      refetchIntervalInBackground: false,
+    },
   });
 
   // Per-platform loading flags so KPI cards and charts only show a number
@@ -174,25 +260,49 @@ export default function ClientDashboard() {
   const adsLoading = gadsLoading || metaLoading;
   const allLoading = ga4Loading || adsLoading;
 
-  // Per-platform error flags. A platform is considered errored if any of
-  // its queries threw (network/HTTP) OR the backend returned a structured
-  // platform-error payload (missing credentials, OAuth expired, etc).
-  // We never render a numeric 0 for a platform that errored — instead the
-  // affected KPI / chart shows an inline "Data unavailable" indicator so
-  // the user can distinguish "no activity" from "couldn't fetch".
+  // Per-platform error flags. A platform is considered errored only when we
+  // have NO usable data for it (i.e. the request threw / returned a
+  // platform-error payload AND react-query is not still holding the last
+  // successful response). Background refetch failures with stale-good data
+  // do not flip this to true — the user keeps seeing the last known number
+  // and the freshness pill turns amber to flag the failed refresh.
+  const hasUsable = (d: unknown) =>
+    d !== undefined && d !== null && !isPlatformError(d);
   const ga4Error = !ga4Loading && (isCustom
-    ? (customGA4.isError || isPlatformError(customGA4.data))
-    : ga4Results.some((r) => r.isError || isPlatformError(r.data)));
+    ? !hasUsable(customGA4.data)
+    : ga4Results.some((r) => !hasUsable(r.data)));
   const gadsError = !gadsLoading && (isCustom
-    ? (customGads.isError || isPlatformError(customGads.data))
-    : gadsResults.some((r) => r.isError || isPlatformError(r.data)));
+    ? !hasUsable(customGads.data)
+    : gadsResults.some((r) => !hasUsable(r.data)));
   const metaError = !metaLoading && (isCustom
-    ? (customMeta.isError || isPlatformError(customMeta.data))
-    : metaResults.some((r) => r.isError || isPlatformError(r.data)));
-  // If EITHER ad platform fails, the combined Ad Spend / CPL totals would
-  // be undercounted. Surface the error rather than render a misleading
-  // partial total — the user can then check which integration broke.
-  const adsError = gadsError || metaError;
+    ? !hasUsable(customMeta.data)
+    : metaResults.some((r) => !hasUsable(r.data)));
+  // Only flag the combined Ad Spend / CPL as unavailable when BOTH ad
+  // platforms have no data at all. If exactly one platform is missing we
+  // render the partial total and tell the user which platform is missing,
+  // because hiding everything when (say) Google Ads is broken but Meta is
+  // perfectly healthy was the main "Data unavailable" complaint.
+  const adsError = gadsError && metaError;
+  const adsPartial = !adsError && (gadsError || metaError);
+  const adsSubLabel = adsPartial
+    ? (gadsError ? "Meta only · Google Ads unavailable" : "Google only · Meta Ads unavailable")
+    : "Google + Meta";
+
+  // Freshness metadata for the "Updated X ago" pill. The pill reflects the
+  // freshest successful fetch across all active queries, and shows an amber
+  // state when at least one of those queries is currently in a failed
+  // background-refresh state while still holding stale-good data.
+  const activeQueries = isCustom
+    ? [customGA4, customGads, customMeta]
+    : [...ga4Results, ...gadsResults, ...metaResults];
+  const freshestUpdatedAt = activeQueries.reduce<number>((max, q) => {
+    const t = q.dataUpdatedAt ?? 0;
+    return t > max ? t : max;
+  }, 0);
+  const refreshing = activeQueries.some((q) => q.isFetching);
+  const staleRefreshError = activeQueries.some(
+    (q) => q.isError && hasUsable(q.data),
+  );
 
   const periodData = slots.map(({ label }, i) => {
     const ga4Raw = ga4Results[i].data;
@@ -341,12 +451,17 @@ export default function ClientDashboard() {
               customEnd={customEnd} setCustomEnd={setCustomEnd}
               modes={["4w", "12w", "6m", "12m", "custom"]}
             />
+            <FreshnessIndicator
+              updatedAt={freshestUpdatedAt || null}
+              staleError={staleRefreshError}
+              refreshing={refreshing}
+            />
             <Button
               variant="ghost"
               size="icon"
               className="h-8 w-8"
               onClick={handleRefresh}
-              title="Refresh data"
+              title="Refresh data now (bypasses server cache)"
             >
               <RefreshCw className="w-3.5 h-3.5" />
             </Button>
@@ -375,8 +490,15 @@ export default function ClientDashboard() {
           <KpiCard label="Traffic" value={fmtNum(totals.sessions)} sub="Sessions" loading={ga4Loading} error={ga4Error} />
           <KpiCard label="Conversions" value={fmtNum(totals.conversions)} loading={ga4Loading} error={ga4Error} />
           <KpiCard label="Conv. Rate" value={fmtPct(totConvRate)} loading={ga4Loading} error={ga4Error} />
-          <KpiCard label="Ad Spend" value={fmt$(totals.spend)} sub="Google + Meta" loading={adsLoading} error={adsError} />
-          <KpiCard label="Cost / Lead" value={totCpl ? fmt$(totCpl) : "—"} loading={ga4Loading || adsLoading} error={ga4Error || adsError} />
+          <KpiCard label="Ad Spend" value={fmt$(totals.spend)} sub={adsSubLabel} subWarning={adsPartial} loading={adsLoading} error={adsError} />
+          <KpiCard
+            label="Cost / Lead"
+            value={totCpl ? fmt$(totCpl) : "—"}
+            sub={adsPartial ? adsSubLabel : undefined}
+            subWarning={adsPartial}
+            loading={ga4Loading || adsLoading}
+            error={ga4Error || adsError}
+          />
         </div>
 
         <div className="space-y-4">
