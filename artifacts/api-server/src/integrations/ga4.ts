@@ -8,7 +8,7 @@
  *
  * Per-client settings (see GA4Settings) optionally filter results:
  *  - allowedCountries (ISO alpha-2 codes) - restrict to those country IDs.
- *  - selfReferralDomains - re-classify sessions whose source matches as Direct.
+ *  - selfReferralDomains - re-classify sessions whose `sessionSource` matches as Direct.
  *  - conversionEventMap - override phone vs webform classification per event name.
  */
 
@@ -66,9 +66,9 @@ export interface GA4Settings {
 
 /**
  * Compile self-referral patterns (supports leading "*." wildcard) into a matcher.
- * Accepts either a bare domain (`sessionSource`, e.g. "staging.example.com") or a
- * full URL (`pageReferrer`, e.g. "https://staging.example.com/foo") - both are
- * normalized to a hostname before matching.
+ * Inputs are normalized to a hostname before matching - accepts either a bare
+ * domain (e.g. "staging.example.com") or a full URL (e.g.
+ * "https://staging.example.com/foo").
  */
 function buildReferralMatcher(domains: string[] | null | undefined): (input: string) => boolean {
   const cleaned = (domains ?? [])
@@ -230,8 +230,14 @@ export async function fetchGA4Data(
         dimensionFilter: compose({ filter: keyEventFilter }),
       },
     }),
-    // 3. Daily breakdown by channel group + sessionSource + pageReferrer
-    //    (used to reassign self-referral sessions into Direct).
+    // 3. Daily breakdown by channel group + sessionSource (used to reassign
+    //    self-referral sessions into Direct). Only session-scoped dimensions
+    //    are included here - mixing event-scoped dimensions like pageReferrer
+    //    with the session-scoped `sessions` metric causes GA4 to fragment a
+    //    single session across every event-row combination, which inflates
+    //    the totals and makes "Traffic by Lead Source" disagree with the
+    //    "Traffic" KPI. `sessionSource` already captures the originating
+    //    referrer for self-referral detection.
     analyticsdata.properties.runReport({
       property,
       requestBody: {
@@ -240,7 +246,6 @@ export async function fetchGA4Data(
           { name: "date" },
           { name: "sessionDefaultChannelGroup" },
           { name: "sessionSource" },
-          { name: "pageReferrer" },
         ],
         metrics: [{ name: "sessions" }, { name: "keyEvents" }],
         orderBys: [{ dimension: { dimensionName: "date" } }],
@@ -306,12 +311,11 @@ export async function fetchGA4Data(
     const rawDate = row.dimensionValues?.[0]?.value ?? "";
     let channel = row.dimensionValues?.[1]?.value ?? "Unassigned";
     const source = row.dimensionValues?.[2]?.value ?? "";
-    const pageReferrer = row.dimensionValues?.[3]?.value ?? "";
     const rowSessions = parseFloat(row.metricValues?.[0]?.value ?? "0") || 0;
     const rowConversions = parseFloat(row.metricValues?.[1]?.value ?? "0") || 0;
     if (rowSessions === 0 && rowConversions === 0) continue;
 
-    if (matchesSelfReferral(source) || matchesSelfReferral(pageReferrer)) channel = "Direct";
+    if (matchesSelfReferral(source)) channel = "Direct";
 
     const date = rawDate.length === 8
       ? `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}`
@@ -379,12 +383,14 @@ export async function fetchGA4TrafficRaw(
     property,
     requestBody: {
       dateRanges: [{ startDate: period.startDate, endDate: period.endDate }],
+      // Session-scoped dimensions only - see comment in fetchGA4Data on
+      // report #3 for why mixing event-scoped pageReferrer with the
+      // `sessions` metric inflates totals.
       dimensions: [
         { name: "date" },
         { name: "sessionDefaultChannelGroup" },
         { name: "sessionSourceMedium" },
         { name: "sessionSource" },
-        { name: "pageReferrer" },
       ],
       metrics: [{ name: "sessions" }, { name: "totalUsers" }, { name: "keyEvents" }],
       orderBys: [
@@ -401,9 +407,8 @@ export async function fetchGA4TrafficRaw(
       ? `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}`
       : rawDate;
     const sessionSource = row.dimensionValues?.[3]?.value ?? "";
-    const pageReferrer = row.dimensionValues?.[4]?.value ?? "";
     const channelGroup =
-      matchesSelfReferral(sessionSource) || matchesSelfReferral(pageReferrer)
+      matchesSelfReferral(sessionSource)
         ? "Direct"
         : (row.dimensionValues?.[1]?.value ?? "");
     return {
